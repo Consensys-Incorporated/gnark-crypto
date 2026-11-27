@@ -55,10 +55,10 @@ type Field struct {
 	NbWordsIndexesNoZeroNoLast []int
 	NbWordsIndexesNoZero       []int
 	NbWordsIndexesFull         []int
-	P20InversionCorrectiveFac  []uint64
-	P20InversionNbIterations   int
-	UsingP20Inverse            bool
-	IsMSWSaturated             bool // indicates if the most significant word is 0xFFFFF...FFFF
+	UsingP20Inverse            bool     // q has a spare top bit (no Legendre addition chain is generated then)
+	UsingBinGCD                bool     // Inverse and Legendre by the variable-time binary GCD (multi-word, 64-bit words)
+	BinGCDR3                   []uint64 // R³ mod q
+	IsMSWSaturated             bool     // indicates if the most significant word is 0xFFFFF...FFFF
 	Q                          []uint64
 	QInverse                   []uint64
 	QMinusOneHalvedP           []uint64 // ((q-1) / 2 ) + 1
@@ -354,25 +354,18 @@ func NewFieldConfig(packageName, elementName, modulus string, useAddChain bool, 
 	_qInv.Mod(_qInv, _r)
 	F.QInverse = toUint64Slice(_qInv, F.NbWords)
 
-	// Pornin20 inversion correction factors
-	k := 32 // Optimized for 64 bit machines, still works for 32
-
-	p20InvInnerLoopNbIterations := 2*F.NbBits - 1
-	// if constant time inversion then p20InvInnerLoopNbIterations-- (among other changes)
-	F.P20InversionNbIterations = (p20InvInnerLoopNbIterations-1)/(k-1) + 1 // ⌈ (2 * field size - 1) / (k-1) ⌉
-	F.P20InversionNbIterations += F.P20InversionNbIterations % 2           // "round up" to a multiple of 2
-
-	kLimbs := k * F.NbWords
-	p20InversionCorrectiveFacPower := kLimbs*6 + F.P20InversionNbIterations*(kLimbs-k+1)
-	p20InversionCorrectiveFac := big.NewInt(1)
-	p20InversionCorrectiveFac.Lsh(p20InversionCorrectiveFac, uint(p20InversionCorrectiveFacPower))
-	p20InversionCorrectiveFac.Mod(p20InversionCorrectiveFac, &bModulus)
-	F.P20InversionCorrectiveFac = toUint64Slice(p20InversionCorrectiveFac, F.NbWords)
-
 	{
 		c := F.NbWords * 64
 		// TODO @gbotrel check inverse performance for 32 bits
 		F.UsingP20Inverse = F.NbWords > 1 && F.NbBits < c && F.Word.BitSize == 64
+	}
+
+	// binary GCD: R³ mod q fixes the Montgomery factors of Inverse
+	F.UsingBinGCD = F.NbWords > 1 && F.Word.BitSize == 64
+	{
+		r3 := new(big.Int).Lsh(big.NewInt(1), 3*F.RBits)
+		r3.Mod(r3, &bModulus)
+		F.BinGCDR3 = toUint64Slice(r3, F.NbWords)
 	}
 
 	// rsquare

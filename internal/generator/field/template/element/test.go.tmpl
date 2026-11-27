@@ -5,9 +5,6 @@ import (
 	"math/bits"
 	"fmt"
 	"slices"
-	{{if .UsingP20Inverse}}
-	mrand "math/rand"
-	{{end}}
 	"testing"
 
 	"github.com/leanovate/gopter"
@@ -217,6 +214,32 @@ func Benchmark{{toTitle .ElementName}}Square(b *testing.B) {
 	for range b.N {
 		benchRes{{.ElementName}}.Square(&benchRes{{.ElementName}})
 	}
+}
+
+// BenchmarkElementInverseRandom cycles through many inputs: with a single fixed input
+// the branch predictor learns the whole run, which is not representative.
+func Benchmark{{toTitle .ElementName}}InverseRandom(b *testing.B) {
+	var x [1024]{{.ElementName}}
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	b.ResetTimer()
+	for i := range b.N {
+		benchRes{{.ElementName}}.Inverse(&x[i%len(x)])
+	}
+}
+
+func Benchmark{{toTitle .ElementName}}Legendre(b *testing.B) {
+	var x [1024]{{.ElementName}}
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	var r int
+	b.ResetTimer()
+	for i := range b.N {
+		r += x[i%len(x)].Legendre()
+	}
+	benchRes{{.ElementName}}.SetInt64(int64(r))
 }
 
 func Benchmark{{toTitle .ElementName}}Sqrt(b *testing.B) {
@@ -2256,28 +2279,7 @@ func gen{{.ElementName}}() gopter.Gen {
 	}
 }
 
-{{if $.UsingP20Inverse}}
-func (z *{{.ElementName}}) matchVeryBigInt(aHi uint64, aInt *big.Int) error {
-	var modulus big.Int
-	var aIntMod big.Int
-	modulus.SetInt64(1)
-	modulus.Lsh(&modulus, (Limbs+1)*64)
-	aIntMod.Mod(aInt, &modulus)
-
-	slice := append(z[:], aHi)
-
-	return bigIntMatchUint64Slice(&aIntMod, slice)
-}
-
-//TODO: Phase out in favor of property based testing
-func (z *{{.ElementName}}) assertMatchVeryBigInt(t *testing.T, aHi uint64, aInt *big.Int) {
-
-	if err := z.matchVeryBigInt(aHi, aInt); err != nil {
-		t.Error(err)
-	}
-}
-
-
+{{if $.UsingBinGCD}}
 // bigIntMatchUint64Slice is a test helper to match big.Int words against a uint64 slice
 func bigIntMatchUint64Slice(aInt *big.Int, a []uint64) error {
 

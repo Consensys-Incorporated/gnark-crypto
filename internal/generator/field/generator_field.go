@@ -27,7 +27,6 @@ func generateField(F *config.Field, outputDir, asmDirIncludePath, hashArm64, has
 		"element/sqrt.go.tmpl",
 		"element/cbrt.go.tmpl",
 		"element/inverse.go.tmpl",
-		"element/bignum.go.tmpl",
 	}
 
 	// test file templates
