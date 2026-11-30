@@ -242,6 +242,9 @@ func GenerateF31ASM(f *FFArm64, hasVector bool) error {
 	f.generateFoldPairsVecF31()
 	f.generateBatchInvFwdVecF31()
 	f.generateBatchInvBwdVecF31()
+	f.generateScalarVecF31(negVecOp)
+	f.generateScalarVecF31(scalarAddVecOp)
+	f.generateScalarVecF31(scalarSubFromVecOp)
 
 	return nil
 }
