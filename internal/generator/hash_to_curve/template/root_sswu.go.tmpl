@@ -81,4 +81,29 @@ func MapToCurve{{$CurveIndex}}(u *{{$CoordType}}) {{$AffineType}} {
 
 	return {{$AffineType}}{x, y}
 }
+{{if $isogenyNeeded}}
+// addOnE{{$CurveIndex}}Prime adds points before applying the isogeny (RFC 9380 §6.6.3).
+// Doubling uses the auxiliary curve's coefficient A'.
+func addOnE{{$CurveIndex}}Prime(p, q *{{$AffineType}}) {{$AffineType}} {
+    if p.IsInfinity() { return *q }
+    if q.IsInfinity() { return *p }
+    var num, den, slope {{$CoordType}}
+    if p.X.Equal(&q.X) {
+        if !p.Y.Equal(&q.Y) || p.Y.IsZero() { return {{$AffineType}}{} }
+        a, _ := hash_to_curve.{{$CurveTitle}}SSWUIsogenyCurveCoefficients()
+        num.Square(&p.X)
+        den.Double(&num)
+        num.Add(&num,&den).Add(&num,&a)
+        den.Double(&p.Y)
+    } else {
+        num.Sub(&q.Y,&p.Y)
+        den.Sub(&q.X,&p.X)
+    }
+    slope.Div(&num,&den)
+    var r {{$AffineType}}
+    r.X.Square(&slope).Sub(&r.X,&p.X).Sub(&r.X,&q.X)
+    r.Y.Sub(&p.X,&r.X).Mul(&r.Y,&slope).Sub(&r.Y,&p.Y)
+    return r
+}
+{{end}}
 {{ end }}
