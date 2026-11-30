@@ -10,6 +10,7 @@
 {{if $IsG1}}{{$CurveIndex = "1"}}{{end}}
 
 import (
+    {{if eq .Name "bls12-381"}}"errors"{{end}}
 	"github.com/consensys/gnark-crypto/ecc/{{.Name}}/fp"
 	"github.com/consensys/gnark-crypto/ecc/{{.Name}}/hash_to_curve"
 	{{- if not (eq $TowerDegree 1) }}
@@ -33,9 +34,14 @@ func MapTo{{$CurveTitle}}(u {{$CoordType}}) {{$AffineType}} {
 // EncodeTo{{$CurveTitle}} hashes a message to a point on the {{$CurveTitle}} curve using the {{.MappingAlgorithm}} map.
 // It is faster than [HashTo{{$CurveTitle}}], but the result is not uniformly distributed. Unsuitable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function
-//
+{{if eq .Name "bls12-381"}}// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
+{{end}}//
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func EncodeTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
+    {{- if eq .Name "bls12-381"}}
+    if len(dst) == 0 {
+        return {{$AffineType}}{}, errors.New("empty hash-to-curve domain separation tag")
+    }{{end}}
 
 	var res {{$AffineType}}
 	u, err := fp.Hash(msg, dst, {{$TowerDegree}})
@@ -64,9 +70,14 @@ func EncodeTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
 // HashTo{{$CurveTitle}} hashes a message to a point on the {{$CurveTitle}} curve using the {{.MappingAlgorithm}} map.
 // Slower than [EncodeTo{{$CurveTitle}}], but usable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function.
-//
+{{if eq .Name "bls12-381"}}// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
+{{end}}//
 // See https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func HashTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
+    {{- if eq .Name "bls12-381"}}
+    if len(dst) == 0 {
+        return {{$AffineType}}{}, errors.New("empty hash-to-curve domain separation tag")
+    }{{end}}
 	u, err := fp.Hash(msg, dst, 2 * {{$TowerDegree}})
 	if err != nil {
 		return {{$AffineType}}{}, err
