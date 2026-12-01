@@ -2107,9 +2107,9 @@ func binGCDApplyUV(u, v *[Limbs + 1]uint64, m *[4]int64) {
 	// the top words are signed, and q has none
 	ui, vi := u[Limbs], v[Limbs]
 	u1, u0 = binGCDMac(u1, u0, f0, ui, -(ui >> 63))
-	u1, u0 = binGCDMac(u1, u0, g0, vi, -(vi >> 63))
+	_, u0 = binGCDMac(u1, u0, g0, vi, -(vi >> 63))
 	v1, v0 = binGCDMac(v1, v0, f1, ui, -(ui >> 63))
-	v1, v0 = binGCDMac(v1, v0, g1, vi, -(vi >> 63))
+	_, v0 = binGCDMac(v1, v0, g1, vi, -(vi >> 63))
 	u[Limbs-1] = (us >> s) | (u0 << (64 - s))
 	v[Limbs-1] = (vs >> s) | (v0 << (64 - s))
 	u[Limbs] = uint64(int64(u0) >> s)
