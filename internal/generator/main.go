@@ -230,6 +230,10 @@ func main() {
 				assertNoError(hash_to_field.Generate(fpInfo, filepath.Join(curveDir, "fp", "hash_to_field"), gen))
 			}
 
+			if conf.HasG1() {
+				assertNoError(hash_to_curve.GenerateSwiftEC(conf, curveDir))
+			}
+
 			// hash to curve (only if hash suite is configured and ECC is generated)
 			if conf.GenerateHashToCurve() && conf.GenerateECC() {
 				assertNoError(hash_to_curve.Generate(conf, curveDir, gen))
