@@ -25,6 +25,10 @@ func init() {
 
 
 // Legendre returns the Legendre symbol of z (either +1, -1, or 0.)
+{{- if .UsingBinGCD}}
+//
+// It runs in variable time.
+{{- end}}
 func (z {{.ReadRecv}}) Legendre() int {
 {{- if .UsingBinGCD}}
 	// The binary GCD of Inverse, tracking the Kronecker symbol (a|b) [P20]: halving a

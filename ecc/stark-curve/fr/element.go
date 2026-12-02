@@ -1617,6 +1617,8 @@ func init() {
 }
 
 // Legendre returns the Legendre symbol of z (either +1, -1, or 0.)
+//
+// It runs in variable time.
 func (z *Element) Legendre() int {
 	// The binary GCD of Inverse, tracking the Kronecker symbol (a|b) [P20]: halving a
 	// multiplies it by (2|b), -1 for b ≡ 3, 5 (mod 8); swapping a and b by -1 if
