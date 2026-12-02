@@ -2745,7 +2745,11 @@ func binElementInputs(x *Element, n int, check func()) {
 		*x = Element{v}
 		check()
 		*x = qElement
-		x[0] -= v + 1
+		var borrow uint64
+		x[0], borrow = bits.Sub64(x[0], v+1, 0)
+		for j := 1; j < Limbs; j++ {
+			x[j], borrow = bits.Sub64(x[j], 0, borrow)
+		}
 		check()
 		for j := range Limbs - 1 {
 			x[j] = ^uint64(0)

@@ -1545,6 +1545,12 @@ func (z *Element) Legendre() int {
 			l ^= bA >> 1 // (-1|b)
 		}
 	}
+	if binGCDIsZero(&a, n) {
+		if n == 1 && b[0] == 1 {
+			return 1 - 2*int(l&1)
+		}
+		return 0
+	}
 
 	// not reached: binGCDMaxRounds rounds suffice [P20]
 	e := Modulus()
@@ -1825,10 +1831,10 @@ func binGCDApply(a, b *[Limbs]uint64, m *[4]int64, n int) (_ int, negA, negB boo
 	var a1, a0, b1, b0, as, bs uint64
 	for i := range n {
 		ai, bi := a[i], b[i]
-		a1, a0 = binGCDMac(a1, a0, f0, ai, 0)
-		a1, a0 = binGCDMac(a1, a0, g0, bi, 0)
-		b1, b0 = binGCDMac(b1, b0, f1, ai, 0)
-		b1, b0 = binGCDMac(b1, b0, g1, bi, 0)
+		a1, a0 = binGCDMac(a1, a0, f0, ai)
+		a1, a0 = binGCDMac(a1, a0, g0, bi)
+		b1, b0 = binGCDMac(b1, b0, f1, ai)
+		b1, b0 = binGCDMac(b1, b0, g1, bi)
 		// store the previous words shifted right by s bits
 		if i > 0 {
 			a[i-1] = (as >> s) | (a0 << (64 - s))
@@ -1882,12 +1888,12 @@ func binGCDApplyUV(u, v *[Limbs + 1]uint64, m *[4]int64) {
 	var u1, u0, v1, v0, us, vs uint64
 	for i := range Limbs {
 		ui, vi := u[i], v[i]
-		u1, u0 = binGCDMac(u1, u0, f0, ui, 0)
-		u1, u0 = binGCDMac(u1, u0, g0, vi, 0)
-		u1, u0 = binGCDMac(u1, u0, mu, qElement[i], 0)
-		v1, v0 = binGCDMac(v1, v0, f1, ui, 0)
-		v1, v0 = binGCDMac(v1, v0, g1, vi, 0)
-		v1, v0 = binGCDMac(v1, v0, mv, qElement[i], 0)
+		u1, u0 = binGCDMac(u1, u0, f0, ui)
+		u1, u0 = binGCDMac(u1, u0, g0, vi)
+		u1, u0 = binGCDMac(u1, u0, mu, qElement[i])
+		v1, v0 = binGCDMac(v1, v0, f1, ui)
+		v1, v0 = binGCDMac(v1, v0, g1, vi)
+		v1, v0 = binGCDMac(v1, v0, mv, qElement[i])
 		if i > 0 {
 			u[i-1] = (us >> s) | (u0 << (64 - s))
 			v[i-1] = (vs >> s) | (v0 << (64 - s))
@@ -1896,23 +1902,21 @@ func binGCDApplyUV(u, v *[Limbs + 1]uint64, m *[4]int64) {
 		u0, v0 = u1, v1
 		u1, v1 = -(u1 >> 63), -(v1 >> 63)
 	}
-	// the top words are signed, and q has none
-	ui, vi := u[Limbs], v[Limbs]
-	u1, u0 = binGCDMac(u1, u0, f0, ui, -(ui >> 63))
-	_, u0 = binGCDMac(u1, u0, g0, vi, -(vi >> 63))
-	v1, v0 = binGCDMac(v1, v0, f1, ui, -(ui >> 63))
-	_, v0 = binGCDMac(v1, v0, g1, vi, -(vi >> 63))
+	// the top words are signed (in {-2, -1, 0}), and q has none; the sums stay in int64
+	ui, vi := int64(u[Limbs]), int64(v[Limbs])
+	u0 += uint64(f0*ui + g0*vi)
+	v0 += uint64(f1*ui + g1*vi)
 	u[Limbs-1] = (us >> s) | (u0 << (64 - s))
 	v[Limbs-1] = (vs >> s) | (v0 << (64 - s))
 	u[Limbs] = uint64(int64(u0) >> s)
 	v[Limbs] = uint64(int64(v0) >> s)
 }
 
-// binGCDMac returns (c1, c0) + a·b for a signed a and an unsigned b, minus a·2⁶⁴ if sb is
-// all ones (b is a negative top word); (c1, c0) is a signed 128-bit integer.
-func binGCDMac(c1, c0 uint64, a int64, b, sb uint64) (uint64, uint64) {
+// binGCDMac returns (c1, c0) + a·b for a signed a and an unsigned b; (c1, c0) is a signed
+// 128-bit integer.
+func binGCDMac(c1, c0 uint64, a int64, b uint64) (uint64, uint64) {
 	h, l := bits.Mul64(uint64(a), b)
-	h -= (b & uint64(a>>63)) + (uint64(a) & sb)
+	h -= b & uint64(a>>63)
 	var c uint64
 	c0, c = bits.Add64(c0, l, 0)
 	return c1 + h + c, c0
