@@ -11,6 +11,8 @@
 // suites for public inputs, with a 128-bit hash security target.
 //
 // The original construction requires q = 1 mod 3. This excludes Stark G1.
+//
+//go:generate python3 params/edwards.py
 package swiftec
 
 import (
@@ -48,9 +50,11 @@ type Field[T any] interface {
 	Mul(*T, *T) *T
 	Square(*T) *T
 	Double(*T) *T
+	Div(*T, *T) *T
 	Inverse(*T) *T
 	Neg(*T) *T
 	Sqrt(*T) *T
+	SetOne() *T
 	IsZero() bool
 	Legendre() int
 	LexicographicallyLargest() bool
