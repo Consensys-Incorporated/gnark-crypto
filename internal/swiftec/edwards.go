@@ -21,14 +21,24 @@ func EdwardsPoint[T any, F interface {
 	Field[T]
 	Halve()
 }](u, t *T, p *Edwards[T], sign bool) (ex, ey T) {
-	F(&ey).SetOne() // neutral Edwards point, including the SwiftEC poles
 	x, y, finite := Decode[T, F](u, t, &p.A, &p.B, nil, &p.Conic, sign)
 	if !finite {
+		F(&ey).SetOne() // neutral Edwards point at a SwiftEC pole
 		return
 	}
+	return ClearAndMapEdwards[T, F](x, y, &p.A, &p.Shift, &p.MontgomeryB, p.Duals, p.Doublings)
+}
+
+// ClearAndMapEdwards doubles a finite short-Weierstrass point to clear the
+// cofactor, evaluates the dual isogenies and converts to Edwards coordinates.
+func ClearAndMapEdwards[T any, F interface {
+	Field[T]
+	Halve()
+}](x, y T, a, shift, montgomeryB *T, duals []Dual[T], doublings int) (ex, ey T) {
+	F(&ey).SetOne()
 	var one T
 	F(&one).SetOne()
-	for range p.Doublings {
+	for range doublings {
 		if F(&y).IsZero() {
 			return
 		}
@@ -36,7 +46,7 @@ func EdwardsPoint[T any, F interface {
 		F(&xx).Square(&x)
 		F(&slope).Double(&xx)
 		F(&slope).Add(&slope, &xx)
-		F(&slope).Add(&slope, &p.A)
+		F(&slope).Add(&slope, a)
 		F(&tmp).Double(&y)
 		F(&slope).Div(&slope, &tmp)
 		F(&next).Square(&slope)
@@ -47,8 +57,8 @@ func EdwardsPoint[T any, F interface {
 		F(&y).Sub(&tmp, &y)
 		x = next
 	}
-	F(&x).Sub(&x, &p.Shift)
-	for _, dual := range p.Duals {
+	F(&x).Sub(&x, shift)
+	for _, dual := range duals {
 		if F(&x).IsZero() {
 			return
 		}
@@ -70,7 +80,7 @@ func EdwardsPoint[T any, F interface {
 	}
 	// Edwards x=X/Y, y=(u-1)/(u+1). Share the denominator inversion.
 	var mont, plus, minus, inv, tmp T
-	F(&mont).Mul(&p.MontgomeryB, &x)
+	F(&mont).Mul(montgomeryB, &x)
 	F(&plus).Add(&mont, &one)
 	F(&minus).Sub(&mont, &one)
 	F(&tmp).Mul(&plus, &y)

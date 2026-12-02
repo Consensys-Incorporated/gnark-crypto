@@ -86,7 +86,7 @@ def conic(A, B, p):
     return None
 
 
-def route(A, B, p):
+def route(A, B, p, compatible=conic, max_depth=2):
     queue = deque([(A, B, [])])
     seen = set()
     while queue:
@@ -94,10 +94,10 @@ def route(A, B, p):
         if (A, B) in seen:
             continue
         seen.add((A, B))
-        params = conic(A, B, p)
+        params = compatible(A, B, p)
         if params:
             return params, list(reversed(path))
-        if len(path) == 2:
+        if len(path) == max_depth:
             continue
         roots = [0]
         rt = sqrt(A*A - 4*B, p)
@@ -107,7 +107,14 @@ def route(A, B, p):
             u, v = A+3*r, 3*r*r+2*A*r+B
             child = (-2*u % p, (u*u-4*v) % p)
             queue.append((*child, path+[(*child, r)]))
-    raise ValueError("no compatible source within two rational 2-isogenies")
+    raise ValueError("no compatible source within the search depth")
+
+
+def ell2_model(A, B, p):
+    # F.3 requires a Montgomery model and exactly one rational point of
+    # order two. A=J/K and B=1/K² in the normalized long model.
+    if A and sqrt(B, p) and sqrt(A*A - 4*B, p) is None:
+        return A, B
 
 
 def generate(path):
@@ -132,6 +139,31 @@ def generate(path):
                 duals="".join("{\nA:"+fr(u)+",\nB:"+fr(v)+",\nShift:"+fr(r)+",\n},\n" for u,v,r in duals))
     out = path.with_name("swiftec.go")
     out.write_text(Template(template).substitute(args))
+    subprocess.run(["gofmt", "-s", "-w", str(out)], check=True)
+
+    (source_a, source_b), duals = route(A, B, p, ell2_model, max_depth=3)
+    z = next(z for z in itertools.count(2) if pow(z, (p-1)//2, p) == p-1)
+    target_k = fr(4*pow(a-d, -1, p))
+    args.update(A=fr(source_a), B=fr(source_b), Z=fr(z), extraImport="", direct="")
+    templates = Path(__file__).parent
+    if not duals:
+        assert sqrt(a, p) is not None and sqrt(d, p) is None
+        args["constants"] = "var ell2K = " + target_k
+        args["direct"] = Template((templates/"elligator2_direct.tmpl").read_text()).substitute(args)
+    else:
+        # The Bandersnatch-specific finish uses these duals in evaluation order.
+        assert package == "bandersnatch"
+        shift = source_a * pow(3, -1, p) % p
+        args["extraImport"] = '"github.com/consensys/gnark-crypto/internal/swiftec"'
+        args["constants"] = ("const ell2Doublings = " + str(h.bit_length()-1) +
+                             "\nvar ell2Shift = " + fr(shift) +
+                             "\nvar ell2ShortA = " + fr(source_b - 3*shift**2) +
+                             "\nvar ell2TargetK = " + target_k +
+                             "\nvar ell2Duals = []swiftec.Dual[fr.Element]{\n" +
+                             "".join("{A:"+fr(aa)+", B:"+fr(bb)+", Shift:"+fr(r)+"},\n"
+                                     for aa, bb, r in duals) + "}")
+    out = path.with_name("elligator2.go")
+    out.write_text(Template((templates/"elligator2.tmpl").read_text()).substitute(args))
     subprocess.run(["gofmt", "-s", "-w", str(out)], check=True)
 
 

@@ -16,23 +16,17 @@
 package swiftec
 
 import (
-	"crypto/sha256"
-	"errors"
-
 	"github.com/consensys/gnark-crypto/field/hash"
+	"github.com/consensys/gnark-crypto/internal/hash2curve"
 )
 
 // expand uses SHA-256 XMD with 128 bits of reduction slack per coefficient.
 // The final byte supplies an independent sign bit. The fixed per-group prefix
 // includes the construction version; dst identifies the calling application.
 func expand(msg, dst []byte, suite string, fieldBytes, degree int) ([]byte, bool, error) {
-	if len(dst) == 0 {
-		return nil, false, errors.New("SwiftEC requires a nonempty domain separation tag")
-	}
-	tag := append([]byte("gnark-crypto/SwiftEC-v1/"+suite+"/"), dst...)
-	if len(tag) > 255 {
-		d := sha256.Sum256(append([]byte("H2C-OVERSIZE-DST-"), tag...))
-		tag = d[:]
+	tag, err := hash2curve.DomainTag("gnark-crypto/SwiftEC-v1/"+suite+"/", dst)
+	if err != nil {
+		return nil, false, err
 	}
 	n := 2 * degree * (fieldBytes + 16)
 	data, err := hash.ExpandMsgXmd(msg, tag, n+1)

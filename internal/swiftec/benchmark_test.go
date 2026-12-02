@@ -18,6 +18,10 @@ func BenchmarkHash(b *testing.B) {
 }
 
 func compare[T any](b *testing.B, name string, existing, swift func([]byte, []byte) (T, error)) {
+	compareNamed(b, name, "existing", existing, swift)
+}
+
+func compareNamed[T any](b *testing.B, name, baselineName string, existing, swift func([]byte, []byte) (T, error)) {
 	var messages [64][1]byte
 	for i := range messages {
 		messages[i][0] = byte(i)
@@ -26,7 +30,7 @@ func compare[T any](b *testing.B, name string, existing, swift func([]byte, []by
 	for _, alg := range []struct {
 		name string
 		hash func([]byte, []byte) (T, error)
-	}{{"existing", existing}, {"SwiftEC", swift}} {
+	}{{baselineName, existing}, {"SwiftEC", swift}} {
 		b.Run(name+"/"+alg.name, func(b *testing.B) {
 			b.ReportAllocs()
 			for i := 0; i < b.N; i++ {
