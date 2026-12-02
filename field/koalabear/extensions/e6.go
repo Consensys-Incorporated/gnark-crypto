@@ -689,8 +689,8 @@ var batchInvertE6ScratchPool = sync.Pool{
 }
 
 const (
-	// batchInvertE6MinLanes is the narrowest row of batchInvertE6Chains,
-	// the block size of the vectorised VectorE6.Mul.
+	// batchInvertE6MinLanes is the narrowest row of batchInvertE6Chains, a multiple
+	// of the block size of the vectorised VectorE6.Mul: 16 with AVX-512, 4 with NEON.
 	batchInvertE6MinLanes = 16
 	// batchInvertE6MaxLanes is the widest row of batchInvertE6Chains; it
 	// sizes the stack buffers, which are zeroed on every call.
