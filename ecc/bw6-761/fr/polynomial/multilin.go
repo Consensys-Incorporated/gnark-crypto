@@ -18,28 +18,29 @@ import (
 // It is understood that any hypercube evaluation can be extrapolated to a multilinear polynomial
 type MultiLin []fr.Element
 
+// foldChunk is the number of entries that Fold and FoldParallel process at a time. Both halves of a
+// chunk must fit in L1 (32 KiB), so that the second vector pass reads from cache: for the widest element, that of
+// the scalar field of BW6-761 (48 bytes), 2 × 256 × 48 bytes is 24 KiB.
+const foldChunk = 256
+
 // Fold is partial evaluation function k[X₁, X₂, ..., Xₙ] → k[X₂, ..., Xₙ] by setting X₁=r
+// The top half of m is used as scratch space and is overwritten.
 func (m *MultiLin) Fold(r fr.Element) {
 	mid := len(*m) / 2
 
 	bottom, top := (*m)[:mid], (*m)[mid:]
 
-	var t fr.Element // no need to update the top part
-
 	// updating bookkeeping table
 	// knowing that the polynomial f ∈ (k[X₂, ..., Xₙ])[X₁] is linear, we would get f(r) = f(0) + r(f(1) - f(0))
-	// the following loop computes the evaluations of f(r) accordingly:
+	// the following computes the evaluations of f(r) accordingly:
 	//		f(r, b₂, ..., bₙ) = f(0, b₂, ..., bₙ) + r(f(1, b₂, ..., bₙ) - f(0, b₂, ..., bₙ))
-	for i := range mid {
-		// table[i] ← table[i] + r (table[i + mid] - table[i])
-		t.Sub(&top[i], &bottom[i])
-		t.Mul(&t, &r)
-		bottom[i].Add(&bottom[i], &t)
-	}
+	foldRange(bottom, top, &r)
 
 	*m = (*m)[:mid]
 }
 
+// FoldParallel truncates m to its bottom half, and returns a task that performs the fold of Fold on the entries
+// start through end. The top half of the table is used as scratch space: each task overwrites it over its range.
 func (m *MultiLin) FoldParallel(r fr.Element) utils.Task {
 	mid := len(*m) / 2
 	bottom, top := (*m)[:mid], (*m)[mid:]
@@ -47,13 +48,19 @@ func (m *MultiLin) FoldParallel(r fr.Element) utils.Task {
 	*m = bottom
 
 	return func(start, end int) {
-		var t fr.Element // no need to update the top part
-		for i := start; i < end; i++ {
-			// table[i] ← table[i]  + r (table[i + mid] - table[i])
-			t.Sub(&top[i], &bottom[i])
-			t.Mul(&t, &r)
-			bottom[i].Add(&bottom[i], &t)
-		}
+		foldRange(bottom[start:end], top[start:end], &r)
+	}
+}
+
+// foldRange sets bottom[i] ← bottom[i] + r (top[i] - bottom[i]) for all i in chunks of
+// foldChunk entries, running both vector passes on a chunk before the next. top is overwritten.
+func foldRange(bottom, top MultiLin, r *fr.Element) {
+	for len(bottom) > 0 {
+		n := min(len(bottom), foldChunk)
+		b, t := fr.Vector(bottom[:n]), fr.Vector(top[:n])
+		t.Sub(t, b)
+		b.ScalarMulAcc(t, r)
+		bottom, top = bottom[n:], top[n:]
 	}
 }
 
