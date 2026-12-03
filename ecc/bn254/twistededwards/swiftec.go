@@ -10,40 +10,107 @@ import (
 	"github.com/consensys/gnark-crypto/internal/swiftec"
 )
 
-var swiftParams = swiftec.Edwards[fr.Element]{
-	A:           fr.Element{12996332646905681688, 12624912227397730888, 400420197213024062, 3349390243651762365},
-	B:           fr.Element{2346994294612886154, 582742229998717511, 8078207334488268513, 65002279606797663},
-	Shift:       fr.Element{5191016790819701968, 7461536119398954973, 3447855063721259046, 1499991234349397243},
-	MontgomeryB: fr.Element{12552981532287802913, 269049270643039512, 15538601814758845813, 2390975243010031925},
-	Doublings:   3,
-	Conic: swiftec.Conic[fr.Element]{
-		X: [3]fr.Element{
-			{4335431003958910268, 8542042760438514191, 8713189695220731057, 2650883007097243582},
-			{10653566428501929009, 3822917619076261496, 5247416157625505862, 2375188647634095768},
-			{1015215641705655220, 4054173931918706527, 7401182841522240241, 1712036308725390531},
-		},
-		Y: [2]fr.Element{
-			{6710144939881974712, 972043694982152078, 14606567322403325674, 1757668148197189851},
-			{5184688613736131652, 6050685655454932646, 17189176342543767326, 2170573578051459326},
-		},
-	},
-	Duals: []swiftec.Dual[fr.Element]{
-		{
-			A:     fr.Element{10681589686422507119, 1040949901180466950, 15509117313598634006, 1012975436245221063},
-			B:     fr.Element{16692149042895949428, 15525521817714698716, 8128100775133901287, 1222696550522776},
-			Shift: fr.Element{0, 0, 0, 0},
-		},
-	},
-}
+var (
+	swiftA      = fr.Element{8487941765908845806, 6180467765904578428, 8598810238159337889, 2824203497658424779}
+	swiftB      = fr.Element{14799558116513177987, 14219196861832507271, 8939061720165260611, 1076126506527983783}
+	swiftFourA  = fr.Element{830640931816035253, 16031127913697774654, 12998409172522818925, 835819190224787120}
+	swiftTScale = fr.Element{291597708414051131, 7227531232290447383, 6803830219111306949, 1440093941388779163} // -1/(2 sqrt(-3)), using the smaller canonical root
+	swiftShift  = fr.Element{11519324327481523609, 17612890397316920482, 2333892382559289417, 2737002649628272044}
+	swiftK      = fr.Element{12552981532287802913, 269049270643039512, 15538601814758845813, 2390975243010031925}
+)
 
-// HashToCurveSwiftEC hashes msg into the prime-order Edwards subgroup.
-// dst must be nonempty. This experimental, variable-time suite is intended for public inputs.
+// HashToCurveSwiftEC hashes msg into the prime-order Edwards subgroup with
+// Koshelev's bisection (ePrint 2024/085, §2). This experimental, variable-time
+// suite accepts public inputs and a nonempty application domain separation tag.
 func HashToCurveSwiftEC(msg, dst []byte) (PointAffine, error) {
-	var u, t fr.Element
-	sign, err := swiftec.Inputs(msg, dst, "bn254/twistededwards", (fr.Bits+7)/8, &u, &t)
+	var u, v fr.Element
+	sign, err := swiftec.Inputs(msg, dst, "Koshelev-v1/bn254/twistededwards", (fr.Bits+7)/8, &u, &v)
 	if err != nil {
 		return PointAffine{}, err
 	}
-	x, y := swiftec.EdwardsPoint(&u, &t, &swiftParams, sign)
-	return PointAffine{X: x, Y: y}, nil
+	return swiftEdwards(&u, &v, sign), nil
+}
+
+func swiftEdwards(u, v *fr.Element, sign bool) PointAffine {
+	if u.IsZero() || v.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	var u2, invU, t, fy fr.Element
+	u2.Square(u)
+	invU.Inverse(u)
+	t.Add(&u2, &swiftFourA).Mul(&t, &invU).Mul(&t, &swiftTScale)
+	fy.Sub(&u2, &swiftFourA).Mul(&fy, &invU)
+	fy.Halve()
+	rhs := func(x *fr.Element) (z fr.Element) {
+		z.Square(x).Add(&z, &swiftA).Mul(&z, x).Add(&z, &swiftB)
+		return
+	}
+	// On the conic, gx = -(v²+f(t))/(2 fy v), gy = (v²-f(t))/(2v).
+	// Compute 2gx and gy/gx with one shared inversion.
+	f := rhs(&t)
+	var v2, plus, den, inv, twiceGX, ratio fr.Element
+	v2.Square(v)
+	plus.Add(&v2, &f)
+	den.Mul(&fy, v)
+	inv.Mul(&den, &plus)
+	if inv.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	inv.Inverse(&inv)
+	twiceGX.Square(&plus).Mul(&twiceGX, &inv).Neg(&twiceGX)
+	ratio.Sub(&f, &v2).Mul(&ratio, &fy).Mul(&ratio, &den).Mul(&ratio, &inv)
+	// x3=t+4gx², x1=(gy/gx-t)/2, x2=-t-x1.
+	var x, y fr.Element
+	x.Square(&twiceGX).Add(&x, &t)
+	rad := rhs(&x)
+	if rad.Legendre() < 0 {
+		var x1 fr.Element
+		x1.Sub(&ratio, &t)
+		x1.Halve()
+		x.Add(&t, &x1).Neg(&x)
+		rad = rhs(&x)
+		if rad.Legendre() < 0 {
+			x = x1
+			rad = rhs(&x)
+		}
+	}
+	y.Sqrt(&rad)
+	if y.LexicographicallyLargest() != sign {
+		y.Neg(&y)
+	}
+
+	// Clear on the short model. Jacobian doubling also covers Bandersnatch's
+	// exceptional Edwards points. Convert to Edwards affine only after clearing.
+	z := fr.One()
+	for range 3 {
+		var xx, yy, yyyy, zz, m, s, tmp fr.Element
+		xx.Square(&x)
+		yy.Square(&y)
+		yyyy.Square(&yy)
+		zz.Square(&z)
+		s.Mul(&x, &yy).Double(&s).Double(&s)
+		m.Double(&xx).Add(&m, &xx)
+		tmp.Square(&zz).Mul(&tmp, &swiftA)
+		m.Add(&m, &tmp)
+		z.Mul(&z, &y).Double(&z)
+		x.Square(&m).Sub(&x, &s).Sub(&x, &s)
+		y.Sub(&s, &x).Mul(&y, &m)
+		tmp.Double(&yyyy).Double(&tmp).Double(&tmp)
+		y.Sub(&y, &tmp)
+	}
+	var z2, longX, mont, minus, plusZ fr.Element
+	z2.Square(&z)
+	longX.Mul(&swiftShift, &z2).Sub(&x, &longX)
+	mont.Mul(&swiftK, &longX)
+	minus.Sub(&mont, &z2)
+	plusZ.Add(&mont, &z2)
+	inv.Mul(&y, &plusZ)
+	if inv.IsZero() || z.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	inv.Inverse(&inv)
+	var result PointAffine
+	result.X.Mul(&longX, &z).Mul(&result.X, &plusZ).Mul(&result.X, &inv)
+	result.Y.Mul(&minus, &y).Mul(&result.Y, &inv)
+	return result
 }

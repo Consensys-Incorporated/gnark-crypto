@@ -1,4 +1,4 @@
-"""Derive SwiftEC conics and rational 2-isogenies from gnark's Edwards parameters."""
+"""Derive SwiftEC–Koshelev coefficients and Elligator2 isogenies from gnark's Edwards parameters."""
 import itertools
 import re
 import subprocess
@@ -35,58 +35,7 @@ def sqrt(n, p):
     return min(x, p - x)
 
 
-def solve(rows, p):
-    """Solve a three-by-three augmented system over Fp."""
-    for i in range(3):
-        pivot = next((j for j in range(i, 3) if rows[j][i] % p), None)
-        if pivot is None:
-            return None
-        rows[i], rows[pivot] = rows[pivot], rows[i]
-        inv = pow(rows[i][i], -1, p)
-        rows[i] = [v * inv % p for v in rows[i]]
-        for j in range(3):
-            if j != i:
-                scale = rows[j][i]
-                rows[j] = [(v - scale * w) % p for v, w in zip(rows[j], rows[i])]
-    return [row[-1] for row in rows]
-
-
-def conic(A, B, p):
-    # Shift the long model to y²=x³+ax+b. Seek X0²+hY0²+g=0.
-    shift = A * pow(3, -1, p) % p
-    a, b = (B - 3 * shift**2) % p, (2 * shift**3 - shift * B) % p
-    rt = sqrt(A*A - 4*B, p)
-    disc = sqrt(b*b + 4*a**3*pow(27, -1, p), p)
-    if rt is None or disc is None:
-        return None
-    roots = [shift] + [(shift + (-A + s*rt)*pow(2, -1, p)) % p for s in (-1, 1)]
-    for s in (-1, 1):
-        d = sqrt((-b + s*disc)*pow(2, -1, p), p)
-        if not d:
-            continue
-        # X0 = cu+d+vh and Y0 = e+fu. First solve modulo h, then
-        # enforce X0(r)=±sqrt(-h(r))*Y0(r) at the three roots of g.
-        c = a * pow(6*d, -1, p) % p
-        for signs in itertools.product((-1, 1), repeat=3):
-            rows = []
-            for i, r in enumerate(roots):
-                lam = signs[i] * (roots[(i+1) % 3] - roots[(i+2) % 3])
-                rows.append([3*r*r+4*a, -lam, -lam*r, -c*r-d])
-            solution = solve(rows, p)
-            if solution is None:
-                continue
-            v, e, f = solution
-            X, Y = [(d+4*a*v) % p, c, 3*v % p], [e, f]
-            # The identity has degree at most four: five distinct checks suffice.
-            for u in range(5):
-                x0 = X[0] + u*(X[1] + u*X[2])
-                y0 = Y[0] + u*Y[1]
-                assert (x0*x0 + (3*u*u+4*a)*y0*y0 + u**3+a*u+b) % p == 0
-            return a, b, shift, X, Y
-    return None
-
-
-def route(A, B, p, compatible=conic, max_depth=2):
+def route(A, B, p, compatible, max_depth):
     queue = deque([(A, B, [])])
     seen = set()
     while queue:
@@ -125,7 +74,8 @@ def generate(path):
                for key in ('A', 'D', 'Cofactor'))
     assert p % 3 == 1 and h > 0 and h & (h-1) == 0
     A, B = (a+d)*pow(2, -1, p) % p, ((a-d)*pow(4, -1, p))**2 % p
-    (wa, wb, shift, X, Y), duals = route(A, B, p)
+    shift = A * pow(3, -1, p) % p
+    wa, wb = (B - 3*shift**2) % p, (2*shift**3 - B*shift) % p
     limbs = (p.bit_length()+63)//64
 
     def fr(n):
@@ -135,8 +85,7 @@ def generate(path):
     template = Path(__file__).with_suffix(".tmpl").read_text()
     args = dict(curve=curve, package=package, a=fr(wa), b=fr(wb), shift=fr(shift),
                 mont=fr(4*pow(a-d, -1, p)), doubles=h.bit_length()-1,
-                X=",\n".join(map(fr, X)), Y=",\n".join(map(fr, Y)),
-                duals="".join("{\nA:"+fr(u)+",\nB:"+fr(v)+",\nShift:"+fr(r)+",\n},\n" for u,v,r in duals))
+                fourA=fr(4*wa), tScale=fr(pow(-2*sqrt(-3, p), -1, p)))
     out = path.with_name("swiftec.go")
     out.write_text(Template(template).substitute(args))
     subprocess.run(["gofmt", "-s", "-w", str(out)], check=True)

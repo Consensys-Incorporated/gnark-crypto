@@ -13,54 +13,53 @@ import (
 	bw6761twistededwards "github.com/consensys/gnark-crypto/ecc/bw6-761/twistededwards"
 )
 
-// Derived with the authors' general decoder. The independent calculation applies
-// the dual maps, converts to Edwards coordinates, then doubles on the target.
+// From params/koshelev_vectors.py, using affine conic formulas and Edwards doubling.
 func TestEdwardsReferenceVectors(t *testing.T) {
 	t.Run("bls12-377/twistededwards", func(t *testing.T) {
 		p, err := bls12377twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "d877ff330be390912dd046d2d1e963cc11aeb7f8cf3135945cd609ee2e8a37f" || p.Y.Text(16) != "97df9725b9f5db2e0907a95a0d55eb3ba788af111bb80a0d81407d7e044bda2" {
+		if err != nil || p.X.Text(16) != "923db0cbc99d5b27881608e3832c464a50f9777128580c1461954374e5c4227" || p.Y.Text(16) != "f0bcef44ea4c68589a7969cf272fa5898801a6517d69ef05cf11f561ef55cde" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bls12-381/bandersnatch", func(t *testing.T) {
 		p, err := bls12381bandersnatch.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "549dc27b9d227503ae4dc2b07f8ded3c03d97ac5ecda9078de8cfd066f780a82" || p.Y.Text(16) != "5cfa6b0dcddff0418c1b8a3b9cfdbf3a541292b9f5a157014421815f1d6f3700" {
+		if err != nil || p.X.Text(16) != "340667765a20ebf2a4ff7cb3c34b1cbd9b05d4a9f2733a0e27ff19e25991eac" || p.Y.Text(16) != "164aa5dba01af8186a6965a04bca970c7b7e995b8d49f1d0f95b1b4547133831" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bls12-381/twistededwards", func(t *testing.T) {
 		p, err := bls12381twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "6057e9ec261d54cc3c564d604a78f2d0dced2d1f275463808e56c116a42025bd" || p.Y.Text(16) != "50994a834909fdd87865eeac4d03b08604632b60e016f8980af0fb45c3037892" {
+		if err != nil || p.X.Text(16) != "644a6adc7b16b451a6bf16479ca8b067f50670e5d6f1cbe1daf9eab40c6a206d" || p.Y.Text(16) != "503e74df3ac42e9e4d458f033ca41df55689b45fe5881f08ba62c7d5c5f3447d" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bls24-315/twistededwards", func(t *testing.T) {
 		p, err := bls24315twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "c745f6884df8989d66e2b48841d6804227cf0ac3f97e6f935ca71d6aaea5004" || p.Y.Text(16) != "a2d2cefa1c977ff47119aad89a517693a8939ea1ab5031756217f54450e6f23" {
+		if err != nil || p.X.Text(16) != "cbaf49ef0bbe0cb2da93c1367ae5158dbfaaaef1602b2d5936167efe2f337de" || p.Y.Text(16) != "283cb12f02f082186335d2f73c3b9df3b50f325987c5097521e2df7aed32088" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bls24-317/twistededwards", func(t *testing.T) {
 		p, err := bls24317twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "24d4d232dec61ee1120be7d807729c07d2e13dc2dfbc74d726bb7610033e1cae" || p.Y.Text(16) != "111f3c2793162a82479be9f8d4ce26c91b43864936e387483726f205022ee05f" {
+		if err != nil || p.X.Text(16) != "2127fdce033a2aa309d72da295f0b9c315d76a0053e23c8e129715a8d3d8d343" || p.Y.Text(16) != "10077719c5b078a5eb9d0e5802199cfefef95eeccea11fbcbfd905dfc2d12f17" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bn254/twistededwards", func(t *testing.T) {
 		p, err := bn254twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "24526e4a9e4d46dafecb32b0e81847ee2dcd37e365adbacf779d061e60afcb4a" || p.Y.Text(16) != "304e4ce8c2c4392adcaf5d434d89796544bdb5e1ddf0a21f2ad4f34e315ea76e" {
+		if err != nil || p.X.Text(16) != "1b68e175d6ed1b64e943eb3a63c77f01db0548d2c5a1fb68bd12ec86f2b0b5f7" || p.Y.Text(16) != "784fc9bd3f34a224fbee0794f002948e8b709fc63f22bedbf111832a4b3930b" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bw6-633/twistededwards", func(t *testing.T) {
 		p, err := bw6633twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "24529417fdfa73c966829482d14daba19db6791ccdf91b2ea4c51277d7c681d52a225fe41cc3b7c" || p.Y.Text(16) != "e24f08d55d45f28bb9c756adbb90a0039f0ce0175330c914f02eba13cd7421b2d8f1ec105c5c61" {
+		if err != nil || p.X.Text(16) != "946d699c91f35c35f7c6915fb89a2768908e68671ed18a531399736c18ba4d1262285f89f68c4d" || p.Y.Text(16) != "3edaa55653a2c7e3b691d8610e422bd8dc82aa4ca4e6dbd5e9dcbb4e6663af9c4261d3365b852ba" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})
 	t.Run("bw6-761/twistededwards", func(t *testing.T) {
 		p, err := bw6761twistededwards.HashToCurveSwiftEC([]byte("abc"), []byte("reference"))
-		if err != nil || p.X.Text(16) != "810613a46eaf839ce720a9e1ea2e81eb8548f3ab51d4023e64db3a057812b67423ca044338da4780f175bd0b430eb0" || p.Y.Text(16) != "130aa22953782cf93812670daf6f1f8dcad4aa8718a87103f6a0c98f0ba1dbc34d761da8d81e91c4055e19ccd35f885" {
+		if err != nil || p.X.Text(16) != "1a03ca374072a4773a4a4ba1f3c37a567a9c4a4665e395e644126c273f9b20c8a5703b3a567a71d6ca5e38a9ade0a8a" || p.Y.Text(16) != "1a8613cabbdc2302fc062c5647034f05badc6b7f5ece84ac3df4c0689aab3ac522812597ebff95fc66502025ec92503" {
 			t.Fatal("unexpected Edwards coordinates", err)
 		}
 	})

@@ -10,40 +10,107 @@ import (
 	"github.com/consensys/gnark-crypto/internal/swiftec"
 )
 
-var swiftParams = swiftec.Edwards[fr.Element]{
-	A:           fr.Element{2337415441988705010, 10168202337784101785, 11656060496715414271, 18445335124698148415, 11687886354389861074, 85233894125939624},
-	B:           fr.Element{8432415416844919024, 7921985533062218701, 9225027914414165313, 13424059410332642804, 152314875835382561, 119644328079760564},
-	Shift:       fr.Element{13869280721204616635, 10829678898044039310, 9180383887955229972, 3820261928933760856, 16101353885795231367, 30277285031861973},
-	MontgomeryB: fr.Element{11173793475516310780, 14217481814129454913, 11878518835804377107, 14866315431314324110, 9234787938768687129, 62053599622152261},
-	Doublings:   3,
-	Conic: swiftec.Conic[fr.Element]{
-		X: [3]fr.Element{
-			{11295248749859211251, 3176430622634802339, 5241005089545560718, 17982153682019967077, 12938517997709506132, 100319565687506794},
-			{16072313375279378836, 13076919938788070273, 5337427487224564978, 975369847126794518, 10928111232590827344, 44771901587440908},
-			{16978056199853759709, 12004116969879103804, 17183950817157926243, 2926200344034467242, 10681936420241317897, 70585961320956441},
-		},
-		Y: [2]fr.Element{
-			{7017826159866655621, 5666834449658331017, 8915655876021225001, 15541350409569017837, 1940636032880430207, 30539923903386558},
-			{17392526594881306171, 9514954346103727606, 765679788337840872, 11709413076275982168, 5503823698728416586, 90331916935405938},
-		},
-	},
-	Duals: []swiftec.Dual[fr.Element]{
-		{
-			A:     fr.Element{4714354016194746673, 14042292620422566316, 9094407590156138301, 11460785786801282569, 11410573509966590869, 90831855095585921},
-			B:     fr.Element{4512254982916495817, 8187437717703905787, 16048612298992006987, 2575579857864260355, 5865351819043925677, 51031312773228519},
-			Shift: fr.Element{0, 0, 0, 0, 0, 0},
-		},
-	},
-}
+var (
+	swiftA      = fr.Element{7632311294926393761, 8441920257787991579, 3011205971495790568, 13171953507718080997, 12176596632434325487, 72634923126952419}
+	swiftB      = fr.Element{4694729781473514469, 26224224143398636, 14046894932959977419, 17075168500479481564, 13205128793569285433, 46765150732838532}
+	swiftFourA  = fr.Element{11356999353524307586, 11999890087321163884, 7584355490777796513, 12027711419631960182, 1691608521727692104, 48343067094820281}
+	swiftTScale = fr.Element{17707854824634154424, 6741308596342022779, 12527188921769243207, 14300669737990363656, 4682621124322475012, 80761365981982296} // -1/(2 sqrt(-3)), using the smaller canonical root
+	swiftShift  = fr.Element{16305165169652560163, 13862166342217844664, 5748297191678502261, 17478266725197986331, 8314703577532174681, 45410513837316362}
+	swiftK      = fr.Element{11173793475516310780, 14217481814129454913, 11878518835804377107, 14866315431314324110, 9234787938768687129, 62053599622152261}
+)
 
-// HashToCurveSwiftEC hashes msg into the prime-order Edwards subgroup.
-// dst must be nonempty. This experimental, variable-time suite is intended for public inputs.
+// HashToCurveSwiftEC hashes msg into the prime-order Edwards subgroup with
+// Koshelev's bisection (ePrint 2024/085, §2). This experimental, variable-time
+// suite accepts public inputs and a nonempty application domain separation tag.
 func HashToCurveSwiftEC(msg, dst []byte) (PointAffine, error) {
-	var u, t fr.Element
-	sign, err := swiftec.Inputs(msg, dst, "bw6-761/twistededwards", (fr.Bits+7)/8, &u, &t)
+	var u, v fr.Element
+	sign, err := swiftec.Inputs(msg, dst, "Koshelev-v1/bw6-761/twistededwards", (fr.Bits+7)/8, &u, &v)
 	if err != nil {
 		return PointAffine{}, err
 	}
-	x, y := swiftec.EdwardsPoint(&u, &t, &swiftParams, sign)
-	return PointAffine{X: x, Y: y}, nil
+	return swiftEdwards(&u, &v, sign), nil
+}
+
+func swiftEdwards(u, v *fr.Element, sign bool) PointAffine {
+	if u.IsZero() || v.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	var u2, invU, t, fy fr.Element
+	u2.Square(u)
+	invU.Inverse(u)
+	t.Add(&u2, &swiftFourA).Mul(&t, &invU).Mul(&t, &swiftTScale)
+	fy.Sub(&u2, &swiftFourA).Mul(&fy, &invU)
+	fy.Halve()
+	rhs := func(x *fr.Element) (z fr.Element) {
+		z.Square(x).Add(&z, &swiftA).Mul(&z, x).Add(&z, &swiftB)
+		return
+	}
+	// On the conic, gx = -(v²+f(t))/(2 fy v), gy = (v²-f(t))/(2v).
+	// Compute 2gx and gy/gx with one shared inversion.
+	f := rhs(&t)
+	var v2, plus, den, inv, twiceGX, ratio fr.Element
+	v2.Square(v)
+	plus.Add(&v2, &f)
+	den.Mul(&fy, v)
+	inv.Mul(&den, &plus)
+	if inv.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	inv.Inverse(&inv)
+	twiceGX.Square(&plus).Mul(&twiceGX, &inv).Neg(&twiceGX)
+	ratio.Sub(&f, &v2).Mul(&ratio, &fy).Mul(&ratio, &den).Mul(&ratio, &inv)
+	// x3=t+4gx², x1=(gy/gx-t)/2, x2=-t-x1.
+	var x, y fr.Element
+	x.Square(&twiceGX).Add(&x, &t)
+	rad := rhs(&x)
+	if rad.Legendre() < 0 {
+		var x1 fr.Element
+		x1.Sub(&ratio, &t)
+		x1.Halve()
+		x.Add(&t, &x1).Neg(&x)
+		rad = rhs(&x)
+		if rad.Legendre() < 0 {
+			x = x1
+			rad = rhs(&x)
+		}
+	}
+	y.Sqrt(&rad)
+	if y.LexicographicallyLargest() != sign {
+		y.Neg(&y)
+	}
+
+	// Clear on the short model. Jacobian doubling also covers Bandersnatch's
+	// exceptional Edwards points. Convert to Edwards affine only after clearing.
+	z := fr.One()
+	for range 3 {
+		var xx, yy, yyyy, zz, m, s, tmp fr.Element
+		xx.Square(&x)
+		yy.Square(&y)
+		yyyy.Square(&yy)
+		zz.Square(&z)
+		s.Mul(&x, &yy).Double(&s).Double(&s)
+		m.Double(&xx).Add(&m, &xx)
+		tmp.Square(&zz).Mul(&tmp, &swiftA)
+		m.Add(&m, &tmp)
+		z.Mul(&z, &y).Double(&z)
+		x.Square(&m).Sub(&x, &s).Sub(&x, &s)
+		y.Sub(&s, &x).Mul(&y, &m)
+		tmp.Double(&yyyy).Double(&tmp).Double(&tmp)
+		y.Sub(&y, &tmp)
+	}
+	var z2, longX, mont, minus, plusZ fr.Element
+	z2.Square(&z)
+	longX.Mul(&swiftShift, &z2).Sub(&x, &longX)
+	mont.Mul(&swiftK, &longX)
+	minus.Sub(&mont, &z2)
+	plusZ.Add(&mont, &z2)
+	inv.Mul(&y, &plusZ)
+	if inv.IsZero() || z.IsZero() {
+		return PointAffine{Y: fr.One()}
+	}
+	inv.Inverse(&inv)
+	var result PointAffine
+	result.X.Mul(&longX, &z).Mul(&result.X, &plusZ).Mul(&result.X, &inv)
+	result.Y.Mul(&minus, &y).Mul(&result.Y, &inv)
+	return result
 }

@@ -4,31 +4,6 @@ package swiftec
 // equation y²=x³+Ax²+Bx. Shift undoes the translation of the kernel point.
 type Dual[T any] struct{ A, B, Shift T }
 
-// Edwards describes the SwiftEC source curve and its map to a twisted Edwards group.
-type Edwards[T any] struct {
-	A, B        T // short Weierstrass coefficients on the source curve
-	Conic       Conic[T]
-	Shift       T         // source long-model x = short-model x - Shift
-	Duals       []Dual[T] // in evaluation order
-	MontgomeryB T         // Montgomery u = MontgomeryB * target long-model x
-	Doublings   int       // log2(cofactor)
-}
-
-// EdwardsPoint clears the cofactor on the short model before traversing the
-// dual isogenies. These group homomorphisms commute with scalar multiplication.
-// Every dual has degree two, hence acts bijectively between the odd prime subgroups.
-func EdwardsPoint[T any, F interface {
-	Field[T]
-	Halve()
-}](u, t *T, p *Edwards[T], sign bool) (ex, ey T) {
-	x, y, finite := Decode[T, F](u, t, &p.A, &p.B, nil, &p.Conic, sign)
-	if !finite {
-		F(&ey).SetOne() // neutral Edwards point at a SwiftEC pole
-		return
-	}
-	return ClearAndMapEdwards[T, F](x, y, &p.A, &p.Shift, &p.MontgomeryB, p.Duals, p.Doublings)
-}
-
 // ClearAndMapEdwards doubles a finite short-Weierstrass point to clear the
 // cofactor, evaluates the dual isogenies and converts to Edwards coordinates.
 func ClearAndMapEdwards[T any, F interface {
