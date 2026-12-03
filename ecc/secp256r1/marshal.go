@@ -625,3 +625,49 @@ func (p *G1Affine) setBytes(buf []byte, subGroupCheck bool) (int, error) {
 
 	return SizeOfG1AffineUncompressed, nil
 }
+
+// BytesSEC1 returns the SEC 1 v2 compressed encoding, including the one-byte
+// identity encoding. The prefix of a finite point contains the low bit of y.
+func (p *G1Affine) BytesSEC1() []byte {
+	if p.IsInfinity() {
+		return []byte{0}
+	}
+	var out [1 + fp.Bytes]byte
+	y := p.Y.Bytes()
+	out[0] = 2 | (y[fp.Bytes-1] & 1)
+	x := p.X.Bytes()
+	copy(out[1:], x[:])
+	return out[:]
+}
+
+// SetBytesSEC1 decodes exactly one SEC 1 compressed point or the identity.
+func (p *G1Affine) SetBytesSEC1(in []byte) error {
+	if len(in) == 1 && in[0] == 0 {
+		p.SetInfinity()
+		return nil
+	}
+	if len(in) != 1+fp.Bytes || (in[0] != 2 && in[0] != 3) {
+		return errors.New("invalid compressed SEC 1 point")
+	}
+	var q G1Affine
+	if err := q.X.SetBytesCanonical(in[1:]); err != nil {
+		return err
+	}
+	var rhs fp.Element
+	rhs.Square(&q.X)
+	rhs.Add(&rhs, &aCurveCoeff)
+	rhs.Mul(&rhs, &q.X).Add(&rhs, &bCurveCoeff)
+	if q.Y.Sqrt(&rhs) == nil {
+		return errors.New("invalid SEC 1 x-coordinate")
+	}
+	y := q.Y.Bytes()
+	if y[fp.Bytes-1]&1 != in[0]&1 {
+		if q.Y.IsZero() {
+			return errors.New("invalid SEC 1 sign")
+		}
+		q.Y.Neg(&q.Y)
+	}
+	// Both supported curves have cofactor one.
+	*p = q
+	return nil
+}
