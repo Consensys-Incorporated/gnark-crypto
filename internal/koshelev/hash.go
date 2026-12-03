@@ -12,7 +12,7 @@ import (
 // DomainTag combines a suite identifier with its application domain.
 func DomainTag(suite string, dst []byte) ([]byte, error) {
 	if len(dst) == 0 {
-		return nil, errors.New("Koshelev requires a nonempty domain separation tag")
+		return nil, errors.New("empty Koshelev domain separation tag")
 	}
 	tag := append([]byte("gnark-crypto/Koshelev-H3-v1/"+suite+"/"), dst...)
 	if len(tag) > 255 {
