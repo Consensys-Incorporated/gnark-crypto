@@ -20,28 +20,29 @@ import (
 // It is understood that any hypercube evaluation can be extrapolated to a multilinear polynomial
 type MultiLinE3 []extensions.E3
 
+// foldChunkE3 is the number of entries that Fold and FoldParallel process at a time. Both halves of a
+// chunk must fit in L1 (32 KiB), so that the second vector pass reads from cache: for the widest element, that of
+// the scalar field of BW6-761 (48 bytes), 2 × 256 × 48 bytes is 24 KiB.
+const foldChunkE3 = 256
+
 // Fold is partial evaluation function k[X₁, X₂, ..., Xₙ] → k[X₂, ..., Xₙ] by setting X₁=r
+// The top half of m is used as scratch space and is overwritten.
 func (m *MultiLinE3) Fold(r extensions.E3) {
 	mid := len(*m) / 2
 
 	bottom, top := (*m)[:mid], (*m)[mid:]
 
-	var t extensions.E3 // no need to update the top part
-
 	// updating bookkeeping table
 	// knowing that the polynomial f ∈ (k[X₂, ..., Xₙ])[X₁] is linear, we would get f(r) = f(0) + r(f(1) - f(0))
-	// the following loop computes the evaluations of f(r) accordingly:
+	// the following computes the evaluations of f(r) accordingly:
 	//		f(r, b₂, ..., bₙ) = f(0, b₂, ..., bₙ) + r(f(1, b₂, ..., bₙ) - f(0, b₂, ..., bₙ))
-	for i := range mid {
-		// table[i] ← table[i] + r (table[i + mid] - table[i])
-		t.Sub(&top[i], &bottom[i])
-		t.Mul(&t, &r)
-		bottom[i].Add(&bottom[i], &t)
-	}
+	foldRangeE3(bottom, top, &r)
 
 	*m = (*m)[:mid]
 }
 
+// FoldParallel truncates m to its bottom half, and returns a task that performs the fold of Fold on the entries
+// start through end. The top half of the table is used as scratch space: each task overwrites it over its range.
 func (m *MultiLinE3) FoldParallel(r extensions.E3) utils.Task {
 	mid := len(*m) / 2
 	bottom, top := (*m)[:mid], (*m)[mid:]
@@ -49,13 +50,19 @@ func (m *MultiLinE3) FoldParallel(r extensions.E3) utils.Task {
 	*m = bottom
 
 	return func(start, end int) {
-		var t extensions.E3 // no need to update the top part
-		for i := start; i < end; i++ {
-			// table[i] ← table[i]  + r (table[i + mid] - table[i])
-			t.Sub(&top[i], &bottom[i])
-			t.Mul(&t, &r)
-			bottom[i].Add(&bottom[i], &t)
-		}
+		foldRangeE3(bottom[start:end], top[start:end], &r)
+	}
+}
+
+// foldRangeE3 sets bottom[i] ← bottom[i] + r (top[i] - bottom[i]) for all i in chunks of
+// foldChunkE3 entries, running both vector passes on a chunk before the next. top is overwritten.
+func foldRangeE3(bottom, top MultiLinE3, r *extensions.E3) {
+	for len(bottom) > 0 {
+		n := min(len(bottom), foldChunkE3)
+		b, t := extensions.VectorE3(bottom[:n]), extensions.VectorE3(top[:n])
+		t.Sub(t, b)
+		b.ScalarMulAcc(t, r)
+		bottom, top = bottom[n:], top[n:]
 	}
 }
 
@@ -110,13 +117,20 @@ func (m *MultiLinE3) resize(n int) {
 	}
 }
 
+// foldFromBase sets m[i] ← (1 - r) b[i] + r b[mid + i] for i in start through end, in chunks of
+// foldChunkE3 entries, running both vector passes on a chunk before the next. b is not modified.
 func (m MultiLinE3) foldFromBase(b basepoly.MultiLin, r *extensions.E3, start, end int) {
 	mid := len(b) / 2
-	var diff fr.Element
-	for i := start; i < end; i++ {
-		diff.Sub(&b[mid+i], &b[i])
-		m[i].MulByElement(r, &diff)
-		m[i].AddElement(&m[i], &b[i])
+
+	var oneMinusR extensions.E3
+	oneMinusR.SetOne()
+	oneMinusR.Sub(&oneMinusR, r)
+
+	for i := start; i < end; i += foldChunkE3 {
+		j := min(i+foldChunkE3, end)
+		dst := extensions.VectorE3(m[i:j])
+		dst.ScalarMulBase(fr.Vector(b[mid+i:mid+j]), r)
+		dst.ScalarMulAccBase(fr.Vector(b[i:j]), &oneMinusR)
 	}
 }
 
