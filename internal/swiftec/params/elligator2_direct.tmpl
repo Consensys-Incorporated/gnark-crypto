@@ -1,0 +1,31 @@
+// Add and clear on the complete Edwards model (a square, d nonsquare).
+func ell2Sum(x0, y0, x1, y1 fr.Element) PointAffine {
+	p := ell2Edwards(&x0, &y0)
+	q := ell2Edwards(&x1, &y1)
+	p.Add(&p, &q)
+	for range $doubles {
+		p.Double(&p)
+	}
+	var out PointAffine
+	out.FromProj(&p)
+	return out
+}
+
+// RFC 9380 Appendix D.1 in projective coordinates. For s=K*x, t=K*y,
+// the affine result is (x/y, (s-1)/(s+1)).
+func ell2Edwards(x, y *fr.Element) (p PointProj) {
+	one := fr.One()
+	var s, plus, minus fr.Element
+	s.Mul(x, &ell2K)
+	plus.Add(&s, &one)
+	if y.IsZero() || plus.IsZero() {
+		p.Y = one
+		p.Z = one
+		return
+	}
+	minus.Sub(&s, &one)
+	p.X.Mul(x, &plus)
+	p.Y.Mul(y, &minus)
+	p.Z.Mul(y, &plus)
+	return
+}
