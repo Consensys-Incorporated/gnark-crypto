@@ -29,8 +29,9 @@ type Curve struct {
 	// ecc/<curve>/<curve>.go.
 	LambdaGLV string
 
-	HashE1 HashSuite
-	HashE2 HashSuite
+	HashE1RFC9380 *HashSuiteSswu // Optional named RFC suite alongside an existing map.
+	HashE1        HashSuite
+	HashE2        HashSuite
 
 	// NoFieldSuite disables the field-based auxiliary packages generated from Fr/Fp
 	// in internal/generator/main.go: MiMC, polynomial, Poseidon2, and hash_to_field.

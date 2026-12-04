@@ -95,16 +95,20 @@ func HashTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
         {{end}} })
 	{{end}}
 
-{{ if $isogenyNeeded }}
-	//TODO (perf): Add in E' first, then apply isogeny
-    hash_to_curve.{{$CurveTitle}}Isogeny(&Q0.X, &Q0.Y)
+    {{if $isogenyNeeded}}
+    var _Q1 {{$JacType}}
+    Q1 = addOnE{{$CurveIndex}}Prime(&Q0, &Q1)
+    if Q1.IsInfinity() {
+        return Q1, nil
+    }
     hash_to_curve.{{$CurveTitle}}Isogeny(&Q1.X, &Q1.Y)
-{{ end }}
-
-	var _Q0, _Q1 {{$JacType}}
-	_Q0.FromAffine(&Q0)
-	_Q1.FromAffine(&Q1).AddAssign(&_Q0)
-	{{ if .Point.CofactorCleaning}}
+    _Q1.FromAffine(&Q1)
+    {{else}}
+    var _Q0, _Q1 {{$JacType}}
+    _Q0.FromAffine(&Q0)
+    _Q1.FromAffine(&Q1).AddAssign(&_Q0)
+    {{end}}
+    {{ if .Point.CofactorCleaning}}
 	    _Q1.ClearCofactor(&_Q1)
 	{{ end }}
 

@@ -229,3 +229,29 @@ func g2TestMatchPoint(t *testing.T, pointName string, msg string, expected point
 
 var encodeToG2Vector encodeTestVector
 var hashToG2Vector hashTestVector
+
+func TestAddOnE2Prime(t *testing.T) {
+	var u fp.Element
+	u.SetOne()
+	p := MapToCurve2(&u)
+	u.Double(&u)
+	q := MapToCurve2(&u)
+	var neg G2Affine
+	neg.Neg(&p)
+	image := func(p G2Affine) G2Affine {
+		if !p.IsInfinity() {
+			hash_to_curve.G2Isogeny(&p.X, &p.Y)
+		}
+		return p
+	}
+	for _, pair := range [][2]G2Affine{{p, q}, {p, p}, {p, neg}, {p, {}}, {{}, p}, {{}, {}}} {
+		sum := addOnE2Prime(&pair[0], &pair[1])
+		got := image(sum)
+		x, y := image(pair[0]), image(pair[1])
+		var want G2Affine
+		want.Add(&x, &y)
+		if !got.Equal(&want) {
+			t.Fatal("isogeny did not preserve sum")
+		}
+	}
+}

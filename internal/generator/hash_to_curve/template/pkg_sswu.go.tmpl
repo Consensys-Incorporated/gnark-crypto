@@ -14,7 +14,6 @@
 
 // Note: This only works for simple extensions
 
-{{ if $isogenyNeeded }}
 var (
     {{$CurveName}}sswuCurveACoeff = {{$CoordType}} {{asElement .A}}
     {{$CurveName}}sswuCurveBCoeff = {{$CoordType}} {{asElement .B}}
@@ -34,6 +33,7 @@ func {{$CurveTitle}}SSWUIsogenyZ() {{$CoordType}} {
     return {{$CurveName}}sswuCurveZ
 }
 
+{{ if $isogenyNeeded }}
 var (
     {{$CurveName}}IsogenyXNumeratorMap = []{{$CoordType}} {
             {{- range $c := .Isogeny.XMap.Num}}
@@ -444,7 +444,9 @@ func {{$CurveName}}NotOne(x *{{$CoordType}}) uint64 {
 // {{$CurveTitle}}MulByZ multiplies x by [{{printList .Z}}] and stores the result in z
 func {{$CurveTitle}}MulByZ(z *{{$CoordType}}, x *{{$CoordType}}) {
 
-{{ if eq $TowerDegree 1 }}
+{{ if and (eq $TowerDegree 1) (lt (index .Z 0) 0) }}
+    z.Mul(x, &{{$CurveName}}sswuCurveZ)
+{{ else if eq $TowerDegree 1 }}
 
     {{ $Z := index .Z 0}}
 
@@ -481,6 +483,7 @@ func {{$CurveTitle}}MulByZ(z *{{$CoordType}}, x *{{$CoordType}}) {
 {{ end }}}
 
 
+{{if $isogenyNeeded}}
 func {{$CurveName}}EvalPolynomial(z *{{$CoordType}}, monic bool, coefficients []{{$CoordType}}, x *{{$CoordType}}) {
     dst := coefficients[len(coefficients) - 1]
 
@@ -496,4 +499,5 @@ func {{$CurveName}}EvalPolynomial(z *{{$CoordType}}, monic bool, coefficients []
     z.Set(&dst)
 }
 
+{{end}}
 {{end}}
