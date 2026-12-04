@@ -260,3 +260,29 @@ type hashTestCase struct {
 
 var encodeToG1Vector encodeTestVector
 var hashToG1Vector hashTestVector
+
+func TestAddOnE1Prime(t *testing.T) {
+	var u fp.Element
+	u.SetOne()
+	p := MapToCurve1(&u)
+	u.Double(&u)
+	q := MapToCurve1(&u)
+	var neg G1Affine
+	neg.Neg(&p)
+	image := func(p G1Affine) G1Affine {
+		if !p.IsInfinity() {
+			hash_to_curve.G1Isogeny(&p.X, &p.Y)
+		}
+		return p
+	}
+	for _, pair := range [][2]G1Affine{{p, q}, {p, p}, {p, neg}, {p, {}}, {{}, p}, {{}, {}}} {
+		sum := addOnE1Prime(&pair[0], &pair[1])
+		got := image(sum)
+		x, y := image(pair[0]), image(pair[1])
+		var want G1Affine
+		want.Add(&x, &y)
+		if !got.Equal(&want) {
+			t.Fatal("isogeny did not preserve sum")
+		}
+	}
+}

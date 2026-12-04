@@ -64,13 +64,13 @@ func HashToG1(msg, dst []byte) (G1Affine, error) {
 	Q0 := MapToCurve1(&u[0])
 	Q1 := MapToCurve1(&u[1])
 
-	//TODO (perf): Add in E' first, then apply isogeny
-	hash_to_curve.G1Isogeny(&Q0.X, &Q0.Y)
+	var _Q1 G1Jac
+	Q1 = addOnE1Prime(&Q0, &Q1)
+	if Q1.IsInfinity() {
+		return Q1, nil
+	}
 	hash_to_curve.G1Isogeny(&Q1.X, &Q1.Y)
-
-	var _Q0, _Q1 G1Jac
-	_Q0.FromAffine(&Q0)
-	_Q1.FromAffine(&Q1).AddAssign(&_Q0)
+	_Q1.FromAffine(&Q1)
 
 	_Q1.ClearCofactor(&_Q1)
 
@@ -147,4 +147,34 @@ func MapToCurve1(u *fp.Element) G1Affine {
 	x.Div(&x, &tv4) // 25.   x = x / tv4
 
 	return G1Affine{x, y}
+}
+
+// addOnE1Prime adds points before applying the isogeny (RFC 9380 §6.6.3).
+// Doubling uses the auxiliary curve's coefficient A'.
+func addOnE1Prime(p, q *G1Affine) G1Affine {
+	if p.IsInfinity() {
+		return *q
+	}
+	if q.IsInfinity() {
+		return *p
+	}
+	var num, den, slope fp.Element
+	if p.X.Equal(&q.X) {
+		if !p.Y.Equal(&q.Y) || p.Y.IsZero() {
+			return G1Affine{}
+		}
+		a, _ := hash_to_curve.G1SSWUIsogenyCurveCoefficients()
+		num.Square(&p.X)
+		den.Double(&num)
+		num.Add(&num, &den).Add(&num, &a)
+		den.Double(&p.Y)
+	} else {
+		num.Sub(&q.Y, &p.Y)
+		den.Sub(&q.X, &p.X)
+	}
+	slope.Div(&num, &den)
+	var r G1Affine
+	r.X.Square(&slope).Sub(&r.X, &p.X).Sub(&r.X, &q.X)
+	r.Y.Sub(&p.X, &r.X).Mul(&r.Y, &slope).Sub(&r.Y, &p.Y)
+	return r
 }

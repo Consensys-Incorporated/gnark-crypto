@@ -306,3 +306,26 @@ type hashTestCase struct {
 
 var encodeTo{{$CurveTitle}}Vector encodeTestVector
 var hashTo{{$CurveTitle}}Vector hashTestVector
+{{if $isogenyNeeded}}
+func TestAddOnE{{$CurveIndex}}Prime(t *testing.T) {
+    var u {{$CoordType}}
+    u.SetOne()
+    p := MapToCurve{{$CurveIndex}}(&u)
+    u.Double(&u)
+    q := MapToCurve{{$CurveIndex}}(&u)
+    var neg {{$CurveTitle}}Affine
+    neg.Neg(&p)
+    image := func(p {{$CurveTitle}}Affine) {{$CurveTitle}}Affine {
+        if !p.IsInfinity() { hash_to_curve.{{$CurveTitle}}Isogeny(&p.X,&p.Y) }
+        return p
+    }
+    for _, pair := range [][2]{{$CurveTitle}}Affine{ {p,q},{p,p},{p,neg},{p,{}},{ {},p},{ {},{} } } {
+        sum := addOnE{{$CurveIndex}}Prime(&pair[0], &pair[1])
+        got := image(sum)
+        x,y := image(pair[0]),image(pair[1])
+        var want {{$CurveTitle}}Affine
+        want.Add(&x,&y)
+        if !got.Equal(&want) { t.Fatal("isogeny did not preserve sum") }
+    }
+}
+{{end}}
