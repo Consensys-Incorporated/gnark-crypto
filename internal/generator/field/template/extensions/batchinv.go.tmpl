@@ -129,8 +129,8 @@ var batchInvert{{.E}}ScratchPool = sync.Pool{
 
 {{- if .all.IsKoalaBear}}
 const (
-	// batchInvert{{.E}}MinLanes is the narrowest row of batchInvert{{.E}}Chains,
-	// the block size of the vectorised {{.V}}.Mul.
+	// batchInvert{{.E}}MinLanes is the narrowest row of batchInvert{{.E}}Chains, a multiple
+	// of the block size of the vectorised {{.V}}.Mul: 16 with AVX-512{{if eq .E "E6"}}, 4 with NEON{{end}}.
 	batchInvert{{.E}}MinLanes = 16
 	// batchInvert{{.E}}MaxLanes is the widest row of batchInvert{{.E}}Chains; it
 	// sizes the stack buffers, which are zeroed on every call.
