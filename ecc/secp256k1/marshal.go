@@ -27,10 +27,11 @@ type Decoder struct {
 	r             io.Reader
 	n             int64 // read bytes
 	subGroupCheck bool  // default to true
+	raw           bool
 }
 
-// NewDecoder returns a binary decoder supporting curve secp256k1 objects in both
-// compressed and uncompressed (raw) forms
+// NewDecoder reads SEC 1 compressed points by default. Use RawDecoding for
+// streams written with RawEncoding or with an older, raw-only encoder.
 func NewDecoder(r io.Reader, options ...func(*Decoder)) *Decoder {
 	d := &Decoder{r: r, subGroupCheck: true}
 
@@ -158,13 +159,7 @@ func (dec *Decoder) Decode(v any) (err error) {
 		}
 		return
 	case *G1Affine:
-		// no point compression
-		read, err = io.ReadFull(dec.r, buf[:SizeOfG1AffineUncompressed])
-		dec.n += int64(read)
-		if err != nil {
-			return
-		}
-		_, err = t.setBytes(buf[:SizeOfG1AffineUncompressed], dec.subGroupCheck)
+		err = dec.readPoint(t, buf[:])
 		return
 	case *[]G1Affine:
 		sliceLen, err = dec.readUint32()
@@ -174,14 +169,9 @@ func (dec *Decoder) Decode(v any) (err error) {
 		if len(*t) != int(sliceLen) || *t == nil {
 			*t = make([]G1Affine, sliceLen)
 		}
-		for i := range len(*t) {
-			read, err = io.ReadFull(dec.r, buf[:SizeOfG1AffineUncompressed])
-			dec.n += int64(read)
-			if err != nil {
-				return
-			}
-			if _, err = (*t)[i].setBytes(buf[:SizeOfG1AffineUncompressed], dec.subGroupCheck); err != nil {
-				return
+		for i := range *t {
+			if err := dec.readPoint(&(*t)[i], buf[:]); err != nil {
+				return err
 			}
 		}
 
@@ -367,11 +357,8 @@ func (enc *Encoder) encode(v any) (err error) {
 			return
 		}
 		enc.n += 4
-
-		var buf [SizeOfG1AffineUncompressed]byte
-
-		for i := range len(t) {
-			buf = t[i].Bytes()
+		for i := range t {
+			buf := t[i].Bytes()
 			written, err = enc.w.Write(buf[:])
 			enc.n += int64(written)
 			if err != nil {
@@ -559,16 +546,27 @@ func (p *G1Affine) Marshal() []byte {
 	return b[:]
 }
 
-// Unmarshal is an alias to SetBytes()
+// Unmarshal decodes the raw coordinates produced by Marshal or RawBytes.
 func (p *G1Affine) Unmarshal(buf []byte) error {
-	_, err := p.SetBytes(buf)
+	_, err := p.SetRawBytes(buf)
 	return err
 }
 
-// Bytes returns binary representation of p (stores X and Y coordinate)
-// point compression is not available for this curve
-func (p *G1Affine) Bytes() (res [SizeOfG1AffineUncompressed]byte) {
-	return p.RawBytes()
+// SizeOfG1AffineCompressed is the SEC 1 encoding length for a finite point.
+// The point at infinity takes one byte.
+const SizeOfG1AffineCompressed = 1 + fp.Bytes
+
+// Bytes returns the SEC 1 compressed encoding of p (SEC 1 v2, §2.3.3).
+// Infinity encodes as 0x00. A finite point encodes as 0x02 (even y) or
+// 0x03 (odd y), followed by the big-endian x-coordinate.
+func (p *G1Affine) Bytes() []byte {
+	if p.IsInfinity() {
+		return []byte{0}
+	}
+	var out [SizeOfG1AffineCompressed]byte
+	out[0] = 2 | byte(p.Y.Bits()[0]&1)
+	fp.BigEndian.PutElement((*[fp.Bytes]byte)(out[1:]), p.X)
+	return out[:]
 }
 
 // RawBytes returns binary representation of p (stores X and Y coordinate)
@@ -590,22 +588,59 @@ func (p *G1Affine) RawBytes() (res [SizeOfG1AffineUncompressed]byte) {
 	return
 }
 
-// SetBytes sets p from binary representation in buf and returns number of consumed bytes
-//
-// bytes in buf must match either RawBytes() or Bytes() output
-//
-// if buf is too short io.ErrShortBuffer is returned
-//
-// if buf contains compressed representation (output from Bytes()) and we're unable to compute
-// the Y coordinate (i.e the square root doesn't exist) this function returns an error
-//
-// this check if the resulting point is on the curve and in the correct subgroup
+// SetBytes reads one compressed SEC 1 point or infinity from the start of buf.
+// It returns the number of bytes consumed. Use SetRawBytes for raw coordinates.
 func (p *G1Affine) SetBytes(buf []byte) (int, error) {
-	return p.setBytes(buf, true)
+	if len(buf) == 0 {
+		return 0, io.ErrShortBuffer
+	}
+	size, err := compressedPointSize(buf[0])
+	if err != nil {
+		return 0, err
+	}
+	if len(buf) < size {
+		return 0, io.ErrShortBuffer
+	}
+	if size == 1 {
+		p.SetInfinity()
+		return 1, nil
+	}
+
+	var q G1Affine
+	if err := q.X.SetBytesCanonical(buf[1:size]); err != nil {
+		return 0, err
+	}
+	var rhs fp.Element
+	rhs.Square(&q.X)
+	rhs.Mul(&rhs, &q.X).Add(&rhs, &bCurveCoeff)
+	if q.Y.Sqrt(&rhs) == nil {
+		return 0, errors.New("invalid SEC 1 x-coordinate")
+	}
+	if byte(q.Y.Bits()[0]&1) != buf[0]&1 {
+		q.Y.Neg(&q.Y)
+	}
+	// This curve has prime odd order, so a finite point has nonzero y and
+	// every point recovered from the curve equation is in the subgroup.
+	*p = q
+	return size, nil
 }
 
-// no point compression - setBytes only handles uncompressed format
-func (p *G1Affine) setBytes(buf []byte, subGroupCheck bool) (int, error) {
+func compressedPointSize(prefix byte) (int, error) {
+	switch prefix {
+	case 0:
+		return 1, nil
+	case 2, 3:
+		return SizeOfG1AffineCompressed, nil
+	default:
+		return 0, errors.New("invalid compressed SEC 1 prefix")
+	}
+}
+
+// SetRawBytes reads the 64-byte x || y encoding produced by RawBytes.
+func (p *G1Affine) SetRawBytes(buf []byte) (int, error) {
+	return p.setRawBytes(buf, true)
+}
+func (p *G1Affine) setRawBytes(buf []byte, subGroupCheck bool) (int, error) {
 	if len(buf) < SizeOfG1AffineUncompressed {
 		return 0, io.ErrShortBuffer
 	}
@@ -626,48 +661,36 @@ func (p *G1Affine) setBytes(buf []byte, subGroupCheck bool) (int, error) {
 	return SizeOfG1AffineUncompressed, nil
 }
 
-// BytesSEC1 returns the SEC 1 v2 compressed encoding, including the one-byte
-// identity encoding. The prefix of a finite point contains the low bit of y.
-func (p *G1Affine) BytesSEC1() []byte {
-	if p.IsInfinity() {
-		return []byte{0}
-	}
-	var out [1 + fp.Bytes]byte
-	y := p.Y.Bytes()
-	out[0] = 2 | (y[fp.Bytes-1] & 1)
-	x := p.X.Bytes()
-	copy(out[1:], x[:])
-	return out[:]
+// RawDecoding configures a decoder for streams of raw x || y points.
+func RawDecoding() func(*Decoder) {
+	return func(dec *Decoder) { dec.raw = true }
 }
 
-// SetBytesSEC1 decodes exactly one SEC 1 compressed point or the identity.
-func (p *G1Affine) SetBytesSEC1(in []byte) error {
-	if len(in) == 1 && in[0] == 0 {
-		p.SetInfinity()
-		return nil
-	}
-	if len(in) != 1+fp.Bytes || (in[0] != 2 && in[0] != 3) {
-		return errors.New("invalid compressed SEC 1 point")
-	}
-	var q G1Affine
-	if err := q.X.SetBytesCanonical(in[1:]); err != nil {
+func (dec *Decoder) readPoint(p *G1Affine, buf []byte) error {
+	if dec.raw {
+		n, err := io.ReadFull(dec.r, buf[:SizeOfG1AffineUncompressed])
+		dec.n += int64(n)
+		if err != nil {
+			return err
+		}
+		_, err = p.setRawBytes(buf[:n], dec.subGroupCheck)
 		return err
 	}
-	var rhs fp.Element
-	rhs.Square(&q.X)
 
-	rhs.Mul(&rhs, &q.X).Add(&rhs, &bCurveCoeff)
-	if q.Y.Sqrt(&rhs) == nil {
-		return errors.New("invalid SEC 1 x-coordinate")
+	n, err := io.ReadFull(dec.r, buf[:1])
+	dec.n += int64(n)
+	if err != nil {
+		return err
 	}
-	y := q.Y.Bytes()
-	if y[fp.Bytes-1]&1 != in[0]&1 {
-		if q.Y.IsZero() {
-			return errors.New("invalid SEC 1 sign")
-		}
-		q.Y.Neg(&q.Y)
+	size, err := compressedPointSize(buf[0])
+	if err != nil {
+		return err
 	}
-	// Both supported curves have cofactor one.
-	*p = q
-	return nil
+	n, err = io.ReadFull(dec.r, buf[1:size])
+	dec.n += int64(n)
+	if err != nil {
+		return err
+	}
+	_, err = p.SetBytes(buf[:size])
+	return err
 }

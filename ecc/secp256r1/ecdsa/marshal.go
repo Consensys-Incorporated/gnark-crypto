@@ -52,7 +52,7 @@ func (pk *PublicKey) SetBytes(buf []byte) (int, error) {
 	if len(buf) < sizePublicKey {
 		return n, io.ErrShortBuffer
 	}
-	if _, err := pk.A.SetBytes(buf[:sizePublicKey]); err != nil {
+	if _, err := pk.A.SetRawBytes(buf[:sizePublicKey]); err != nil {
 		return 0, err
 	}
 	if !pk.IsValid() {
