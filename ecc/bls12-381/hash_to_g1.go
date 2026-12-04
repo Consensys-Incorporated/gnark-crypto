@@ -6,6 +6,8 @@
 package bls12381
 
 import (
+	"errors"
+
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/hash_to_curve"
 )
@@ -22,9 +24,13 @@ func MapToG1(u fp.Element) G1Affine {
 // EncodeToG1 hashes a message to a point on the G1 curve using the SSWU map.
 // It is faster than [HashToG1], but the result is not uniformly distributed. Unsuitable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func EncodeToG1(msg, dst []byte) (G1Affine, error) {
+	if len(dst) == 0 {
+		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 
 	var res G1Affine
 	u, err := fp.Hash(msg, dst, 1)
@@ -43,9 +49,13 @@ func EncodeToG1(msg, dst []byte) (G1Affine, error) {
 // HashToG1 hashes a message to a point on the G1 curve using the SSWU map.
 // Slower than [EncodeToG1], but usable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function.
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func HashToG1(msg, dst []byte) (G1Affine, error) {
+	if len(dst) == 0 {
+		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 	u, err := fp.Hash(msg, dst, 2*1)
 	if err != nil {
 		return G1Affine{}, err
