@@ -342,3 +342,15 @@ func BenchmarkE4Conjugate(b *testing.B) {
 		a.Conjugate(&a)
 	}
 }
+
+func TestSqrtQuadraticSubfield(t *testing.T) {
+	var input, root E4
+	input.B0.A1.SetOne() // the quadratic nonresidue defining E4
+	if input.B0.Legendre() != -1 {
+		t.Fatal("invalid test parameter")
+	}
+	root.Set(&input).Sqrt(&root)
+	if !root.B0.IsZero() || !root.Square(&root).Equal(&input) {
+		t.Fatal("wrong root for a subfield nonsquare")
+	}
+}

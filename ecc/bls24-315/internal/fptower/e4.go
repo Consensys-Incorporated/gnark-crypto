@@ -282,6 +282,21 @@ func (z *E4) Legendre() int {
 // finite fields: Tricks of the Trade" by Michael Scott
 // https://eprint.iacr.org/2020/1497.pdf (Sec. 6.3)
 func (z *E4) Sqrt(x *E4) *E4 {
+	// Every element of the quadratic subfield is a square in E4. A
+	// nonsquare in E2 has a purely imaginary root, outside the affine
+	// formula below (its division by twice the real part is undefined).
+	if x.B1.IsZero() {
+		if x.B0.Legendre() >= 0 {
+			z.B0.Sqrt(&x.B0)
+			z.B1.SetZero()
+		} else {
+			var scaled E2
+			scaled.MulByNonResidueInv(&x.B0)
+			z.B1.Sqrt(&scaled)
+			z.B0.SetZero()
+		}
+		return z
+	}
 	var x0, x1 E2
 	x.norm(&x0)
 	x0.Sqrt(&x0)
