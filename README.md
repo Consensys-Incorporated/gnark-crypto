@@ -58,7 +58,7 @@ Small prime fields for STARK-style provers:
 
 **`gnark-crypto` is not fully audited and is provided as-is, use at your own risk. In particular, `gnark-crypto` makes no security guarantees such as constant time implementation or side-channel attack resistance.**
 
-**To report a security bug, please refer to [`gnark` Security Policy](https://github.com/Consensys/gnark/blob/master/SECURITY.md).**
+**To report a security bug, please refer to the [`gnark-crypto` Security Policy](SECURITY.md) (including our [Threat Model](docs/security/threat_model.md), [Report Guidelines](docs/security/report_guidelines.md), and [Patch Guidelines](docs/security/patch_guidelines.md)).**
 
 `gnark-crypto` packages are optimized for 64-bit architectures (`amd64` with AVX-512 where available, `arm64` with NEON) and tested on Linux, macOS and Windows. Pure Go fallbacks are provided for all other platforms.
 
