@@ -230,28 +230,66 @@ func g2TestMatchPoint(t *testing.T, pointName string, msg string, expected point
 var encodeToG2Vector encodeTestVector
 var hashToG2Vector hashTestVector
 
+func TestHashToG2Isogeny(t *testing.T) {
+	dst := []byte("HashToG2 isogeny regression")
+	for _, msg := range [][]byte{nil, []byte("abc"), make([]byte, 512)} {
+		u, err := fp.Hash(msg, dst, 2*1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u0, u1 := g2CoordAt(u, 0), g2CoordAt(u, 1)
+		p, q := MapToCurve2(&u0), MapToCurve2(&u1)
+		hash_to_curve.G2Isogeny(&p.X, &p.Y)
+		hash_to_curve.G2Isogeny(&q.X, &q.Y)
+		var want G2Affine
+		want.Add(&p, &q)
+		want.ClearCofactor(&want)
+
+		got, err := HashToG2(msg, dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Equal(&want) {
+			t.Fatalf("HashToG2 disagrees with mapping before addition for message length %d", len(msg))
+		}
+	}
+}
+
 func TestAddOnE2Prime(t *testing.T) {
 	var u fp.Element
 	u.SetOne()
 	p := MapToCurve2(&u)
 	u.Double(&u)
 	q := MapToCurve2(&u)
-	var neg G2Affine
+	var neg, infinity G2Affine
 	neg.Neg(&p)
+
 	image := func(p G2Affine) G2Affine {
 		if !p.IsInfinity() {
 			hash_to_curve.G2Isogeny(&p.X, &p.Y)
 		}
 		return p
 	}
-	for _, pair := range [][2]G2Affine{{p, q}, {p, p}, {p, neg}, {p, {}}, {{}, p}, {{}, {}}} {
+	for _, pair := range [][2]G2Affine{
+		{p, q}, {p, p}, {p, neg}, {p, infinity}, {infinity, p}, {infinity, infinity},
+	} {
 		sum := addOnE2Prime(&pair[0], &pair[1])
 		got := image(sum)
 		x, y := image(pair[0]), image(pair[1])
 		var want G2Affine
 		want.Add(&x, &y)
 		if !got.Equal(&want) {
-			t.Fatal("isogeny did not preserve sum")
+			t.Fatalf("isogeny did not preserve sum of %v and %v", pair[0], pair[1])
 		}
+	}
+
+	// The kernel of the 2-isogeny contains the point (-XDen[0], 0).
+	var torsion G2Affine
+	torsion.X.Neg(&hash_to_curve.G2IsogenyMap()[1][0])
+	if torsion.IsInfinity() || !isOnE2Prime(torsion) {
+		t.Fatal("invalid 2-torsion test point")
+	}
+	if sum := addOnE2Prime(&torsion, &torsion); !sum.IsInfinity() {
+		t.Fatal("doubling a 2-torsion point must give infinity")
 	}
 }

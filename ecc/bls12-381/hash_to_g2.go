@@ -64,17 +64,13 @@ func HashToG2(msg, dst []byte) (G2Affine, error) {
 		A1: u[2+1],
 	})
 
-	var _Q1 G2Jac
 	Q1 = addOnE2Prime(&Q0, &Q1)
 	if Q1.IsInfinity() {
 		return Q1, nil
 	}
 	hash_to_curve.G2Isogeny(&Q1.X, &Q1.Y)
-	_Q1.FromAffine(&Q1)
+	Q1.ClearCofactor(&Q1)
 
-	_Q1.ClearCofactor(&_Q1)
-
-	Q1.FromJacobian(&_Q1)
 	return Q1, nil
 }
 
@@ -158,6 +154,7 @@ func addOnE2Prime(p, q *G2Affine) G2Affine {
 	if q.IsInfinity() {
 		return *p
 	}
+
 	var num, den, slope fptower.E2
 	if p.X.Equal(&q.X) {
 		if !p.Y.Equal(&q.Y) || p.Y.IsZero() {
@@ -173,6 +170,7 @@ func addOnE2Prime(p, q *G2Affine) G2Affine {
 		den.Sub(&q.X, &p.X)
 	}
 	slope.Div(&num, &den)
+
 	var r G2Affine
 	r.X.Square(&slope).Sub(&r.X, &p.X).Sub(&r.X, &q.X)
 	r.Y.Sub(&p.X, &r.X).Mul(&r.Y, &slope).Sub(&r.Y, &p.Y)
