@@ -1,3 +1,6 @@
+// Copyright 2020-2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 package bls24317
 
 import (
@@ -25,6 +28,7 @@ func TestHashToG2ClearOnce(t *testing.T) {
 		}
 	}
 }
+
 func BenchmarkHashToG2(b *testing.B) {
 	msg, dst := []byte("message"), []byte("benchmark hash to G2")
 	for b.Loop() {
