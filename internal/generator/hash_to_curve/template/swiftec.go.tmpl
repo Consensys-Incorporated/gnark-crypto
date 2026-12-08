@@ -10,7 +10,8 @@ var swiftConic = swiftec.Conic[fp.Element]{
 	Y: [2]fp.Element{ {{index .P256Conic 3}}, {{index .P256Conic 4}} },
 }
 {{end}}
-// HashTo{{.Group}}SwiftEC hashes msg into {{.Group}} using the experimental SwiftEC suite.
+// HashTo{{.Group}}SwiftEC hashes msg into {{.Group}} using gnark-crypto's experimental SwiftEC-v1 suite.
+// Its outputs differ from RFC 9380 suites and from [HashTo{{.Group}}].
 // dst must be nonempty. This variable-time function is intended for public inputs.
 func HashTo{{.Group}}SwiftEC(msg,dst []byte) ({{.Group}}Affine,error) {
 	var u,t {{.CoordType}}

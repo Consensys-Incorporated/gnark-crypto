@@ -15,7 +15,8 @@ var swiftConic = swiftec.Conic[fp.Element]{
 	Y: [2]fp.Element{{7851412678037155765, 8484209417350033755, 11940530787158043918, 1064659005704364619}, {17879202727926101462, 4208674886940570308, 12487366838057264560, 12250768229444002856}},
 }
 
-// HashToG1SwiftEC hashes msg into G1 using the experimental SwiftEC suite.
+// HashToG1SwiftEC hashes msg into G1 using gnark-crypto's experimental SwiftEC-v1 suite.
+// Its outputs differ from RFC 9380 suites and from [HashToG1].
 // dst must be nonempty. This variable-time function is intended for public inputs.
 func HashToG1SwiftEC(msg, dst []byte) (G1Affine, error) {
 	var u, t fp.Element

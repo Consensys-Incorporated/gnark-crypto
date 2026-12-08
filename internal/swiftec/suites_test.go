@@ -64,6 +64,10 @@ func checkSuite[T comparable, P interface {
 				if err != nil || again != p {
 					t.Fatal("non-deterministic hash")
 				}
+				diffMsg, err := hash([]byte("different message"), dst)
+				if err != nil || diffMsg == p {
+					t.Fatalf("output did not vary with message (err %v)", err)
+				}
 				other, err := hash(msg, []byte("other suite user"))
 				if err != nil || other == p {
 					t.Fatal("missing domain separation")

@@ -207,6 +207,7 @@ func main() {
 			// generate G1, G2, multiExp, marshal, ...
 			if conf.GenerateECC() {
 				assertNoError(ecc.Generate(conf, curveDir, gen))
+				assertNoError(hash_to_curve.GenerateSwiftEC(conf, curveDir))
 			}
 
 			// field suite: mimc, polynomial, poseidon2, hash_to_field
@@ -228,10 +229,6 @@ func main() {
 				assertNoError(poseidon2.Generate(conf, filepath.Join(curveDir, "fr", "poseidon2"), gen))
 				assertNoError(hash_to_field.Generate(frInfo, filepath.Join(curveDir, "fr", "hash_to_field"), gen))
 				assertNoError(hash_to_field.Generate(fpInfo, filepath.Join(curveDir, "fp", "hash_to_field"), gen))
-			}
-
-			if conf.HasG1() {
-				assertNoError(hash_to_curve.GenerateSwiftEC(conf, curveDir))
 			}
 
 			// hash to curve (only if hash suite is configured and ECC is generated)

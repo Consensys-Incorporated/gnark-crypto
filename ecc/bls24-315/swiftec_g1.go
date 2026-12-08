@@ -10,7 +10,8 @@ import (
 	"github.com/consensys/gnark-crypto/internal/swiftec"
 )
 
-// HashToG1SwiftEC hashes msg into G1 using the experimental SwiftEC suite.
+// HashToG1SwiftEC hashes msg into G1 using gnark-crypto's experimental SwiftEC-v1 suite.
+// Its outputs differ from RFC 9380 suites and from [HashToG1].
 // dst must be nonempty. This variable-time function is intended for public inputs.
 func HashToG1SwiftEC(msg, dst []byte) (G1Affine, error) {
 	var u, t fp.Element
