@@ -3,8 +3,6 @@ package config
 import (
 	"fmt"
 	"math/big"
-
-	"github.com/consensys/gnark-crypto/internal/generator/addchain"
 )
 
 // CubicSymbol holds the precomputed values for the cubic residue symbol
@@ -26,21 +24,19 @@ type CubicSymbol struct {
 	// G1 = ⌊2^(64·NbWords)·|a-b|/q⌋, G2 = ⌊2^(64·NbWords)·|b|/q⌋.
 	G1, G2     []uint64
 	AMinusBNeg bool // a - b < 0
-	BNeg       bool // b < 0
 
 	JPw []uint64 // 2^(64(i+1)) mod 3³⁸, i < H: Montgomery factors of the residues mod 3³⁸
 
-	Omega        []uint64               // ω = -a·b⁻¹ mod q, montgomery form: symbol k ⇔ x^((q-1)/3) = ωᵏ
-	OmegaDecimal string                 // ω in base 10 (documentation)
-	SymbolOfR    int                    // k such that R^((q-1)/3) = ωᵏ, R the Montgomery constant 2^RBits
-	ExponentHex  string                 // (q-1)/3
-	ExponentData *addchain.AddChainData // addition chain for (q-1)/3, if the field uses them
+	Omega        []uint64 // ω = -a·b⁻¹ mod q, montgomery form: symbol k ⇔ x^((q-1)/3) = ωᵏ
+	OmegaDecimal string   // ω in base 10 (documentation)
+	SymbolOfR    int      // k such that R^((q-1)/3) = ωᵏ, R the Montgomery constant 2^RBits
+	ExponentHex  string   // (q-1)/3
 }
 
 // initCubicSymbol sets F.CubicSymbol for the fields where it applies. q must be prime.
 func (F *Field) initCubicSymbol(q *big.Int) error {
 	three := big.NewInt(3)
-	if new(big.Int).Mod(q, three).Int64() != 1 || !F.UsingP20Inverse {
+	if new(big.Int).Mod(q, three).Int64() != 1 || !F.UsingBinGCD {
 		return nil
 	}
 
@@ -123,7 +119,6 @@ func (F *Field) initCubicSymbol(q *big.Int) error {
 		G1:           G1,
 		G2:           G2,
 		AMinusBNeg:   aMinusB.Sign() < 0,
-		BNeg:         b.Sign() < 0,
 		OmegaDecimal: omega.String(),
 		ExponentHex:  e.Text(16),
 	}
@@ -144,10 +139,6 @@ func (F *Field) initCubicSymbol(q *big.Int) error {
 	omegaMont := new(big.Int).Lsh(omega, F.RBits)
 	omegaMont.Mod(omegaMont, q)
 	cs.Omega = toUint64Slice(omegaMont, F.NbWords)
-
-	if F.UseAddChain {
-		cs.ExponentData = addchain.GetAddChain(e)
-	}
 
 	F.CubicSymbol = cs
 	return nil

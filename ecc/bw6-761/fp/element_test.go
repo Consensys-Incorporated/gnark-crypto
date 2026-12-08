@@ -2944,9 +2944,9 @@ func TestElementCubicResidueSymbolConstants(t *testing.T) {
 	if n.Cmp(q) != 0 {
 		t.Fatal("N(β) ≠ q")
 	}
-	// β is primary: b ≡ 0 (mod 3), a ≢ 0 (mod 3)
-	if r.Mod(&b, big.NewInt(3)).Sign() != 0 || r.Mod(&a, big.NewInt(3)).Sign() == 0 {
-		t.Fatal("β is not primary")
+	// β is primary, with the sign chosen so b > 0.
+	if b.Sign() <= 0 || r.Mod(&b, big.NewInt(3)).Sign() != 0 || r.Mod(&a, big.NewInt(3)).Sign() == 0 {
+		t.Fatal("expected primary β with positive b")
 	}
 	// ω = -a/b, ω² + ω + 1 = 0
 	omega.ModInverse(&b, q).Mul(&omega, &a).Neg(&omega).Mod(&omega, q)
@@ -2963,7 +2963,7 @@ func TestElementCubicResidueSymbolConstants(t *testing.T) {
 	// two's complement constants
 	toBig := func(x cubicInt) *big.Int {
 		var r big.Int
-		neg := x.isNeg()
+		neg := int64(x[len(x)-1]) < 0
 		if neg {
 			x = x.neg()
 		}
@@ -3033,6 +3033,9 @@ func TestElementCubicResidueSymbolProperties(t *testing.T) {
 	for range 2000 {
 		x.MustSetRandom()
 		y.MustSetRandom()
+		if x.IsZero() || y.IsZero() {
+			continue // the exponents add only for nonzero inputs
+		}
 		xy.Mul(&x, &y)
 		if (x.CubicResidueSymbol()+y.CubicResidueSymbol())%3 != xy.CubicResidueSymbol() {
 			t.Fatal("χ(xy) ≠ χ(x)χ(y)")
@@ -3056,10 +3059,19 @@ func BenchmarkElementCubicResidueSymbol(b *testing.B) {
 	for i := range x {
 		x[i].MustSetRandom()
 	}
-	var r int
-	b.ResetTimer()
-	for i := range b.N {
-		r += x[i%len(x)].CubicResidueSymbol()
+	for _, bench := range []struct {
+		name   string
+		symbol func(*Element) int
+	}{
+		{"jump", (*Element).CubicResidueSymbol},
+		{"exp", (*Element).cubicResidueSymbolExp},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			var r int
+			for i := range b.N {
+				r += bench.symbol(&x[i%len(x)])
+			}
+			benchResElement.SetInt64(int64(r))
+		})
 	}
-	benchResElement.SetInt64(int64(r))
 }

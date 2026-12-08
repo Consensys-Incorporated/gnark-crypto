@@ -1663,8 +1663,9 @@ func (z *Element) Cube(x *Element) *Element {
 	return z
 }
 
-// CubicResidueSymbol returns the cubic residue symbol of z: 0 if z is a nonzero cube,
-// 1 or 2 if z^((q-1)/3) = ω or ω², and -1 if z = 0, with ω the primitive cube root of unity
+// CubicResidueSymbol returns -1 for zero. For nonzero z, it returns the exponent
+// k in {0, 1, 2} such that z^((q-1)/3) = ωᵏ. Thus k = 0 for a nonzero cube,
+// and the exponents add modulo 3 under multiplication. The primitive cube root is
 //
 //	ω = 136393070991907325683673626602275178652961507957079625037610278726019381124187006360968001006249
 //
@@ -1709,11 +1710,11 @@ func (z *Element) CubicResidueSymbol() int {
 	ln := 3                    // words in use: f and g shrink
 	for range 2*Bits/cubicJK + 8 {
 		if w[2] == (cubicInt{}) && w[3] == (cubicInt{}) {
-			// g = 0 and f is the primary unit -1: the symbol of z·R is ωᵉ
+			// g = 0 and f is the primary unit -1: the symbol of z·R is ω⁻ᵉ
 			return int((2*uint64(e) + 3 - cubicSymbolOfR) % 3)
 		}
 		if ln == 1 && cubicFits(&w) {
-			// χ = ωᵉ·(g/f)₃ with f primary: finish on machine words, or carry on if that fails
+			// χ = ω⁻ᵉ·(g/f)₃ with f primary: finish on machine words, or carry on if that fails
 			if r, ok := cubicTail(int64(w[2][0]), int64(w[3][0]), int64(w[0][0]), int64(w[1][0])); ok {
 				return int((2*uint64(e) + r + 3 - cubicSymbolOfR) % 3)
 			}
@@ -1721,7 +1722,7 @@ func (z *Element) CubicResidueSymbol() int {
 		cubicJump(&w, &d, &e, ln)
 		ln = cubicShrink(&w, ln)
 	}
-	// not reached: about 1.1·Bits steps suffice
+	// Defensive fallback if the jump loop exhausts its step budget.
 	return z.cubicResidueSymbolExp()
 }
 
@@ -1754,12 +1755,14 @@ var (
 	cubicJPw = [3]uint64{885671743960654459, 792073204337213275, 586490958008935255}
 	// ω = -a/b (montgomery form), for the fallback
 	cubicOmega = Element{16149645703412623601, 2342903320929336124, 2245219484836056765, 15998417129318694804, 449012022228402126}
+	// (q-1)/3
+	cubicExponent, _ = new(big.Int).SetString("572ee0b7a75830efb8541e03d5345685cde20a22c4266c247a668a166b6ea7f847064c7748e638e", 16)
 )
 
 // cubicResidueSymbolExp computes the symbol from z^((q-1)/3) ∈ {0, 1, ω, ω²}.
 func (z *Element) cubicResidueSymbolExp() int {
 	var y Element
-	y.ExpByCubicResidueExp(*z)
+	y.Exp(*z, cubicExponent)
 	if y.IsZero() {
 		return -1
 	}
@@ -1824,7 +1827,7 @@ func cubicHalfJump(f, g *[2]uint64, m, d, e *int64) (r [4][2]int64) {
 	f0, f1, g0, g1 := f[0], f[1], g[0]*i3, g[1]*i3
 	mm := *m
 	// 2δ and the (negated) exponent share a word, de = 2δ·2³² + e with 0 ≤ e < 2³²: both stay
-	// small (|2δ| and e grow by at most 4 and 10 per step), so the halves never borrow.
+	// small (|2δ| and e grow by at most 4 and 15 per step), so the halves never borrow.
 	de := *d<<32 + *e
 	var p0, p1, p2, p3 uint64 = 1, 0, 1 << 32, 0
 	for range cubicJK / 2 {
@@ -2083,8 +2086,6 @@ func cubicRedc(a, p uint64) uint64 {
 // cubicInt is a 192-bit two's complement integer, holding a coordinate of an
 // Eisenstein integer. Arithmetic is mod 2^192, which is exact as every value kept fits.
 type cubicInt [3]uint64
-
-func (x *cubicInt) isNeg() bool { return int64(x[2]) < 0 }
 
 // modJ returns x mod 3³⁸, for x sign-extended above its first ln words.
 func (x *cubicInt) modJ(ln int) uint64 {
