@@ -31,6 +31,14 @@ func Generate(conf config.Curve, baseDir string, gen *common.Generator) error {
 		return err
 	}
 
+	if conf.Equal(config.SECP256R1) {
+		table := p256GeneratorTable(conf)
+		entry := bavard.Entry{File: filepath.Join(baseDir, "fixedbase_table.go"), Templates: []string{"p256_table.go.tmpl"}}
+		if err := eccGen.Generate(table, packageName, "", "", entry); err != nil {
+			return err
+		}
+	}
+
 	// MSM
 	entries = []bavard.Entry{
 		{File: filepath.Join(baseDir, "multiexp.go"), Templates: []string{"multiexp.go.tmpl"}},
