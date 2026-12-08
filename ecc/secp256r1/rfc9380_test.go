@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/consensys/gnark-crypto/ecc/secp256r1/fp"
+	"github.com/consensys/gnark-crypto/ecc/secp256r1/internal/rfc9380"
 )
 
 func TestRFC9380(t *testing.T) {
@@ -48,7 +49,6 @@ func TestRFC9380(t *testing.T) {
 				for j := range u {
 					checkRFCField(t, &u[j], v.U[j])
 					q := mapToCurveRFC9380(&u[j])
-
 					checkRFCField(t, &q.X, v.Q[j][0])
 					checkRFCField(t, &q.Y, v.Q[j][1])
 				}
@@ -56,8 +56,14 @@ func TestRFC9380(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				if !p.IsOnCurve() || !p.IsInSubGroup() {
+					t.Fatalf("invalid group element for message %q", v.Msg)
+				}
 				checkRFCField(t, &p.X, v.P[0])
 				checkRFCField(t, &p.Y, v.P[1])
+			}
+			if _, err := hash(nil, nil); err == nil {
+				t.Fatal("accepted nil DST")
 			}
 			for _, length := range []int{0, 1, 255, 256} {
 				_, err := hash(nil, make([]byte, length))
@@ -68,6 +74,30 @@ func TestRFC9380(t *testing.T) {
 		})
 	}
 }
+
+func TestRFC9380ExceptionalInputs(t *testing.T) {
+	// RFC 9380 §6.6.2 selects x = B/(Z*A) when Z*u² is 0 or -1.
+	a, b := rfc9380.G1SSWUIsogenyCurveCoefficients()
+	z := rfc9380.G1SSWUIsogenyZ()
+	var wantX, root, negRoot fp.Element
+	wantX.Mul(&z, &a).Div(&b, &wantX)
+	root.Inverse(&z).Neg(&root)
+	if root.Sqrt(&root) == nil {
+		t.Fatal("expected -1/Z to have a square root")
+	}
+	negRoot.Neg(&root)
+
+	for _, u := range []fp.Element{{}, root, negRoot} {
+		p := mapToCurveRFC9380(&u)
+		if !p.X.Equal(&wantX) || rfc9380.G1Sgn0(&p.Y) != rfc9380.G1Sgn0(&u) {
+			t.Fatalf("incorrect exceptional SSWU output for u = %s", u.String())
+		}
+		if p.IsInfinity() || !p.IsOnCurve() || !p.IsInSubGroup() {
+			t.Fatalf("invalid point for u = %s", u.String())
+		}
+	}
+}
+
 func checkRFCField(t *testing.T, got *fp.Element, want string) {
 	t.Helper()
 	b := got.Bytes()
@@ -75,6 +105,7 @@ func checkRFCField(t *testing.T, got *fp.Element, want string) {
 		t.Fatalf("field element %s, want %s", s, want)
 	}
 }
+
 func TestLegacySVDWOutputs(t *testing.T) {
 	for _, tc := range []struct {
 		f    func([]byte, []byte) (G1Affine, error)

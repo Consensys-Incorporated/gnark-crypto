@@ -14,6 +14,7 @@ import (
 
 // EncodeToG1RFC9380 implements the P256_XMD:SHA-256_SSWU_NU_ suite.
 // Supply a 1–255 byte domain tag, applying RFC 9380 §5.3.3 first for longer tags.
+// This variable-time function is intended for public inputs.
 func EncodeToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 	if len(dst) == 0 {
 		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
@@ -23,12 +24,12 @@ func EncodeToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 		return G1Affine{}, err
 	}
 	p := mapToCurveRFC9380(&u[0])
-
 	return p, nil
 }
 
 // HashToG1RFC9380 implements the P256_XMD:SHA-256_SSWU_RO_ suite.
 // Supply a 1–255 byte domain tag, applying RFC 9380 §5.3.3 first for longer tags.
+// This variable-time function is intended for public inputs.
 func HashToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 	if len(dst) == 0 {
 		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")

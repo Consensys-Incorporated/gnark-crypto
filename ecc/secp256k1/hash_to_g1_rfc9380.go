@@ -14,6 +14,7 @@ import (
 
 // EncodeToG1RFC9380 implements the secp256k1_XMD:SHA-256_SSWU_NU_ suite.
 // Supply a 1–255 byte domain tag, applying RFC 9380 §5.3.3 first for longer tags.
+// This variable-time function is intended for public inputs.
 func EncodeToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 	if len(dst) == 0 {
 		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
@@ -29,6 +30,7 @@ func EncodeToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 
 // HashToG1RFC9380 implements the secp256k1_XMD:SHA-256_SSWU_RO_ suite.
 // Supply a 1–255 byte domain tag, applying RFC 9380 §5.3.3 first for longer tags.
+// This variable-time function is intended for public inputs.
 func HashToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 	if len(dst) == 0 {
 		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
@@ -42,7 +44,6 @@ func HashToG1RFC9380(msg, dst []byte) (G1Affine, error) {
 	if !sum.IsInfinity() {
 		hash_to_curve.G1Isogeny(&sum.X, &sum.Y)
 	}
-
 	return sum, nil
 }
 
@@ -124,6 +125,7 @@ func addOnE1Prime(p, q *G1Affine) G1Affine {
 	if q.IsInfinity() {
 		return *p
 	}
+
 	var num, den, slope fp.Element
 	if p.X.Equal(&q.X) {
 		if !p.Y.Equal(&q.Y) || p.Y.IsZero() {
@@ -139,6 +141,7 @@ func addOnE1Prime(p, q *G1Affine) G1Affine {
 		den.Sub(&q.X, &p.X)
 	}
 	slope.Div(&num, &den)
+
 	var r G1Affine
 	r.X.Square(&slope).Sub(&r.X, &p.X).Sub(&r.X, &q.X)
 	r.Y.Sub(&p.X, &r.X).Mul(&r.Y, &slope).Sub(&r.Y, &p.Y)

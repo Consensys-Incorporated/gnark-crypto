@@ -65,7 +65,8 @@ func Generate(conf config.Curve, baseDir string, gen *common.Generator) error {
 		}
 		opts := []func(*bavard.Bavard) error{bavard.Funcs(txttmpl.FuncMap{"asElement": info.Field.Base.WriteElement})}
 		if err := htcGen.GenerateWithOptions(info, "rfc9380", helpers, "", opts,
-			bavard.Entry{File: "sswu.go", Templates: []string{"pkg_root.go.tmpl", "pkg_sswu.go.tmpl"}}); err != nil {
+			bavard.Entry{File: "sswu.go", Templates: []string{"pkg_root.go.tmpl", "pkg_sswu.go.tmpl"}},
+			bavard.Entry{File: "sswu_test.go", Templates: []string{"tests/pkg.go.tmpl"}}); err != nil {
 			return err
 		}
 		if err := htcGen.GenerateWithOptions(info, packageName, baseDir, "", opts,

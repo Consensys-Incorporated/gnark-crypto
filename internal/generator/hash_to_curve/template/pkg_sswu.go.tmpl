@@ -451,28 +451,20 @@ func {{$CurveTitle}}MulByZ(z *{{$CoordType}}, x *{{$CoordType}}) {
     {{ $Z := index .Z 0}}
 
     {{ $ZBitsHi2Lo := reverse (bits $Z) }}
-    {{ $op := "Add"}}
-    {{- if lt $Z 0 }}
-        {{ $op = "Sub" }}
-        var res {{$CoordType}}
-        res.Neg(x)
-    {{- end }}
-    {{- if gt $Z 0 }}
-        res := *x
-    {{- end }}
+	res := *x
 
 	{{if ge (len $ZBitsHi2Lo) 2 }}
         res.Double(&res)
 
         {{- range $bit := noFirst (noLast $ZBitsHi2Lo) }}
             {{- if $bit }}
-                res.{{$op}}(&res, x)
+                res.Add(&res, x)
             {{- end }}
 			res.Double(&res)
         {{- end }}
 
         {{- if last $ZBitsHi2Lo }}
-            res.{{$op}}(&res, x)
+            res.Add(&res, x)
         {{- end }}
 
 	{{end}}
