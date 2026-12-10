@@ -2,7 +2,9 @@ package hash
 
 import (
 	"crypto/sha256"
+	"crypto/sha512"
 	"errors"
+	"hash"
 )
 
 // ExpandMsgXmd expands msg to a slice of lenInBytes bytes.
@@ -10,7 +12,21 @@ import (
 // https://datatracker.ietf.org/doc/html/rfc9380#name-utility-functions (I2OSP/O2ISP)
 func ExpandMsgXmd(msg, dst []byte, lenInBytes int) ([]byte, error) {
 
-	h := sha256.New()
+	return expandMsgXmd(sha256.New(), msg, dst, lenInBytes)
+}
+
+// ExpandMsgXmdSHA384 expands a message using RFC 9380 SHA-384 XMD.
+func ExpandMsgXmdSHA384(msg, dst []byte, lenInBytes int) ([]byte, error) {
+	if len(dst) > 255 {
+		h := sha512.New384()
+		h.Write([]byte("H2C-OVERSIZE-DST-"))
+		h.Write(dst)
+		dst = h.Sum(nil)
+	}
+	return expandMsgXmd(sha512.New384(), msg, dst, lenInBytes)
+}
+
+func expandMsgXmd(h hash.Hash, msg, dst []byte, lenInBytes int) ([]byte, error) {
 	if lenInBytes < 0 || lenInBytes > 255*h.Size() {
 		return nil, errors.New("invalid lenInBytes")
 	}
