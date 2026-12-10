@@ -1607,169 +1607,82 @@ func (littleEndian) PutElement(b *[Bytes]byte, e Element) {
 func (littleEndian) String() string { return "LittleEndian" }
 
 // Legendre returns the Legendre symbol of z (either +1, -1, or 0.)
+//
+// It runs in variable time.
 func (z *Element) Legendre() int {
-
-	// Adapts "Optimized Binary GCD for Modular Inversion"
-	// https://github.com/pornin/bingcd/blob/main/doc/bingcd.pdf
-	// For a faithful implementation of Pornin20 see [Inverse].
-
-	// We don't need to account for z being in Montgomery form.
-	// (xR|q) = (x|q)(R|q). R is a square (an even power of 2), so (R|q) = 1.
-	a := *z
-	b := Element{
-		q0,
-		q1,
-		q2,
-		q3,
-	} // b := q
-
-	// Update factors: we get [a; b] ← [f₀ g₀; f₁ g₁] [a; b]
-	// cᵢ = fᵢ + 2³¹ - 1 + 2³² * (gᵢ + 2³¹ - 1)
-	var c0, c1 int64
-
-	var s Element
-
-	l := 1 // loop invariant: (x|q) = (a|b) . l
-	// This means that every time a and b are updated into a' and b',
-	// l is updated into l' = (x|q)(a'|b')=(x|q)(a|b)(a|b)(a'|b') = l (a|b)(a'|b')
-	// During the algorithm's run, there is no guarantee that b remains prime, or even positive.
-	// Therefore, we use the properties of the Kronecker symbol, a generalization of the Legendre symbol to all integers.
-
-	for !a.IsZero() {
-		n := max(a.BitLen(), b.BitLen())
-		aApprox, bApprox := approximateForLegendre(&a, n), approximateForLegendre(&b, n)
-
-		// f₀, g₀, f₁, g₁ = 1, 0, 0, 1
-		c0, c1 = updateFactorIdentityMatrixRow0, updateFactorIdentityMatrixRow1
-
-		const nbIterations = k - 2
-		// running fewer iterations because we need access to 3 low bits from b, rather than 1 in the inversion algorithm
-		for range nbIterations {
-
-			if aApprox&1 == 0 {
-				aApprox /= 2
-
-				// update the Kronecker symbol
-				//
-				// (a/2 | b) (2|b) = (a|b)
-				//
-				// b is either odd or zero, the latter case implying a non-trivial GCD and an ultimate result of 0,
-				// regardless of what value l holds.
-				// So in updating l, we may assume that b is odd.
-				// Since a is even, we only need to correctly compute l if b is odd.
-				// if b is also even, the non-trivial GCD will result in the function returning 0 anyway.
-				// so we may here assume b is odd.
-				// (2|b) = 1 if b ≡ 1 or 7 (mod 8), and -1 if b ≡ 3 or 5 (mod 8)
-				if bMod8 := bApprox & 7; bMod8 == 3 || bMod8 == 5 {
-					l = -l
-				}
-
-			} else {
-				s, borrow := bits.Sub64(aApprox, bApprox, 0)
-				if borrow == 1 {
-					// Compute (b-a|a)
-					// (x-y|z) = (x|z) unless z < 0 and sign(x-y) ≠ sign(x)
-					// Pornin20 asserts that at least one of a and b is non-negative.
-					// If a is non-negative, we immediately get (b-a|a) = (b|a)
-					// If a is negative, b-a > b. But b is already non-negative, so the b-a and b have the same sign.
-					// Thus in that case also (b-a|a) = (b|a)
-					// Since not both a and b are negative, we get a quadratic reciprocity law
-					// like that of the Legendre symbol: (b|a) = (a|b), unless a, b ≡ 3 (mod 4), in which case (b|a) = -(a|b)
-					if bApprox&3 == 3 && aApprox&3 == 3 {
-						l = -l
-					}
-
-					s = bApprox - aApprox
-					bApprox = aApprox
-					c0, c1 = c1, c0
-				}
-
-				aApprox = s / 2
-				c0 = c0 - c1
-
-				// update l to reflect halving a, just like in the case where a is even
-				if bMod8 := bApprox & 7; bMod8 == 3 || bMod8 == 5 {
-					l = -l
-				}
+	// The binary GCD of Inverse, tracking the Kronecker symbol (a|b) [P20]: halving a
+	// multiplies it by (2|b), -1 for b ≡ 3, 5 (mod 8); swapping a and b by -1 if
+	// a, b ≡ 3 (mod 4) (reciprocity, as a and b stay non-negative); negating a by (-1|b),
+	// -1 for b ≡ 3 (mod 4). Its sign is kept as a parity bit. Within a round, runs of zeros
+	// are skipped at once and the odd steps are branch-free, as their swaps are unpredictable.
+	// The approximations keep two more low bits than in Inverse, for b mod 8.
+	//
+	// We don't need to account for z being in Montgomery form:
+	// (xR|q) = (x|q)(R|q), and R is an even power of 2, a square.
+	a, b := [Limbs]uint64(*z), [Limbs]uint64(qElement)
+	n := Limbs   // a and b fit in their first n words
+	var l uint64 // bit 0: the symbol is (-1)ˡ·(a|b)
+	for range binGCDMaxRounds {
+		if binGCDIsZero(&a, n) {
+			// b = gcd(z, q): (0|1) = 1, and z = 0 if b ≠ 1
+			if n == 1 && b[0] == 1 {
+				return 1 - 2*int(l&1)
 			}
-
-			c1 *= 2
+			return 0
 		}
-
-		s = a
-
-		var g0 int64
-		// from this point on c0 aliases for f0
-		c0, g0 = updateFactorsDecompose(c0)
-		aHi := a.linearCombNonModular(&s, c0, &b, g0)
-		if aHi&signBitSelector != 0 {
-			// if aHi < 0
-			aHi = negL(&a, aHi)
-			// Since a is negative, b is not and hence b ≠ -1
-			// So we get (-a|b)=(-1|b)(a|b)
-			// b is odd so we get (-1|b) = 1 if b ≡ 1 (mod 4) and -1 otherwise.
-			if bApprox&3 == 3 { // we still have two valid lower bits for b
-				l = -l
+		aA, bA := binGCDApprox(&a, &b, n, binGCDRound+2)
+		f0, g0, f1, g1 := int64(1), int64(0), int64(0), int64(1)
+		i := binGCDRound // steps left
+		for {
+			k := min(bits.TrailingZeros64(aA), i)
+			aA >>= k
+			f1 <<= k
+			g1 <<= k
+			i -= k
+			l ^= uint64(k) & ((bA >> 1) ^ (bA >> 2)) // (2|b)ᵏ
+			if i == 0 {
+				break
 			}
+			// a is odd: swap a and b if a < b, then a ← a - b
+			_, borrow := bits.Sub64(aA, bA, 0)
+			sw := -borrow
+			l ^= sw & ((aA & bA) >> 1) // reciprocity
+			t := (aA ^ bA) & sw
+			aA ^= t
+			bA ^= t
+			tf := (f0 ^ f1) & int64(sw)
+			f0 ^= tf
+			f1 ^= tf
+			tg := (g0 ^ g1) & int64(sw)
+			g0 ^= tg
+			g1 ^= tg
+			aA -= bA
+			f0 -= f1
+			g0 -= g1
 		}
-		// right-shift a by k-2 bits
-		a[0] = (a[0] >> nbIterations) | ((a[1]) << (2*k - nbIterations))
-		a[1] = (a[1] >> nbIterations) | ((a[2]) << (2*k - nbIterations))
-		a[2] = (a[2] >> nbIterations) | ((a[3]) << (2*k - nbIterations))
-		a[3] = (a[3] >> nbIterations) | (aHi << (2*k - nbIterations))
-
-		var f1 int64
-		// from this point on c1 aliases for g0
-		f1, c1 = updateFactorsDecompose(c1)
-		bHi := b.linearCombNonModular(&s, f1, &b, c1)
-		if bHi&signBitSelector != 0 {
-			// if bHi < 0
-			bHi = negL(&b, bHi)
-			// no need to update l, since we know a ≥ 0
-			// (a|-1) = 1 if a ≥ 0
+		m := [4]int64{f0, g0, f1, g1}
+		var negA bool
+		n, negA, _ = binGCDApply(&a, &b, &m, n)
+		if negA {
+			l ^= bA >> 1 // (-1|b)
 		}
-		// right-shift b by k-2 bits
-		b[0] = (b[0] >> nbIterations) | ((b[1]) << (2*k - nbIterations))
-		b[1] = (b[1] >> nbIterations) | ((b[2]) << (2*k - nbIterations))
-		b[2] = (b[2] >> nbIterations) | ((b[3]) << (2*k - nbIterations))
-		b[3] = (b[3] >> nbIterations) | (bHi << (2*k - nbIterations))
+	}
+	if binGCDIsZero(&a, n) {
+		if n == 1 && b[0] == 1 {
+			return 1 - 2*int(l&1)
+		}
+		return 0
 	}
 
-	if b[0] == 1 && (b[1]|b[2]|b[3]) == 0 {
-		return l // (0|1) = 1
-	} else {
-		return 0 // if b ≠ 1, then (z,q) ≠ 0 ⇒ (z|q) = 0
+	// not reached: binGCDMaxRounds rounds suffice [P20]
+	e := Modulus()
+	e.Rsh(e, 1)
+	var y Element
+	y.Exp(*z, e)
+	if y.IsOne() {
+		return 1
 	}
-}
-
-// approximate a big number x into a single 64 bit word using its uppermost and lowermost bits.
-// If x fits in a word as is, no approximation necessary.
-// This differs from the standard approximate function in that in the Legendre symbol computation
-// we need to access the 3 low bits of b, rather than just one. So lo ≥ n+2 where n is the number of inner iterations.
-// The requirement on the high bits is unchanged, hi ≥ n+1.
-// Thus we hit a maximum of hi = lo = k and n = k-2 as opposed to n = lo = k-1 and hi = k+1 in the standard approximate function.
-// Since we are doing fewer iterations than in the inversion algorithm, all the arguments on bounds for update factors remain valid.
-func approximateForLegendre(x *Element, nBits int) uint64 {
-
-	if nBits <= 64 {
-		return x[0]
-	}
-
-	const mask = (uint64(1) << k) - 1 // k ones
-	lo := mask & x[0]
-
-	hiWordIndex := (nBits - 1) / 64
-
-	hiWordBitsAvailable := nBits - hiWordIndex*64
-	hiWordBitsUsed := min(hiWordBitsAvailable, k)
-
-	mask_ := uint64(^((1 << (hiWordBitsAvailable - hiWordBitsUsed)) - 1))
-	hi := (x[hiWordIndex] & mask_) << (64 - hiWordBitsAvailable)
-
-	mask_ = ^(1<<(k+hiWordBitsUsed) - 1)
-	mid := (mask_ & x[hiWordIndex-1]) >> hiWordBitsUsed
-
-	return lo | mid | hi
+	return -1
 }
 
 // Sarkar sqrt parameters for high 2-adicity fields (p-1 = 2^e * m).
@@ -2073,387 +1986,759 @@ func (z *Element) Cube(x *Element) *Element {
 	return z
 }
 
-const (
-	k               = 32 // word size / 2
-	signBitSelector = uint64(1) << 63
-	approxLowBitsN  = k - 1
-	approxHighBitsN = k + 1
-)
+// CubicResidueSymbol returns -1 for zero. For nonzero z, it returns the exponent
+// k in {0, 1, 2} such that z^((q-1)/3) = ωᵏ. Thus k = 0 for a nonzero cube,
+// and the exponents add modulo 3 under multiplication. The primitive cube root is
+//
+//	ω = 4407920970296243842393367215006156084916469457145843978461
+//
+// It computes the symbol (z/β)₃ for the primary Eisenstein prime β = a + bω of norm q,
+// with ω ↦ -a/b and
+//
+//	a = -9931322734385697763
+//	b = 147946756881789319000765030803803410728
+//
+// by the binary-like (1-ω)-ary algorithm of Damgård and Frandsen [DF05] in the
+// division-step form of Bernstein and Yang [BY19], as RELIC's fp_smb3_jmpvt [RELIC]. With λ = 1-ω, f = ±β primary (f ≡ -1 mod 3) and
+// g ≡ z (mod β), each step either divides g by λ, or makes g primary with a unit u and
+// replaces it by (u·g - f)/λ², after swapping f and u·g (cubic reciprocity) if δ > 0; the
+// supplementary laws for u and λ add to the exponent. Steps are decided from 64-bit residues
+// in jumps of cubicJK, and each jump is applied once to the full-size values. Once f and g
+// fit in 50 bits, a Euclidean algorithm in ℤ[ω] on machine words finishes the computation,
+// as in [RELIC-333].
+//
+// It runs in variable time.
+//
+// References:
+//
+//   - [DF05] I. Damgård and G. S. Frandsen, "Efficient algorithms for the gcd and cubic
+//     residuosity in the ring of Eisenstein integers", Journal of Symbolic Computation 39(6),
+//     2005, https://doi.org/10.1016/j.jsc.2004.02.006
+//   - [BY19] D. J. Bernstein and B.-Y. Yang, "Fast constant-time gcd computation and modular
+//     inversion", TCHES 2019(3), https://eprint.iacr.org/2019/266
+//   - [RELIC] fp_smb3_jmpvt and smb3_jump in RELIC,
+//     https://github.com/relic-toolkit/relic/blob/478f4186af8b54878503c00c8b768ebf58c518b7/src/fp/relic_fp_smb3.c
+//     and the jump loop in
+//     https://github.com/relic-toolkit/relic/blob/478f4186af8b54878503c00c8b768ebf58c518b7/src/tmpl/relic_fp_smb_tmpl.h
+//   - [RELIC-333] the Euclidean tail of fp_smb3_jmpvt, https://github.com/relic-toolkit/relic/pull/333
+func (z *Element) CubicResidueSymbol() int {
+	if z.IsZero() {
+		return -1
+	}
+	var w [4]cubicInt // f = w[0] + w[1]ω, g = w[2] + w[3]ω
+	w[0], w[1] = cubicBetaA, cubicBetaB
+	// the Montgomery form z·R, whose symbol is that of z times that of R
+	w[2], w[3] = cubicReduce([Limbs]uint64(*z))
+	d, e := int64(1), int64(0) // 2δ, minus the exponent of the symbol (mod 3)
+	ln := 3                    // words in use: f and g shrink
+	for range 2*Bits/cubicJK + 8 {
+		if w[2] == (cubicInt{}) && w[3] == (cubicInt{}) {
+			// g = 0 and f is the primary unit -1: the symbol of z·R is ω⁻ᵉ
+			return int((2*uint64(e) + 3 - cubicSymbolOfR) % 3)
+		}
+		if ln == 1 && cubicFits(&w) {
+			// χ = ω⁻ᵉ·(g/f)₃ with f primary: finish on machine words, or carry on if that fails
+			if r, ok := cubicTail(int64(w[2][0]), int64(w[3][0]), int64(w[0][0]), int64(w[1][0])); ok {
+				return int((2*uint64(e) + r + 3 - cubicSymbolOfR) % 3)
+			}
+		}
+		cubicJump(&w, &d, &e, ln)
+		ln = cubicShrink(&w, ln)
+	}
+	// Defensive fallback if the jump loop exhausts its step budget.
+	return z.cubicResidueSymbolExp()
+}
 
 const (
-	inversionCorrectionFactorWord0 = 13488105295233737379
-	inversionCorrectionFactorWord1 = 17373395488625725466
-	inversionCorrectionFactorWord2 = 6831692495576925776
-	inversionCorrectionFactorWord3 = 3282329835997625403
-	invIterationsN                 = 18
+	cubicJK         = 36                  // steps per jump: residues mod 3^(cubicJK+2) fit in a word
+	cubicJM         = 1350851717672992089 // 3³⁸
+	cubicJMI        = 0xf5942fe5e5698517  // -3⁻³⁸ mod 2⁶⁴
+	cubicMod9Offset = 0x4800000000000000  // 9·2⁵⁹
+	cubicInv3       = 0xAAAAAAAAAAAAAAAB  // 3⁻¹ mod 2⁶⁴
+	cubicInv9       = 0x8E38E38E38E38E39  // 9⁻¹ mod 2⁶⁴
+	cubicPow3       = 150094635296999121  // 3³⁶ = 3^cubicJK
+	cubicInvPow3    = 0x5dca50eaef4a5231  // 3⁻³⁶ mod 2⁶⁴
+	// R^((q-1)/3) = ω^cubicSymbolOfR, R the Montgomery constant
+	cubicSymbolOfR = 0
+	// What a step does for g = x + yω, 4 bits per 4·cubicNegMod3(x) + cubicNegMod3(y): bit 0
+	// if λ | g, otherwise the unit u = ±ω⁻ʲ making g primary (u·g ≡ -1 mod 3): bit 1 if j = 1,
+	// bit 2 if j = 2, bit 3 if the sign is -1.
+	cubicTab = 0x1a21841801c01a21
 )
+
+var (
+	// β = a + bω and a - b
+	cubicBetaA       = cubicInt{8515421339323853853, 18446744073709551615, 18446744073709551615}
+	cubicBetaB       = cubicInt{9372478919628755240, 8020209761171036668, 0}
+	cubicBetaAMinusB = cubicInt{17589686493404650229, 10426534312538514946, 18446744073709551615}
+	// ⌊2^256·|a-b|/q⌋, ⌊2^256·|b|/q⌋
+	cubicG1 = [3]uint64{6023842690951505253, 5534624963584316114, 2}
+	cubicG2 = [3]uint64{8825887400277225869, 5534624963584316111, 2}
+	// 2^(64(i+1)) mod 3³⁸
+	cubicJPw = [3]uint64{885671743960654459, 792073204337213275, 586490958008935255}
+	// ω = -a/b (montgomery form), for the fallback
+	cubicOmega = Element{10657714497315350963, 9029678389775483239, 10080386412464207114, 2070906320917503013}
+	// (q-1)/3
+	cubicExponent, _ = new(big.Int).SetString("10216f7ba065e00de81ac1e7808072c9b8114d6d7de87adb16a0a73150000000", 16)
+)
+
+// cubicResidueSymbolExp computes the symbol from z^((q-1)/3) ∈ {0, 1, ω, ω²}.
+func (z *Element) cubicResidueSymbolExp() int {
+	var y Element
+	y.Exp(*z, cubicExponent)
+	if y.IsZero() {
+		return -1
+	}
+	if y.Equal(&cubicOmega) {
+		return 1
+	}
+	if y.IsOne() {
+		return 0
+	}
+	return 2
+}
+
+// cubicJump runs cubicJK steps on f = w[0] + w[1]ω and g = w[2] + w[3]ω, which fit
+// in their first ln words: two half-jumps on the residues mod 3³⁸ give the 2×2 matrix of
+// the steps, which is then applied to the full-size values.
+func cubicJump(w *[4]cubicInt, d, e *int64, ln int) {
+	f := [2]uint64{w[0].modJ(ln), w[1].modJ(ln)}
+	g := [2]uint64{w[2].modJ(ln), w[3].modJ(ln)}
+	m := cubicNegMod3((f[0] + 1) * cubicInv9) // f = (3m - 1) + 3kω: -m mod 3
+	s := cubicHalfJump(&f, &g, &m, d, e)
+	t := cubicHalfJump(&f, &g, &m, d, e)
+	// the second matrix times the first, with (a0 + a1ω)(x0 + x1ω) = (a0x0 - a1x1) + (a0x1 + a1x0 - a1x1)ω
+	var r [4][2]int64
+	for i := range 4 {
+		a, b := t[i&2], t[(i&2)+1]
+		x, y := s[i&1], s[(i&1)+2]
+		r[i][0] = a[0]*x[0] - a[1]*x[1] + b[0]*y[0] - b[1]*y[1]
+		r[i][1] = a[0]*x[1] + a[1]*x[0] - a[1]*x[1] + b[0]*y[1] + b[1]*y[0] - b[1]*y[1]
+	}
+	// (f', g') = (A f + B g, C f + D g)/(-3ω)ⁿ, n = cubicJK: multiply the entries by
+	// (-ω)⁻ⁿ = (1+ω)ⁿ, with (a + bω)(1 + ω) = (a - b) + aω, then divide by 3ⁿ.
+	for i := range 4 {
+		for range cubicJK % 6 {
+			r[i][0], r[i][1] = r[i][0]-r[i][1], r[i][0]
+		}
+	}
+	var c [4][4]int64
+	for i := 0; i < 4; i += 2 {
+		// (m0 + m1ω)(x + yω) = (m0x - m1y) + (m1x + (m0-m1)y)ω
+		c[i] = [4]int64{r[i][0], -r[i][1], r[i+1][0], -r[i+1][1]}
+		c[i+1] = [4]int64{r[i][1], r[i][0] - r[i][1], r[i+1][1], r[i+1][0] - r[i+1][1]}
+	}
+	var o [4]cubicInt
+	for i := range 4 {
+		o[i] = cubicComb(w, &c[i], cubicPow3, cubicInvPow3, ln)
+	}
+	*w = o
+}
+
+// cubicHalfJump runs n = cubicJK/2 steps on the residues of f and g, branch-free, and
+// returns the rows (A, B), (C, D) over ℤ[ω] with (-3ω)ⁿ·(f', g') = (A f + B g, C f + D g).
+// Each step consumes one ternary digit of the residues mod 3³⁸.
+//
+// This is smb3_jhalf of [RELIC], with u·g computed as a masked rotation (u = ±ω⁻ʲ) instead
+// of multiplications and (u·g - f)/λ² as a single division by 3 (λ² = -3ω).
+// Residues are integers mod 2⁶⁴ where exact divisions by 3 are multiplications by 3⁻¹;
+// results of inexact ones are never selected. Matrix entries grow by at most 3 per step and
+// are packed in pairs of 32 bits: p0, p1, p2, p3 = (A.x, B.x), (A.y, B.y), (C.x, D.x), (C.y, D.y).
+func cubicHalfJump(f, g *[2]uint64, m, d, e *int64) (r [4][2]int64) {
+	const i3, i9 = cubicInv3, cubicInv9
+	// g is kept as g/3 = g·3⁻¹ mod 2⁶⁴, whose top bits give g mod 3 without a multiplication
+	f0, f1, g0, g1 := f[0], f[1], g[0]*i3, g[1]*i3
+	mm := *m
+	// 2δ and the (negated) exponent share a word, de = 2δ·2³² + e with 0 ≤ e < 2³²: both stay
+	// small (|2δ| and e grow by at most 4 and 15 per step), so the halves never borrow.
+	de := *d<<32 + *e
+	var p0, p1, p2, p3 uint64 = 1, 0, 1 << 32, 0
+	for range cubicJK / 2 {
+		kk := cubicNegMod3(f1 * i9) // f = (3m - 1) + 3kω: -k mod 3, and mm = -m mod 3
+		nib := (uint64(cubicTab) >> (g0>>62<<4 | g1>>62<<2)) & 15
+		dv := -(int64(nib) & 1)              // all ones for a division by λ
+		r1 := -((nib >> 1) & 1)              // u = ±ω² (j = 1)
+		r2 := -((nib >> 2) & 1)              // u = ±ω  (j = 2)
+		sg := -((nib >> 3) & 1)              // u = -ω⁻ʲ
+		j := int64(r1&1) + int64(r2&2)       // j
+		sw := ^dv & ((1<<32 - 1 - de) >> 63) // swap iff no division and δ > 0 (de ≥ 2³²)
+		// u·g, with ω²·(x + yω) = (y-x) - xω and ω·(x + yω) = -y + (x-y)ω, then the sign
+		ug0 := g0 ^ ((g0 ^ (g1 - g0)) & r1) ^ ((g0 ^ -g1) & r2)
+		ug1 := g1 ^ ((g1 ^ -g0) & r1) ^ ((g1 ^ (g0 - g1)) & r2)
+		ug0 = 3 * ((ug0 ^ sg) - sg)
+		ug1 = 3 * ((ug1 ^ sg) - sg)
+		// the same on the packed row (C, D)
+		tx := p2 ^ ((p2 ^ (p3 - p2)) & r1) ^ ((p2 ^ -p3) & r2)
+		ty := p3 ^ ((p3 ^ -p2) & r1) ^ ((p3 ^ (p2 - p3)) & r2)
+		tx = (tx ^ sg) - sg
+		ty = (ty ^ sg) - sg
+		// exponent (negated, as m and k are): 2m for a division; else j(m+k) for the unit, and
+		// m of the new f for λ² (below)
+		de += (2 * mm & dv) | (j * (mm + kk) & ^dv)
+		// 2δ: +2 for a division, +4, or 4 - 2δ after a swap
+		de += (4 << 32) - (de>>32<<33)&sw - (2<<32)&dv
+		// h = g (division) or u·g - f; g ← g/λ = ((2x-y) + (x+y)ω)/3 or h/λ² = ((x-y) + xω)/3
+		h0 := ug0 - (f0 & uint64(^dv))
+		h1 := ug1 - (f1 & uint64(^dv))
+		g0 = (h0 - h1 + (h0 & uint64(dv))) * i9
+		g1 = (h0 + (h1 & uint64(dv))) * i9
+		f0 += (ug0 - f0) & uint64(sw)
+		f1 += (ug1 - f1) & uint64(sw)
+		mm = cubicNegMod3((f0 + 1) * i9)
+		de += mm & ^dv
+		// rows over a common denominator times λ² = -3ω per step: f's row is (A, B), or
+		// u·(C, D) after a swap, times λ²; g's row is u·(C, D) - (A, B), or (C, D)·λ.
+		ux := tx - p0
+		uy := ty - p1
+		p0 += ux & uint64(sw)
+		p1 += uy & uint64(sw)
+		p0, p1 = 3*p1, 3*(p1-p0)
+		p2, p3 = ux^((ux^(p2+p3))&uint64(dv)), uy^((uy^(2*p3-p2))&uint64(dv))
+	}
+	f[0], f[1], g[0], g[1] = f0, f1, 3*g0, 3*g1
+	*m, *d, *e = mm, de>>32, de&(1<<32-1)
+	// unpack the signed entries, the high one with the borrow of the low one
+	for i, pi := range [4]uint64{p0, p1, p2, p3} {
+		lo := int64(pi<<32) >> 32
+		r[i&2][i&1] = lo
+		r[(i&2)+1][i&1] = int64(pi-uint64(lo)) >> 32
+	}
+	return
+}
+
+// cubicFits reports whether the coordinates of f and g, in one word, are below 2⁵⁰ in absolute value.
+func cubicFits(w *[4]cubicInt) bool {
+	const bound = 1 << 50
+	for i := range w {
+		if v := int64(w[i][0]); v >= bound || v <= -bound {
+			return false
+		}
+	}
+	return true
+}
+
+// cubicTail returns the exponent of (a/b)₃ for a = a0 + a1ω and a primary b = b0 + b1ω
+// (b1 ≡ 0 mod 3), all coordinates below 2⁵⁰, by the Euclidean algorithm in ℤ[ω]: a ← a - q·b
+// with q the nearest quotient, remove the factors λ = 1-ω and make a primary with a power of
+// ω, apply the supplementary laws for λ and ω from b mod 9, and swap by cubic reciprocity.
+// Remainders are exact (computed mod 2⁶⁴, they fit); the quotients from float64 only need to
+// be near. ok is false if anything unexpected happens. This is smb3_tail of [RELIC-333], with
+// the steps of cubicHalfJump: the unit from cubicTab and exact divisions by 3 as products.
+func cubicTail(a0, a1, b0, b1 int64) (r uint64, ok bool) {
+	const i3 = cubicInv3
+	for range 200 {
+		if (a1 == 0 && a0 >= -1 && a0 <= 1) || (b1 == 0 && (b0 == 1 || b0 == -1)) {
+			return r % 3, true // a unit, or 0 with a unit b
+		}
+		// q = round(a·conj(b)/N(b)), conj(b0 + b1ω) = (b0 - b1) - b1ω
+		fa0, fa1, fb0, fb1 := float64(a0), float64(a1), float64(b0), float64(b1)
+		inb := 1 / (fb0*fb0 + fb1*fb1 - fb0*fb1)
+		q0, ok0 := cubicRound((fa0*fb0 - fa0*fb1 + fa1*fb1) * inb)
+		q1, ok1 := cubicRound((fa1*fb0 - fa0*fb1) * inb)
+		if !ok0 || !ok1 {
+			return 0, false
+		}
+		// e = a - q·b, with q·b = (q0b0 - q1b1) + (q0b1 + q1b0 - q1b1)ω
+		e0, e1 := uint64(a0-q0*b0+q1*b1), uint64(a1-q0*b1-q1*b0+q1*b1)
+		if e0 == 0 && e1 == 0 {
+			return 0, false // gcd(a, b) ≠ 1: cannot happen
+		}
+		// e/λᵐ, then u·e primary with u = ±ω⁻ⁿ
+		var m uint64
+		nib := (uint64(cubicTab) >> ((e0*i3)>>62<<4 | (e1*i3)>>62<<2)) & 15
+		for nib&1 != 0 { // e/λ = ((2x-y) + (x+y)ω)/3
+			e0, e1 = (2*e0-e1)*i3, (e0+e1)*i3
+			nib = (uint64(cubicTab) >> ((e0*i3)>>62<<4 | (e1*i3)>>62<<2)) & 15
+			m++
+		}
+		r1 := -((nib >> 1) & 1) // ω²·(x + yω) = (y-x) - xω
+		r2 := -((nib >> 2) & 1) // ω·(x + yω) = -y + (x-y)ω
+		e0, e1 = e0^((e0^(e1-e0))&r1)^((e0^-e1)&r2), e1^((e1^-e0)&r1)^((e1^(e0-e1))&r2)
+		// (λ/b)₃ = ω^((1-b0²)/3), (ω/b)₃ = ω^((b0²-b0b1-1)/3), from b mod 9
+		t := cubicTailLaws[uint64(b0+cubicMod9Offset)%9][uint64(b1+cubicMod9Offset)%9]
+		if t == 0xff {
+			return 0, false // b not primary: cannot happen
+		}
+		r += m*uint64(t&3) + (r1&1+r2&2)*uint64(t>>2)
+		a0, a1, b0, b1 = b0, b1, int64(e0), int64(e1) // reciprocity: (e/b)₃ = (b/e)₃, both primary
+	}
+	return 0, false
+}
+
+// cubicTailLaws[b0 mod 9][b1 mod 9] = A + 4B for the exponents A = (1-b0²)/3 and
+// B = (b0²-b0b1-1)/3 (mod 3) of the supplementary laws of a primary b = b0 + b1ω, 0xff if
+// b is not primary.
+var cubicTailLaws = [9][9]uint8{
+	{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+	{0, 0xff, 0xff, 8, 0xff, 0xff, 4, 0xff, 0xff},
+	{6, 0xff, 0xff, 10, 0xff, 0xff, 2, 0xff, 0xff},
+	{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+	{9, 0xff, 0xff, 5, 0xff, 0xff, 1, 0xff, 0xff},
+	{9, 0xff, 0xff, 1, 0xff, 0xff, 5, 0xff, 0xff},
+	{0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+	{6, 0xff, 0xff, 2, 0xff, 0xff, 10, 0xff, 0xff},
+	{0, 0xff, 0xff, 4, 0xff, 0xff, 8, 0xff, 0xff},
+}
+
+// cubicRound returns x rounded to the nearest integer, and false if it is not below 2⁶¹.
+func cubicRound(x float64) (int64, bool) {
+	if !(x < 0x1p61 && x > -0x1p61) {
+		return 0, false
+	}
+	if x < 0 {
+		return -int64(-x + 0.5), true
+	}
+	return int64(x + 0.5), true
+}
+
+// cubicNegMod3 returns -(a mod 3), up to a multiple of 3, given t = a·3⁻¹ mod 2⁶⁴ for a
+// signed |a| < 2⁶²: t is within 2⁶⁴/12 of 0, ⅔·2⁶⁴ or ⅓·2⁶⁴ for a ≡ 0, 1, 2 (mod 3), so
+// its top two bits are 0 or 3, 2, 1. Unlike %, this needs no high multiplication.
+func cubicNegMod3(t uint64) int64 {
+	return int64(t >> 62)
+}
+
+// cubicReduce returns x - q·β with q ≈ x/β (Babai rounding), for 0 ≤ x < q.
+func cubicReduce(x [Limbs]uint64) (cubicInt, cubicInt) {
+	// q = qRe + qIm·ω ≈ x·conj(β)/q, conj(β) = (a-b) - bω
+	qRe := cubicMulHi(&x, &cubicG1)
+	qIm := cubicMulHi(&x, &cubicG2)
+	qRe = qRe.neg()
+	qIm = qIm.neg()
+	xl := cubicInt{x[0], x[1], x[2]}
+	// x - q·β = (x - qRe·a + qIm·b) - (qRe·b + qIm·(a-b))ω
+	e := xl.sub(qRe.mul(&cubicBetaA).sub(qIm.mul(&cubicBetaB)))
+	f := qRe.mul(&cubicBetaB).add(qIm.mul(&cubicBetaAMinusB)).neg()
+	return e, f
+}
+
+// cubicMulHi returns ⌊x·g / 2^256⌋ mod 2^192.
+func cubicMulHi(x *[Limbs]uint64, g *[3]uint64) cubicInt {
+	var t [Limbs + 3]uint64
+	for i := range Limbs {
+		var carry uint64
+		for j := range 3 {
+			h, l := bits.Mul64(x[i], g[j])
+			var cc uint64
+			t[i+j], cc = bits.Add64(t[i+j], l, 0)
+			h += cc
+			t[i+j], cc = bits.Add64(t[i+j], carry, 0)
+			h += cc
+			carry = h
+		}
+		t[i+3] = carry
+	}
+	var r cubicInt
+	copy(r[:], t[Limbs:])
+	return r
+}
+
+// cubicComb returns (s0·w0 + s1·w1 + s2·w2 + s3·w3)/d for an odd d dividing the combination,
+// inv = d⁻¹ mod 2⁶⁴, in one pass from the lowest word: the combination accumulates in a
+// signed 128-bit word whose low halves are divided exactly as they come. Only the first ln
+// words are computed; the others are the sign extension.
+func cubicComb(w *[4]cubicInt, s *[4]int64, d, inv uint64, ln int) (c cubicInt) {
+	var lo, hi, borrow uint64
+	// slicing once lets the compiler drop the bounds checks in the loop
+	w0, w1, w2, w3, cs := w[0][:ln], w[1][:ln], w[2][:ln], w[3][:ln], c[:ln]
+	s0, s1, s2, s3 := uint64(s[0]), uint64(s[1]), uint64(s[2]), uint64(s[3])
+	m0, m1, m2, m3 := uint64(s[0]>>63), uint64(s[1]>>63), uint64(s[2]>>63), uint64(s[3]>>63)
+	for j := range cs {
+		// signed × unsigned: the unsigned product, minus w·2⁶⁴ if s < 0
+		h0, l0 := bits.Mul64(s0, w0[j])
+		h1, l1 := bits.Mul64(s1, w1[j])
+		h2, l2 := bits.Mul64(s2, w2[j])
+		h3, l3 := bits.Mul64(s3, w3[j])
+		h0 -= w0[j] & m0
+		h1 -= w1[j] & m1
+		h2 -= w2[j] & m2
+		h3 -= w3[j] & m3
+		var c0, c1, c2, c3 uint64
+		lo, c0 = bits.Add64(lo, l0, 0)
+		lo, c1 = bits.Add64(lo, l1, 0)
+		lo, c2 = bits.Add64(lo, l2, 0)
+		lo, c3 = bits.Add64(lo, l3, 0)
+		hi += h0 + h1 + h2 + h3 + c0 + c1 + c2 + c3
+		u, b := bits.Sub64(lo, borrow, 0)
+		q := u * inv
+		cs[j] = q
+		v, _ := bits.Mul64(q, d)
+		borrow = v + b
+		lo = hi
+		hi = uint64(int64(hi) >> 63)
+	}
+	sign := uint64(int64(c[ln-1]) >> 63)
+	for j := ln; j < 3; j++ {
+		c[j] = sign
+	}
+	return
+}
+
+// cubicShrink returns the number of words f and g need, keeping 3 bits of headroom as a
+// coordinate may double; they never grow beyond ln + 1.
+func cubicShrink(w *[4]cubicInt, ln int) int {
+	t := 1
+	for i := range w {
+		sign := uint64(int64(w[i][ln-1]) >> 63)
+		for l := ln; l > 0; l-- {
+			if v := w[i][l-1] ^ sign; v != 0 {
+				if v>>61 != 0 {
+					l++
+				}
+				t = max(t, l)
+				break
+			}
+		}
+	}
+	return min(t, 3)
+}
+
+// cubicRedc returns a·p·2⁻⁶⁴ mod 3³⁸ (Montgomery reduction), in [0, 3³⁸).
+func cubicRedc(a, p uint64) uint64 {
+	h, l := bits.Mul64(a, p)
+	t, _ := bits.Mul64(l*cubicJMI, cubicJM)
+	var c uint64
+	if l != 0 {
+		c = 1
+	}
+	t += h + c - cubicJM
+	t += cubicJM & uint64(int64(t)>>63)
+	return t
+}
+
+// cubicInt is a 192-bit two's complement integer, holding a coordinate of an
+// Eisenstein integer. Arithmetic is mod 2^192, which is exact as every value kept fits.
+type cubicInt [3]uint64
+
+// modJ returns x mod 3³⁸, for x sign-extended above its first ln words.
+func (x *cubicInt) modJ(ln int) uint64 {
+	var r uint64
+	xs, pw := x[:ln], cubicJPw[:ln] // bounds checked once
+	for j, xj := range xs {
+		r += cubicRedc(xj, pw[j]) - cubicJM
+		r += cubicJM & uint64(int64(r)>>63)
+	}
+	if int64(xs[ln-1]) < 0 {
+		r += cubicJM - pw[ln-1] // the digits minus 2^(64·ln)
+	}
+	r -= cubicJM
+	r += cubicJM & uint64(int64(r)>>63)
+	return r
+}
+
+func (x cubicInt) neg() cubicInt {
+	var r cubicInt
+	var c uint64
+	r[0], c = bits.Sub64(0, x[0], 0)
+	r[1], c = bits.Sub64(0, x[1], c)
+	r[2], c = bits.Sub64(0, x[2], c)
+	_ = c
+	return r
+}
+
+func (x cubicInt) add(y cubicInt) cubicInt {
+	var r cubicInt
+	var c uint64
+	r[0], c = bits.Add64(x[0], y[0], 0)
+	r[1], c = bits.Add64(x[1], y[1], c)
+	r[2], c = bits.Add64(x[2], y[2], c)
+	_ = c
+	return r
+}
+
+func (x cubicInt) sub(y cubicInt) cubicInt {
+	var r cubicInt
+	var c uint64
+	r[0], c = bits.Sub64(x[0], y[0], 0)
+	r[1], c = bits.Sub64(x[1], y[1], c)
+	r[2], c = bits.Sub64(x[2], y[2], c)
+	_ = c
+	return r
+}
+
+// mul returns x·y mod 2^192.
+func (x cubicInt) mul(y *cubicInt) cubicInt {
+	var r cubicInt
+	for i := range 3 {
+		var carry uint64
+		for j := 0; i+j < 3; j++ {
+			h, l := bits.Mul64(x[i], y[j])
+			var cc uint64
+			r[i+j], cc = bits.Add64(r[i+j], l, 0)
+			h += cc
+			r[i+j], cc = bits.Add64(r[i+j], carry, 0)
+			h += cc
+			carry = h
+		}
+	}
+	return r
+}
 
 // Inverse z = x⁻¹ (mod q)
 //
 // if x == 0, sets and returns z = x
+//
+// It implements the optimized binary GCD of Pornin [P20], in variable time. Starting from
+// (a, b) = (x, q), each round runs binGCDRound steps of the binary GCD on 64-bit
+// approximations of a and b (their low bits and the high bits of the larger one), which
+// give the update factors of the round; they are then applied to the full-size a and b.
+// Runs of zeros of a are skipped at once, the rounds only process the words a and b still
+// use, and the loop stops as soon as a = 0, leaving b = gcd(x, q) = 1.
+//
+// The factors u, v such that a ≡ u·x and b ≡ v·x (mod q) are updated every two rounds, and
+// divided exactly by 2²ˢ (s = binGCDRound) by adding a multiple of q chosen to clear the low
+// bits, as in libsecp256k1 [SECP]: no correction factor is needed, but R³ for the
+// Montgomery form. Then x⁻¹ = v.
+//
+// It runs in variable time.
+//
+// References:
+//
+//   - [P20] T. Pornin, "Optimized Binary GCD for Modular Inversion",
+//     https://eprint.iacr.org/2020/972
+//   - [SECP] secp256k1_modinv64_update_de_62 in libsecp256k1,
+//     https://github.com/bitcoin-core/secp256k1/blob/master/src/modinv64_impl.h
 func (z *Element) Inverse(x *Element) *Element {
-	// Implements "Optimized Binary GCD for Modular Inversion"
-	// https://github.com/pornin/bingcd/blob/main/doc/bingcd.pdf
-
-	a := *x
-	b := Element{
-		q0,
-		q1,
-		q2,
-		q3,
-	} // b := q
-
-	u := Element{1}
-
-	// Update factors: we get [u; v] ← [f₀ g₀; f₁ g₁] [u; v]
-	// cᵢ = fᵢ + 2³¹ - 1 + 2³² * (gᵢ + 2³¹ - 1)
-	var c0, c1 int64
-
-	// Saved update factors to reduce the number of field multiplications
-	var pf0, pf1, pg0, pg1 int64
-
-	var i uint
-
-	var v, s Element
-
-	// Since u,v are updated every other iteration, we must make sure we terminate after evenly many iterations
-	// This also lets us get away with half as many updates to u,v
-	// To make this constant-time-ish, replace the condition with i < invIterationsN
-	for i = 0; i&1 == 1 || !a.IsZero(); i++ {
-		n := max(a.BitLen(), b.BitLen())
-		aApprox, bApprox := approximate(&a, n), approximate(&b, n)
-
-		// f₀, g₀, f₁, g₁ = 1, 0, 0, 1
-		c0, c1 = updateFactorIdentityMatrixRow0, updateFactorIdentityMatrixRow1
-
-		for range approxLowBitsN {
-
-			// -2ʲ < f₀, f₁ ≤ 2ʲ
-			// |f₀| + |f₁| < 2ʲ⁺¹
-
-			if aApprox&1 == 0 {
-				aApprox /= 2
-			} else {
-				s, borrow := bits.Sub64(aApprox, bApprox, 0)
-				if borrow == 1 {
-					s = bApprox - aApprox
-					bApprox = aApprox
-					c0, c1 = c1, c0
-					// invariants unchanged
-				}
-
-				aApprox = s / 2
-				c0 = c0 - c1
-
-				// Now |f₀| < 2ʲ⁺¹ ≤ 2ʲ⁺¹ (only the weaker inequality is needed, strictly speaking)
-				// Started with f₀ > -2ʲ and f₁ ≤ 2ʲ, so f₀ - f₁ > -2ʲ⁺¹
-				// Invariants unchanged for f₁
-			}
-
-			c1 *= 2
-			// -2ʲ⁺¹ < f₁ ≤ 2ʲ⁺¹
-			// So now |f₀| + |f₁| < 2ʲ⁺²
+	a, b := [Limbs]uint64(*x), [Limbs]uint64(qElement)
+	// a ≡ u·x and b ≡ v·x (mod q), on Limbs + 1 words, the top one signed
+	var u, v [Limbs + 1]uint64
+	u[0] = 1
+	n := Limbs      // a and b fit in their first n words
+	var pm [4]int64 // the factors of the previous round, not applied to (u, v) yet
+	pending := false
+	for range binGCDMaxRounds {
+		if binGCDIsZero(&a, n) {
+			break
 		}
-
-		s = a
-
-		var g0 int64
-		// from this point on c0 aliases for f0
-		c0, g0 = updateFactorsDecompose(c0)
-		aHi := a.linearCombNonModular(&s, c0, &b, g0)
-		if aHi&signBitSelector != 0 {
-			// if aHi < 0
-			c0, g0 = -c0, -g0
-			aHi = negL(&a, aHi)
+		aA, bA := binGCDApprox(&a, &b, n, binGCDRound)
+		m := binGCDSteps(aA, bA)
+		var negA, negB bool
+		n, negA, negB = binGCDApply(&a, &b, &m, n)
+		if negA {
+			m[0], m[1] = -m[0], -m[1]
 		}
-		// right-shift a by k-1 bits
-		a[0] = (a[0] >> approxLowBitsN) | ((a[1]) << approxHighBitsN)
-		a[1] = (a[1] >> approxLowBitsN) | ((a[2]) << approxHighBitsN)
-		a[2] = (a[2] >> approxLowBitsN) | ((a[3]) << approxHighBitsN)
-		a[3] = (a[3] >> approxLowBitsN) | (aHi << approxHighBitsN)
-
-		var f1 int64
-		// from this point on c1 aliases for g0
-		f1, c1 = updateFactorsDecompose(c1)
-		bHi := b.linearCombNonModular(&s, f1, &b, c1)
-		if bHi&signBitSelector != 0 {
-			// if bHi < 0
-			f1, c1 = -f1, -c1
-			bHi = negL(&b, bHi)
+		if negB {
+			m[2], m[3] = -m[2], -m[3]
 		}
-		// right-shift b by k-1 bits
-		b[0] = (b[0] >> approxLowBitsN) | ((b[1]) << approxHighBitsN)
-		b[1] = (b[1] >> approxLowBitsN) | ((b[2]) << approxHighBitsN)
-		b[2] = (b[2] >> approxLowBitsN) | ((b[3]) << approxHighBitsN)
-		b[3] = (b[3] >> approxLowBitsN) | (bHi << approxHighBitsN)
-
-		if i&1 == 1 {
-			// Combine current update factors with previously stored ones
-			// [F₀, G₀; F₁, G₁] ← [f₀, g₀; f₁, g₁] [pf₀, pg₀; pf₁, pg₁], with capital letters denoting new combined values
-			// We get |F₀| = | f₀pf₀ + g₀pf₁ | ≤ |f₀pf₀| + |g₀pf₁| = |f₀| |pf₀| + |g₀| |pf₁| ≤ 2ᵏ⁻¹|pf₀| + 2ᵏ⁻¹|pf₁|
-			// = 2ᵏ⁻¹ (|pf₀| + |pf₁|) < 2ᵏ⁻¹ 2ᵏ = 2²ᵏ⁻¹
-			// So |F₀| < 2²ᵏ⁻¹ meaning it fits in a 2k-bit signed register
-
-			// c₀ aliases f₀, c₁ aliases g₁
-			c0, g0, f1, c1 = c0*pf0+g0*pf1,
-				c0*pg0+g0*pg1,
-				f1*pf0+c1*pf1,
-				f1*pg0+c1*pg1
-
-			s = u
-
-			// 0 ≤ u, v < 2²⁵⁵
-			// |F₀|, |G₀| < 2⁶³
-			u.linearComb(&u, c0, &v, g0)
-			// |F₁|, |G₁| < 2⁶³
-			v.linearComb(&s, f1, &v, c1)
-
-		} else {
-			// Save update factors
-			pf0, pg0, pf1, pg1 = c0, g0, f1, c1
+		if !pending {
+			pm, pending = m, true
+			continue
 		}
-	}
-
-	// For every iteration that we miss, v is not being multiplied by 2ᵏ⁻²
-	const pSq uint64 = 1 << (2 * (k - 1))
-	a = Element{pSq}
-	// If the function is constant-time ish, this loop will not run (no need to take it out explicitly)
-	for ; i < invIterationsN; i += 2 {
-		// could optimize further with mul by word routine or by pre-computing a table since with k=26,
-		// we would multiply by pSq up to 13times;
-		// on x86, the assembly routine outperforms generic code for mul by word
-		// on arm64, we may loose up to ~5% for 6 limbs
-		v.Mul(&v, &a)
-	}
-
-	u.Set(x) // for correctness check
-
-	z.Mul(&v, &Element{
-		inversionCorrectionFactorWord0,
-		inversionCorrectionFactorWord1,
-		inversionCorrectionFactorWord2,
-		inversionCorrectionFactorWord3,
-	})
-
-	// correctness check
-	v.Mul(&u, z)
-	if !v.IsOne() && !u.IsZero() {
-		return z.inverseExp(u)
-	}
-
-	return z
-}
-
-// inverseExp computes z = x⁻¹ (mod q) = x**(q-2) (mod q)
-func (z *Element) inverseExp(x Element) *Element {
-	// e == q-2
-	e := Modulus()
-	e.Sub(e, big.NewInt(2))
-
-	z.Set(&x)
-
-	for i := e.BitLen() - 2; i >= 0; i-- {
-		z.Square(z)
-		if e.Bit(i) == 1 {
-			z.Mul(z, &x)
+		// the factors of both rounds, m·pm, scaled by 2²ˢ
+		c := [4]int64{
+			m[0]*pm[0] + m[1]*pm[2], m[0]*pm[1] + m[1]*pm[3],
+			m[2]*pm[0] + m[3]*pm[2], m[2]*pm[1] + m[3]*pm[3],
 		}
+		binGCDApplyUV(&u, &v, &c)
+		pending = false
 	}
-
-	return z
-}
-
-// approximate a big number x into a single 64 bit word using its uppermost and lowermost bits
-// if x fits in a word as is, no approximation necessary
-func approximate(x *Element, nBits int) uint64 {
-
-	if nBits <= 64 {
-		return x[0]
+	if !binGCDIsZero(&a, n) {
+		// not reached: binGCDMaxRounds rounds suffice [P20]
+		// (in a local, so that z does not escape: Exp leaks its receiver)
+		e := Modulus()
+		e.Sub(e, big.NewInt(2))
+		var y Element
+		y.Exp(*x, e)
+		*z = y
+		return z
 	}
-
-	const mask = (uint64(1) << approxLowBitsN) - 1 // k-1 ones
-	lo := mask & x[0]
-
-	hiWordIndex := (nBits - 1) / 64
-
-	hiWordBitsAvailable := nBits - hiWordIndex*64
-	hiWordBitsUsed := min(hiWordBitsAvailable, approxHighBitsN)
-
-	mask_ := uint64(^((1 << (hiWordBitsAvailable - hiWordBitsUsed)) - 1))
-	hi := (x[hiWordIndex] & mask_) << (64 - hiWordBitsAvailable)
-
-	mask_ = ^(1<<(approxLowBitsN+hiWordBitsUsed) - 1)
-	mid := (mask_ & x[hiWordIndex-1]) >> hiWordBitsUsed
-
-	return lo | mid | hi
-}
-
-// linearComb z = xC * x + yC * y;
-// 0 ≤ x, y < 2²⁵⁴
-// |xC|, |yC| < 2⁶³
-func (z *Element) linearComb(x *Element, xC int64, y *Element, yC int64) {
-	// | (hi, z) | < 2 * 2⁶³ * 2²⁵⁴ = 2³¹⁸
-	// therefore | hi | < 2⁶² ≤ 2⁶³
-	hi := z.linearCombNonModular(x, xC, y, yC)
-	z.montReduceSigned(z, hi)
-}
-
-// montReduceSigned z = (xHi * r + x) * r⁻¹ using the SOS algorithm
-// Requires |xHi| < 2⁶³. Most significant bit of xHi is the sign bit.
-func (z *Element) montReduceSigned(x *Element, xHi uint64) {
-	const signBitRemover = ^signBitSelector
-	mustNeg := xHi&signBitSelector != 0
-	// the SOS implementation requires that most significant bit is 0
-	// Let X be xHi*r + x
-	// If X is negative we would have initially stored it as 2⁶⁴ r + X (à la 2's complement)
-	xHi &= signBitRemover
-	// with this a negative X is now represented as 2⁶³ r + X
-
-	var t [2*Limbs - 1]uint64
-	var C uint64
-
-	m := x[0] * qInvNeg
-
-	C = madd0(m, q0, x[0])
-	C, t[1] = madd2(m, q1, x[1], C)
-	C, t[2] = madd2(m, q2, x[2], C)
-	C, t[3] = madd2(m, q3, x[3], C)
-
-	// m * qElement[3] ≤ (2⁶⁴ - 1) * (2⁶³ - 1) = 2¹²⁷ - 2⁶⁴ - 2⁶³ + 1
-	// x[3] + C ≤ 2*(2⁶⁴ - 1) = 2⁶⁵ - 2
-	// On LHS, (C, t[3]) ≤ 2¹²⁷ - 2⁶⁴ - 2⁶³ + 1 + 2⁶⁵ - 2 = 2¹²⁷ + 2⁶³ - 1
-	// So on LHS, C ≤ 2⁶³
-	t[4] = xHi + C
-	// xHi + C < 2⁶³ + 2⁶³ = 2⁶⁴
-
-	// <standard SOS>
-	{
-		const i = 1
-		m = t[i] * qInvNeg
-
-		C = madd0(m, q0, t[i+0])
-		C, t[i+1] = madd2(m, q1, t[i+1], C)
-		C, t[i+2] = madd2(m, q2, t[i+2], C)
-		C, t[i+3] = madd2(m, q3, t[i+3], C)
-
-		t[i+Limbs] += C
-	}
-	{
-		const i = 2
-		m = t[i] * qInvNeg
-
-		C = madd0(m, q0, t[i+0])
-		C, t[i+1] = madd2(m, q1, t[i+1], C)
-		C, t[i+2] = madd2(m, q2, t[i+2], C)
-		C, t[i+3] = madd2(m, q3, t[i+3], C)
-
-		t[i+Limbs] += C
-	}
-	{
-		const i = 3
-		m := t[i] * qInvNeg
-
-		C = madd0(m, q0, t[i+0])
-		C, z[0] = madd2(m, q1, t[i+1], C)
-		C, z[1] = madd2(m, q2, t[i+2], C)
-		z[3], z[2] = madd2(m, q3, t[i+3], C)
-	}
-
-	// if z ⩾ q → z -= q
-	if !z.smallerThanModulus() {
-		var b uint64
-		z[0], b = bits.Sub64(z[0], q0, 0)
-		z[1], b = bits.Sub64(z[1], q1, b)
-		z[2], b = bits.Sub64(z[2], q2, b)
-		z[3], _ = bits.Sub64(z[3], q3, b)
-	}
-	// </standard SOS>
-
-	if mustNeg {
-		// We have computed ( 2⁶³ r + X ) r⁻¹ = 2⁶³ + X r⁻¹ instead
-		var b uint64
-		z[0], b = bits.Sub64(z[0], signBitSelector, 0)
-		z[1], b = bits.Sub64(z[1], 0, b)
-		z[2], b = bits.Sub64(z[2], 0, b)
-		z[3], b = bits.Sub64(z[3], 0, b)
-
-		// Occurs iff x == 0 && xHi < 0, i.e. X = rX' for -2⁶³ ≤ X' < 0
-
-		if b != 0 {
-			// z[3] = -1
-			// negative: add q
-			const neg1 = 0xFFFFFFFFFFFFFFFF
-
-			var carry uint64
-
-			z[0], carry = bits.Add64(z[0], q0, 0)
-			z[1], carry = bits.Add64(z[1], q1, carry)
-			z[2], carry = bits.Add64(z[2], q2, carry)
-			z[3], _ = bits.Add64(neg1, q3, carry)
+	if pending {
+		// a last round alone: its factors scaled by 2ˢ more divide by 2²ˢ as well
+		for i := range pm {
+			pm[i] <<= binGCDRound
 		}
+		binGCDApplyUV(&u, &v, &pm)
 	}
+
+	// b = 1 (or b = q and v = 0 if x = 0): 1/x = v ∈ (-2q, q), brought to [0, q)
+	binGCDAddQ(&v, -(v[Limbs] >> 63))
+	binGCDAddQ(&v, -(v[Limbs] >> 63))
+
+	// x is in Montgomery form, x·R: v = (x·R)⁻¹, and v·R³·R⁻¹ = x⁻¹·R
+	var t Element
+	copy(t[:], v[:Limbs])
+	return z.Mul(&t, &binGCDR3)
 }
 
 const (
-	updateFactorsConversionBias    int64 = 0x7fffffff7fffffff // (2³¹ - 1)(2³² + 1)
-	updateFactorIdentityMatrixRow0       = 1
-	updateFactorIdentityMatrixRow1       = 1 << 32
+	// binary GCD steps per round: the update factors f, g of a round satisfy
+	// |f| + |g| ≤ 2ˢ, and the approximations keep s low bits (s + 2 for Legendre) and at
+	// least s + 2 high bits. With s = 30, the factors of two rounds (|f| + |g| ≤ 2⁶⁰) keep
+	// the word accumulators of binGCDApplyUV below 1.5·2¹²⁵, in a signed 128-bit integer.
+	binGCDRound = 30
+	// rounds that suffice for any input below 2^Bits: ⌈(2·Bits - 1)/s⌉ [P20]
+	binGCDMaxRounds = (2*Bits - 1 + binGCDRound - 1) / binGCDRound
 )
 
-func updateFactorsDecompose(c int64) (int64, int64) {
-	c += updateFactorsConversionBias
-	const low32BitsFilter int64 = 0xFFFFFFFF
-	f := c&low32BitsFilter - 0x7FFFFFFF
-	g := c>>32&low32BitsFilter - 0x7FFFFFFF
-	return f, g
+// binGCDR3 holds the words of R³ mod q (R² in Montgomery form): the Montgomery product of
+// (x·R)⁻¹ by it is x⁻¹·R
+var binGCDR3 = Element{
+	6815310600030060608,
+	3046857488260118200,
+	9888997017309401069,
+	934595103480898940,
 }
 
-// negL negates in place [x | xHi] and return the new most significant word xHi
-func negL(x *Element, xHi uint64) uint64 {
-	var b uint64
-
-	x[0], b = bits.Sub64(0, x[0], 0)
-	x[1], b = bits.Sub64(0, x[1], b)
-	x[2], b = bits.Sub64(0, x[2], b)
-	x[3], b = bits.Sub64(0, x[3], b)
-	xHi, _ = bits.Sub64(0, xHi, b)
-
-	return xHi
-}
-
-// mulWNonModular multiplies by one word in non-montgomery, without reducing
-func (z *Element) mulWNonModular(x *Element, y int64) uint64 {
-
-	// w := abs(y)
-	m := y >> 63
-	w := uint64((y ^ m) - m)
-
-	var c uint64
-	c, z[0] = bits.Mul64(x[0], w)
-	c, z[1] = madd1(x[1], w, c)
-	c, z[2] = madd1(x[2], w, c)
-	c, z[3] = madd1(x[3], w, c)
-
-	if y < 0 {
-		c = negL(z, c)
+// binGCDIsZero reports whether the first n words of x are 0.
+func binGCDIsZero(x *[Limbs]uint64, n int) bool {
+	var nz uint64
+	for _, xi := range x[:n] {
+		nz |= xi
 	}
-
-	return c
+	return nz == 0
 }
 
-// linearCombNonModular computes a linear combination without modular reduction
-func (z *Element) linearCombNonModular(x *Element, xC int64, y *Element, yC int64) uint64 {
-	var yTimes Element
+// binGCDApprox returns approximations of a and b, on their first n words, in one word each:
+// the numbers themselves if n = 1, and otherwise their lo low bits below the 64 - lo bits
+// below the top bit of the larger one [P20, Algorithm 2].
+func binGCDApprox(a, b *[Limbs]uint64, n int, lo uint) (uint64, uint64) {
+	if n == 1 {
+		return a[0], b[0]
+	}
+	// the top word of a or b is not 0
+	l := bits.Len64(a[n-1] | b[n-1])
+	ah := a[n-1]<<(64-l) | a[n-2]>>l
+	bh := b[n-1]<<(64-l) | b[n-2]>>l
+	mask := uint64(1)<<lo - 1
+	return (ah &^ mask) | (a[0] & mask), (bh &^ mask) | (b[0] & mask)
+}
 
-	yHi := yTimes.mulWNonModular(y, yC)
-	xHi := z.mulWNonModular(x, xC)
+// binGCDSteps runs binGCDRound steps of the binary GCD on the approximations aA and bA (b
+// odd) and returns the update factors (f₀, g₀, f₁, g₁), scaled by 2ˢ: after the steps,
+// 2ˢ·(a, b) = (f₀·a + g₀·b, f₁·a + g₁·b). A step subtracts b from an odd a, after swapping
+// them if a < b, and halves a; runs of zeros of a are halved at once.
+func binGCDSteps(aA, bA uint64) [4]int64 {
+	f0, g0, f1, g1 := int64(1), int64(0), int64(0), int64(1)
+	i := binGCDRound // steps left
+	for i > 0 {
+		if aA&1 == 0 {
+			// halve a, by doubling (f₁, g₁) instead to keep integer factors
+			k := min(bits.TrailingZeros64(aA), i)
+			aA >>= k
+			f1 <<= k
+			g1 <<= k
+			i -= k
+			continue
+		}
+		if aA < bA {
+			aA, bA = bA, aA
+			f0, f1 = f1, f0
+			g0, g1 = g1, g0
+		}
+		aA -= bA // now even
+		f0 -= f1
+		g0 -= g1
+	}
+	return [4]int64{f0, g0, f1, g1}
+}
 
-	var carry uint64
-	z[0], carry = bits.Add64(z[0], yTimes[0], 0)
-	z[1], carry = bits.Add64(z[1], yTimes[1], carry)
-	z[2], carry = bits.Add64(z[2], yTimes[2], carry)
-	z[3], carry = bits.Add64(z[3], yTimes[3], carry)
+// binGCDApply sets (a, b) to (f₀·a + g₀·b, f₁·a + g₁·b)/2ˢ for the factors m of a round,
+// on their first n words, with s = binGCDRound. The results, of absolute value at most
+// max(a, b), are made non-negative: negA and negB report which ones were negated. It
+// returns the number of words they still use.
+func binGCDApply(a, b *[Limbs]uint64, m *[4]int64, n int) (_ int, negA, negB bool) {
+	const s = binGCDRound
+	f0, g0, f1, g1 := m[0], m[1], m[2], m[3]
+	// signed 128-bit accumulators (x1, x0) and the previous low words xs
+	var a1, a0, b1, b0, as, bs uint64
+	for i := range n {
+		ai, bi := a[i], b[i]
+		a1, a0 = binGCDMac(a1, a0, f0, ai)
+		a1, a0 = binGCDMac(a1, a0, g0, bi)
+		b1, b0 = binGCDMac(b1, b0, f1, ai)
+		b1, b0 = binGCDMac(b1, b0, g1, bi)
+		// store the previous words shifted right by s bits
+		if i > 0 {
+			a[i-1] = (as >> s) | (a0 << (64 - s))
+			b[i-1] = (bs >> s) | (b0 << (64 - s))
+		}
+		// keep the current words and shift the accumulators by a word
+		as, bs = a0, b0
+		a0, b0 = a1, b1
+		a1, b1 = -(a1 >> 63), -(b1 >> 63)
+	}
+	a[n-1] = (as >> s) | (a0 << (64 - s))
+	b[n-1] = (bs >> s) | (b0 << (64 - s))
+	// the accumulators hold the signed words above: their signs are those of the results
+	negA, negB = int64(a0) < 0, int64(b0) < 0
+	if negA {
+		binGCDNeg(a, n)
+	}
+	if negB {
+		binGCDNeg(b, n)
+	}
+	for n > 1 && a[n-1]|b[n-1] == 0 {
+		n--
+	}
+	return n, negA, negB
+}
 
-	yHi, _ = bits.Add64(xHi, yHi, carry)
+// binGCDNeg sets the first n words of x to their two's complement.
+func binGCDNeg(x *[Limbs]uint64, n int) {
+	c := uint64(1)
+	for i := range x[:n] {
+		x[i], c = bits.Add64(^x[i], c, 0)
+	}
+}
 
-	return yHi
+// binGCDApplyUV applies the factors m = (f₀, g₀; f₁, g₁) of two rounds, |f| + |g| ≤ 2²ˢ,
+// to (u, v), dividing by 2²ˢ after adding the multiples mu·q and mv·q that clear their low
+// 2s bits, chosen so that u and v stay in (-2q, q) [SECP].
+func binGCDApplyUV(u, v *[Limbs + 1]uint64, m *[4]int64) {
+	const s = 2 * binGCDRound
+	f0, g0, f1, g1 := m[0], m[1], m[2], m[3]
+	// mu, mv ≡ -(f₀·u + g₀·v)/q, -(f₁·u + g₁·v)/q (mod 2ˢ), offset for negative u, v
+	su, sv := int64(u[Limbs])>>63, int64(v[Limbs])>>63
+	mu := (f0 & su) + (g0 & sv)
+	mv := (f1 & su) + (g1 & sv)
+	cu := uint64(f0)*u[0] + uint64(g0)*v[0]
+	cv := uint64(f1)*u[0] + uint64(g1)*v[0]
+	const mask = int64(1)<<s - 1
+	mu -= (mu - int64(cu*qInvNeg)) & mask
+	mv -= (mv - int64(cv*qInvNeg)) & mask
+
+	var u1, u0, v1, v0, us, vs uint64
+	for i := range Limbs {
+		ui, vi := u[i], v[i]
+		u1, u0 = binGCDMac(u1, u0, f0, ui)
+		u1, u0 = binGCDMac(u1, u0, g0, vi)
+		u1, u0 = binGCDMac(u1, u0, mu, qElement[i])
+		v1, v0 = binGCDMac(v1, v0, f1, ui)
+		v1, v0 = binGCDMac(v1, v0, g1, vi)
+		v1, v0 = binGCDMac(v1, v0, mv, qElement[i])
+		if i > 0 {
+			u[i-1] = (us >> s) | (u0 << (64 - s))
+			v[i-1] = (vs >> s) | (v0 << (64 - s))
+		}
+		us, vs = u0, v0
+		u0, v0 = u1, v1
+		u1, v1 = -(u1 >> 63), -(v1 >> 63)
+	}
+	// the top words are signed (in {-2, -1, 0}), and q has none; the sums stay in int64
+	ui, vi := int64(u[Limbs]), int64(v[Limbs])
+	u0 += uint64(f0*ui + g0*vi)
+	v0 += uint64(f1*ui + g1*vi)
+	u[Limbs-1] = (us >> s) | (u0 << (64 - s))
+	v[Limbs-1] = (vs >> s) | (v0 << (64 - s))
+	u[Limbs] = uint64(int64(u0) >> s)
+	v[Limbs] = uint64(int64(v0) >> s)
+}
+
+// binGCDMac returns (c1, c0) + a·b for a signed a and an unsigned b; (c1, c0) is a signed
+// 128-bit integer.
+func binGCDMac(c1, c0 uint64, a int64, b uint64) (uint64, uint64) {
+	h, l := bits.Mul64(uint64(a), b)
+	h -= b & uint64(a>>63)
+	var c uint64
+	c0, c = bits.Add64(c0, l, 0)
+	return c1 + h + c, c0
+}
+
+// binGCDAddQ adds q to x if mask is all ones.
+func binGCDAddQ(x *[Limbs + 1]uint64, mask uint64) {
+	var c uint64
+	for j := range Limbs {
+		x[j], c = bits.Add64(x[j], qElement[j]&mask, c)
+	}
+	x[Limbs] += c
 }

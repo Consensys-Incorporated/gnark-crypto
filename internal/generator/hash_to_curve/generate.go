@@ -56,6 +56,25 @@ func Generate(conf config.Curve, baseDir string, gen *common.Generator) error {
 		)
 	}
 
+	if suite := conf.HashE1RFC9380; suite != nil {
+		info := suite.GetInfo(conf.Fp, &conf.G1, conf.Name)
+		info.RFC9380 = true
+		helpers := filepath.Join(baseDir, "internal", "rfc9380")
+		if err := os.MkdirAll(helpers, 0755); err != nil {
+			return err
+		}
+		opts := []func(*bavard.Bavard) error{bavard.Funcs(txttmpl.FuncMap{"asElement": info.Field.Base.WriteElement})}
+		if err := htcGen.GenerateWithOptions(info, "rfc9380", helpers, "", opts,
+			bavard.Entry{File: "sswu.go", Templates: []string{"pkg_root.go.tmpl", "pkg_sswu.go.tmpl"}},
+			bavard.Entry{File: "sswu_test.go", Templates: []string{"tests/pkg.go.tmpl"}}); err != nil {
+			return err
+		}
+		if err := htcGen.GenerateWithOptions(info, packageName, baseDir, "", opts,
+			bavard.Entry{File: "hash_to_g1_rfc9380.go", Templates: []string{"rfc9380.go.tmpl", "root_sswu.go.tmpl"}}); err != nil {
+			return err
+		}
+	}
+
 	return errors.Join(
 		genHashToCurve(&conf.G1, conf.HashE1),
 		genHashToCurve(&conf.G2, conf.HashE2),

@@ -260,3 +260,57 @@ type hashTestCase struct {
 
 var encodeToG1Vector encodeTestVector
 var hashToG1Vector hashTestVector
+
+func TestHashToG1Isogeny(t *testing.T) {
+	dst := []byte("HashToG1 isogeny regression")
+	for _, msg := range [][]byte{nil, []byte("abc"), make([]byte, 512)} {
+		u, err := fp.Hash(msg, dst, 2*1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		u0, u1 := g1CoordAt(u, 0), g1CoordAt(u, 1)
+		p, q := MapToCurve1(&u0), MapToCurve1(&u1)
+		hash_to_curve.G1Isogeny(&p.X, &p.Y)
+		hash_to_curve.G1Isogeny(&q.X, &q.Y)
+		var want G1Affine
+		want.Add(&p, &q)
+		want.ClearCofactor(&want)
+
+		got, err := HashToG1(msg, dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Equal(&want) {
+			t.Fatalf("HashToG1 disagrees with mapping before addition for message length %d", len(msg))
+		}
+	}
+}
+
+func TestAddOnE1Prime(t *testing.T) {
+	var u fp.Element
+	u.SetOne()
+	p := MapToCurve1(&u)
+	u.Double(&u)
+	q := MapToCurve1(&u)
+	var neg, infinity G1Affine
+	neg.Neg(&p)
+
+	image := func(p G1Affine) G1Affine {
+		if !p.IsInfinity() {
+			hash_to_curve.G1Isogeny(&p.X, &p.Y)
+		}
+		return p
+	}
+	for _, pair := range [][2]G1Affine{
+		{p, q}, {p, p}, {p, neg}, {p, infinity}, {infinity, p}, {infinity, infinity},
+	} {
+		sum := addOnE1Prime(&pair[0], &pair[1])
+		got := image(sum)
+		x, y := image(pair[0]), image(pair[1])
+		var want G1Affine
+		want.Add(&x, &y)
+		if !got.Equal(&want) {
+			t.Fatalf("isogeny did not preserve sum of %v and %v", pair[0], pair[1])
+		}
+	}
+}

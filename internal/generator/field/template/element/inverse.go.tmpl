@@ -1,21 +1,3 @@
-{{ define "addQ" }}
-if b != 0 {
-	// z[{{.NbWordsLastIndex}}] = -1
-	// negative: add q
-	const neg1 = 0xFFFFFFFFFFFFFFFF
-
-	var carry uint64
-	{{$lastIndex := sub .NbWords 1}}
-	{{- range $i :=  iterate 0 $lastIndex}}
-	z[{{$i}}], carry = bits.Add64(z[{{$i}}], q{{$i}}, {{- if eq $i 0}}0{{- else}}carry{{- end}})
-	{{- end}}
-	z[{{.NbWordsLastIndex}}], _ = bits.Add64(neg1, q{{$.NbWordsLastIndex}}, carry)
-}
-{{- end}}
-
-{{/* We use big.Int for Inverse for these type of moduli */}}
-{{if not $.UsingP20Inverse}}
-
 {{- if eq .NbWords 1}}
 // Inverse z = x⁻¹ (mod q) 
 //
@@ -86,6 +68,273 @@ func (z *{{.ElementName}}) Inverse( x *{{.ElementName}}) *{{.ElementName}} {
 	
 	return z
 }
+{{- else if .UsingBinGCD}}
+// Inverse z = x⁻¹ (mod q)
+//
+// if x == 0, sets and returns z = x
+//
+// It implements the optimized binary GCD of Pornin [P20], in variable time. Starting from
+// (a, b) = (x, q), each round runs binGCDRound steps of the binary GCD on 64-bit
+// approximations of a and b (their low bits and the high bits of the larger one), which
+// give the update factors of the round; they are then applied to the full-size a and b.
+// Runs of zeros of a are skipped at once, the rounds only process the words a and b still
+// use, and the loop stops as soon as a = 0, leaving b = gcd(x, q) = 1.
+//
+// The factors u, v such that a ≡ u·x and b ≡ v·x (mod q) are updated every two rounds, and
+// divided exactly by 2²ˢ (s = binGCDRound) by adding a multiple of q chosen to clear the low
+// bits, as in libsecp256k1 [SECP]: no correction factor is needed, but R³ for the
+// Montgomery form. Then x⁻¹ = v.
+//
+// It runs in variable time.
+//
+// References:
+//
+//   - [P20] T. Pornin, "Optimized Binary GCD for Modular Inversion",
+//     https://eprint.iacr.org/2020/972
+//   - [SECP] secp256k1_modinv64_update_de_62 in libsecp256k1,
+//     https://github.com/bitcoin-core/secp256k1/blob/master/src/modinv64_impl.h
+func (z *{{.ElementName}}) Inverse(x *{{.ElementName}}) *{{.ElementName}} {
+	a, b := [Limbs]uint64(*x), [Limbs]uint64(qElement)
+	// a ≡ u·x and b ≡ v·x (mod q), on Limbs + 1 words, the top one signed
+	var u, v [Limbs + 1]uint64
+	u[0] = 1
+	n := Limbs     // a and b fit in their first n words
+	var pm [4]int64 // the factors of the previous round, not applied to (u, v) yet
+	pending := false
+	for range binGCDMaxRounds {
+		if binGCDIsZero(&a, n) {
+			break
+		}
+		aA, bA := binGCDApprox(&a, &b, n, binGCDRound)
+		m := binGCDSteps(aA, bA)
+		var negA, negB bool
+		n, negA, negB = binGCDApply(&a, &b, &m, n)
+		if negA {
+			m[0], m[1] = -m[0], -m[1]
+		}
+		if negB {
+			m[2], m[3] = -m[2], -m[3]
+		}
+		if !pending {
+			pm, pending = m, true
+			continue
+		}
+		// the factors of both rounds, m·pm, scaled by 2²ˢ
+		c := [4]int64{
+			m[0]*pm[0] + m[1]*pm[2], m[0]*pm[1] + m[1]*pm[3],
+			m[2]*pm[0] + m[3]*pm[2], m[2]*pm[1] + m[3]*pm[3],
+		}
+		binGCDApplyUV(&u, &v, &c)
+		pending = false
+	}
+	if !binGCDIsZero(&a, n) {
+		// not reached: binGCDMaxRounds rounds suffice [P20]
+		// (in a local, so that z does not escape: Exp leaks its receiver)
+		e := Modulus()
+		e.Sub(e, big.NewInt(2))
+		var y {{.ElementName}}
+		y.Exp(*x, e)
+		*z = y
+		return z
+	}
+	if pending {
+		// a last round alone: its factors scaled by 2ˢ more divide by 2²ˢ as well
+		for i := range pm {
+			pm[i] <<= binGCDRound
+		}
+		binGCDApplyUV(&u, &v, &pm)
+	}
+
+	// b = 1 (or b = q and v = 0 if x = 0): 1/x = v ∈ (-2q, q), brought to [0, q)
+	binGCDAddQ(&v, -(v[Limbs] >> 63))
+	binGCDAddQ(&v, -(v[Limbs] >> 63))
+
+	// x is in Montgomery form, x·R: v = (x·R)⁻¹, and v·R³·R⁻¹ = x⁻¹·R
+	var t {{.ElementName}}
+	copy(t[:], v[:Limbs])
+	return z.Mul(&t, &binGCDR3)
+}
+
+const (
+	// binary GCD steps per round: the update factors f, g of a round satisfy
+	// |f| + |g| ≤ 2ˢ, and the approximations keep s low bits (s + 2 for Legendre) and at
+	// least s + 2 high bits. With s = 30, the factors of two rounds (|f| + |g| ≤ 2⁶⁰) keep
+	// the word accumulators of binGCDApplyUV below 1.5·2¹²⁵, in a signed 128-bit integer.
+	binGCDRound = 30
+	// rounds that suffice for any input below 2^Bits: ⌈(2·Bits - 1)/s⌉ [P20]
+	binGCDMaxRounds = (2*Bits - 1 + binGCDRound - 1) / binGCDRound
+)
+
+// binGCDR3 holds the words of R³ mod q (R² in Montgomery form): the Montgomery product of
+// (x·R)⁻¹ by it is x⁻¹·R
+var binGCDR3 = {{.ElementName}}{
+	{{- range $i := .BinGCDR3}}
+	{{$i}},{{end}}
+}
+
+// binGCDIsZero reports whether the first n words of x are 0.
+func binGCDIsZero(x *[Limbs]uint64, n int) bool {
+	var nz uint64
+	for _, xi := range x[:n] {
+		nz |= xi
+	}
+	return nz == 0
+}
+
+// binGCDApprox returns approximations of a and b, on their first n words, in one word each:
+// the numbers themselves if n = 1, and otherwise their lo low bits below the 64 - lo bits
+// below the top bit of the larger one [P20, Algorithm 2].
+func binGCDApprox(a, b *[Limbs]uint64, n int, lo uint) (uint64, uint64) {
+	if n == 1 {
+		return a[0], b[0]
+	}
+	// the top word of a or b is not 0
+	l := bits.Len64(a[n-1] | b[n-1])
+	ah := a[n-1]<<(64-l) | a[n-2]>>l
+	bh := b[n-1]<<(64-l) | b[n-2]>>l
+	mask := uint64(1)<<lo - 1
+	return (ah &^ mask) | (a[0] & mask), (bh &^ mask) | (b[0] & mask)
+}
+
+// binGCDSteps runs binGCDRound steps of the binary GCD on the approximations aA and bA (b
+// odd) and returns the update factors (f₀, g₀, f₁, g₁), scaled by 2ˢ: after the steps,
+// 2ˢ·(a, b) = (f₀·a + g₀·b, f₁·a + g₁·b). A step subtracts b from an odd a, after swapping
+// them if a < b, and halves a; runs of zeros of a are halved at once.
+func binGCDSteps(aA, bA uint64) [4]int64 {
+	f0, g0, f1, g1 := int64(1), int64(0), int64(0), int64(1)
+	i := binGCDRound // steps left
+	for i > 0 {
+		if aA&1 == 0 {
+			// halve a, by doubling (f₁, g₁) instead to keep integer factors
+			k := min(bits.TrailingZeros64(aA), i)
+			aA >>= k
+			f1 <<= k
+			g1 <<= k
+			i -= k
+			continue
+		}
+		if aA < bA {
+			aA, bA = bA, aA
+			f0, f1 = f1, f0
+			g0, g1 = g1, g0
+		}
+		aA -= bA // now even
+		f0 -= f1
+		g0 -= g1
+	}
+	return [4]int64{f0, g0, f1, g1}
+}
+
+// binGCDApply sets (a, b) to (f₀·a + g₀·b, f₁·a + g₁·b)/2ˢ for the factors m of a round,
+// on their first n words, with s = binGCDRound. The results, of absolute value at most
+// max(a, b), are made non-negative: negA and negB report which ones were negated. It
+// returns the number of words they still use.
+func binGCDApply(a, b *[Limbs]uint64, m *[4]int64, n int) (_ int, negA, negB bool) {
+	const s = binGCDRound
+	f0, g0, f1, g1 := m[0], m[1], m[2], m[3]
+	// signed 128-bit accumulators (x1, x0) and the previous low words xs
+	var a1, a0, b1, b0, as, bs uint64
+	for i := range n {
+		ai, bi := a[i], b[i]
+		a1, a0 = binGCDMac(a1, a0, f0, ai)
+		a1, a0 = binGCDMac(a1, a0, g0, bi)
+		b1, b0 = binGCDMac(b1, b0, f1, ai)
+		b1, b0 = binGCDMac(b1, b0, g1, bi)
+		// store the previous words shifted right by s bits
+		if i > 0 {
+			a[i-1] = (as >> s) | (a0 << (64 - s))
+			b[i-1] = (bs >> s) | (b0 << (64 - s))
+		}
+		// keep the current words and shift the accumulators by a word
+		as, bs = a0, b0
+		a0, b0 = a1, b1
+		a1, b1 = -(a1 >> 63), -(b1 >> 63)
+	}
+	a[n-1] = (as >> s) | (a0 << (64 - s))
+	b[n-1] = (bs >> s) | (b0 << (64 - s))
+	// the accumulators hold the signed words above: their signs are those of the results
+	negA, negB = int64(a0) < 0, int64(b0) < 0
+	if negA {
+		binGCDNeg(a, n)
+	}
+	if negB {
+		binGCDNeg(b, n)
+	}
+	for n > 1 && a[n-1]|b[n-1] == 0 {
+		n--
+	}
+	return n, negA, negB
+}
+
+// binGCDNeg sets the first n words of x to their two's complement.
+func binGCDNeg(x *[Limbs]uint64, n int) {
+	c := uint64(1)
+	for i := range x[:n] {
+		x[i], c = bits.Add64(^x[i], c, 0)
+	}
+}
+
+// binGCDApplyUV applies the factors m = (f₀, g₀; f₁, g₁) of two rounds, |f| + |g| ≤ 2²ˢ,
+// to (u, v), dividing by 2²ˢ after adding the multiples mu·q and mv·q that clear their low
+// 2s bits, chosen so that u and v stay in (-2q, q) [SECP].
+func binGCDApplyUV(u, v *[Limbs + 1]uint64, m *[4]int64) {
+	const s = 2 * binGCDRound
+	f0, g0, f1, g1 := m[0], m[1], m[2], m[3]
+	// mu, mv ≡ -(f₀·u + g₀·v)/q, -(f₁·u + g₁·v)/q (mod 2ˢ), offset for negative u, v
+	su, sv := int64(u[Limbs])>>63, int64(v[Limbs])>>63
+	mu := (f0 & su) + (g0 & sv)
+	mv := (f1 & su) + (g1 & sv)
+	cu := uint64(f0)*u[0] + uint64(g0)*v[0]
+	cv := uint64(f1)*u[0] + uint64(g1)*v[0]
+	const mask = int64(1)<<s - 1
+	mu -= (mu - int64(cu*qInvNeg)) & mask
+	mv -= (mv - int64(cv*qInvNeg)) & mask
+
+	var u1, u0, v1, v0, us, vs uint64
+	for i := range Limbs {
+		ui, vi := u[i], v[i]
+		u1, u0 = binGCDMac(u1, u0, f0, ui)
+		u1, u0 = binGCDMac(u1, u0, g0, vi)
+		u1, u0 = binGCDMac(u1, u0, mu, qElement[i])
+		v1, v0 = binGCDMac(v1, v0, f1, ui)
+		v1, v0 = binGCDMac(v1, v0, g1, vi)
+		v1, v0 = binGCDMac(v1, v0, mv, qElement[i])
+		if i > 0 {
+			u[i-1] = (us >> s) | (u0 << (64 - s))
+			v[i-1] = (vs >> s) | (v0 << (64 - s))
+		}
+		us, vs = u0, v0
+		u0, v0 = u1, v1
+		u1, v1 = -(u1 >> 63), -(v1 >> 63)
+	}
+	// the top words are signed (in {-2, -1, 0}), and q has none; the sums stay in int64
+	ui, vi := int64(u[Limbs]), int64(v[Limbs])
+	u0 += uint64(f0*ui + g0*vi)
+	v0 += uint64(f1*ui + g1*vi)
+	u[Limbs-1] = (us >> s) | (u0 << (64 - s))
+	v[Limbs-1] = (vs >> s) | (v0 << (64 - s))
+	u[Limbs] = uint64(int64(u0) >> s)
+	v[Limbs] = uint64(int64(v0) >> s)
+}
+
+// binGCDMac returns (c1, c0) + a·b for a signed a and an unsigned b; (c1, c0) is a signed
+// 128-bit integer.
+func binGCDMac(c1, c0 uint64, a int64, b uint64) (uint64, uint64) {
+	h, l := bits.Mul64(uint64(a), b)
+	h -= b & uint64(a>>63)
+	var c uint64
+	c0, c = bits.Add64(c0, l, 0)
+	return c1 + h + c, c0
+}
+
+// binGCDAddQ adds q to x if mask is all ones.
+func binGCDAddQ(x *[Limbs + 1]uint64, mask uint64) {
+	var c uint64
+	for j := range Limbs {
+		x[j], c = bits.Add64(x[j], qElement[j]&mask, c)
+	}
+	x[Limbs] += c
+}
 {{- else}}
 // Inverse z = x⁻¹ (mod q) 
 //
@@ -98,320 +347,3 @@ func (z *{{.ElementName}}) Inverse( x *{{.ElementName}}) *{{.ElementName}} {
 	return z
 }
 {{- end}}
-
-{{ else }}
-
-const (
-	k = 32 // word size / 2
-	signBitSelector = uint64(1) << 63
-	approxLowBitsN = k - 1
-	approxHighBitsN = k + 1
-)
-
-const (
-{{- range $i := .NbWordsIndexesFull}}
-inversionCorrectionFactorWord{{$i}} = {{index $.P20InversionCorrectiveFac $i}}
-{{- end}}
-invIterationsN = {{.P20InversionNbIterations}}
-)
-
-// Inverse z = x⁻¹ (mod q)
-//
-// if x == 0, sets and returns z = x
-func (z *{{.ElementName}}) Inverse(x *{{.ElementName}}) *{{.ElementName}} {
-	// Implements "Optimized Binary GCD for Modular Inversion"
-	// https://github.com/pornin/bingcd/blob/main/doc/bingcd.pdf
-
-	a := *x
-	b := {{.ElementName}} {
-		{{- range $i := .NbWordsIndexesFull}}
-		q{{$i}},{{end}}
-	}	// b := q
-
-	u := {{.ElementName}}{1}
-
-	// Update factors: we get [u; v] ← [f₀ g₀; f₁ g₁] [u; v]
-	// cᵢ = fᵢ + 2³¹ - 1 + 2³² * (gᵢ + 2³¹ - 1)
- 	var c0, c1 int64
-
-	// Saved update factors to reduce the number of field multiplications
- 	var pf0, pf1, pg0, pg1 int64
-
-	var i uint
-
-	var v, s {{.ElementName}}
-
-	// Since u,v are updated every other iteration, we must make sure we terminate after evenly many iterations
-	// This also lets us get away with half as many updates to u,v
-	// To make this constant-time-ish, replace the condition with i < invIterationsN
-	for i = 0; i&1 == 1 || !a.IsZero(); i++ {
-		n := max(a.BitLen(), b.BitLen())
-		aApprox, bApprox := approximate(&a, n), approximate(&b, n)
-
-		// f₀, g₀, f₁, g₁ = 1, 0, 0, 1
- 		c0, c1 = updateFactorIdentityMatrixRow0, updateFactorIdentityMatrixRow1
-
-		for range approxLowBitsN {
-
-			// -2ʲ < f₀, f₁ ≤ 2ʲ
-			// |f₀| + |f₁| < 2ʲ⁺¹
-
-			if aApprox&1 == 0 {
-				aApprox /= 2
-			} else {
-				s, borrow := bits.Sub64(aApprox, bApprox, 0)
-				if borrow == 1 {
-					s = bApprox - aApprox
-					bApprox = aApprox
-					c0, c1 = c1, c0
-					// invariants unchanged
-				}
-
-				aApprox = s / 2
-				c0 = c0 - c1
-
-				// Now |f₀| < 2ʲ⁺¹ ≤ 2ʲ⁺¹ (only the weaker inequality is needed, strictly speaking)
-                // Started with f₀ > -2ʲ and f₁ ≤ 2ʲ, so f₀ - f₁ > -2ʲ⁺¹
-                // Invariants unchanged for f₁
-			}
-
-			c1 *= 2
-			// -2ʲ⁺¹ < f₁ ≤ 2ʲ⁺¹
-            // So now |f₀| + |f₁| < 2ʲ⁺²
-		}
-
-		s = a
-
-		var g0 int64
-		// from this point on c0 aliases for f0
-		c0, g0 = updateFactorsDecompose(c0)
-		aHi := a.linearCombNonModular(&s, c0, &b, g0)
-		if aHi & signBitSelector != 0 {
-			// if aHi < 0
-			c0, g0 = -c0, -g0
-			aHi = negL(&a, aHi)
-		}
-		// right-shift a by k-1 bits
-
-		{{- range $i := .NbWordsIndexesFull}}
-			{{-  if eq $i $.NbWordsLastIndex}}
-				a[{{$i}}] = (a[{{$i}}] >> approxLowBitsN) | (aHi << approxHighBitsN)
-			{{-  else  }}
-				a[{{$i}}] = (a[{{$i}}] >> approxLowBitsN) | ((a[{{add $i 1}}]) << approxHighBitsN)
-			{{- end}}
-		{{- end}}
-
-		var f1 int64
-		// from this point on c1 aliases for g0
-		f1, c1 = updateFactorsDecompose(c1)
-		bHi := b.linearCombNonModular(&s, f1, &b, c1)
-		if bHi & signBitSelector != 0 {
-			// if bHi < 0
-			f1, c1 = -f1, -c1
-			bHi = negL(&b, bHi)
-		}
-		// right-shift b by k-1 bits
-
-		{{- range $i := .NbWordsIndexesFull}}
-			{{-  if eq $i $.NbWordsLastIndex}}
-				b[{{$i}}] = (b[{{$i}}] >> approxLowBitsN) | (bHi << approxHighBitsN)
-			{{-  else  }}
-				b[{{$i}}] = (b[{{$i}}] >> approxLowBitsN) | ((b[{{add $i 1}}]) << approxHighBitsN)
-			{{- end}}
-		{{- end}}
-
-		if i&1 == 1 {
-			// Combine current update factors with previously stored ones
-			// [F₀, G₀; F₁, G₁] ← [f₀, g₀; f₁, g₁] [pf₀, pg₀; pf₁, pg₁], with capital letters denoting new combined values
-            // We get |F₀| = | f₀pf₀ + g₀pf₁ | ≤ |f₀pf₀| + |g₀pf₁| = |f₀| |pf₀| + |g₀| |pf₁| ≤ 2ᵏ⁻¹|pf₀| + 2ᵏ⁻¹|pf₁|
-            // = 2ᵏ⁻¹ (|pf₀| + |pf₁|) < 2ᵏ⁻¹ 2ᵏ = 2²ᵏ⁻¹
-            // So |F₀| < 2²ᵏ⁻¹ meaning it fits in a 2k-bit signed register
-
-			// c₀ aliases f₀, c₁ aliases g₁
-			c0, g0, f1, c1 = c0*pf0+g0*pf1,
-				c0*pg0+g0*pg1,
-				f1*pf0+c1*pf1,
-				f1*pg0+c1*pg1
-
-			s = u
-
-			// 0 ≤ u, v < 2²⁵⁵
-            // |F₀|, |G₀| < 2⁶³
-            u.linearComb(&u, c0, &v, g0)
-            // |F₁|, |G₁| < 2⁶³
-            v.linearComb(&s, f1, &v, c1)
-
-		} else {
-			// Save update factors
-			pf0, pg0, pf1, pg1 = c0, g0, f1, c1
-		}
-	}
-
-	// For every iteration that we miss, v is not being multiplied by 2ᵏ⁻²
-	const pSq uint64 = 1 << (2 * (k - 1))
-	a = {{.ElementName}}{pSq}
-	// If the function is constant-time ish, this loop will not run (no need to take it out explicitly)
-	for ; i < invIterationsN; i += 2 {
-		// could optimize further with mul by word routine or by pre-computing a table since with k=26,
-		// we would multiply by pSq up to 13times;
-		// on x86, the assembly routine outperforms generic code for mul by word
-		// on arm64, we may loose up to ~5% for 6 limbs
-		v.Mul(&v, &a)
-	}
-
-	u.Set(x) // for correctness check
-
-	z.Mul(&v, &{{.ElementName}}{
-		{{- range $i := .NbWordsIndexesFull }}
-		inversionCorrectionFactorWord{{$i}},
-		{{- end}}
-	})
-
-	// correctness check
-    v.Mul(&u, z)
-    if !v.IsOne() && !u.IsZero() {
-            return z.inverseExp(u)
-    }
-
-	return z
-}
-
-// inverseExp computes z = x⁻¹ (mod q) = x**(q-2) (mod q) 
-func (z *{{.ElementName}}) inverseExp(x {{.ElementName}}) *{{.ElementName}} {
-	// e == q-2
-	e := Modulus()
-	e.Sub(e, big.NewInt(2))
-
-	z.Set(&x)
-
-	for i := e.BitLen() - 2; i >= 0; i-- {
-		z.Square(z)
-		if e.Bit(i) == 1 {
-			z.Mul(z, &x)
-		}
-	}
-
-	return z
-}
-
-// approximate a big number x into a single 64 bit word using its uppermost and lowermost bits
-// if x fits in a word as is, no approximation necessary
-func approximate(x *{{.ElementName}}, nBits int) uint64 {
-
-	if nBits <= 64 {
-		return x[0]
-	}
-
-	const mask = (uint64(1) << approxLowBitsN) - 1 // k-1 ones
-	lo := mask & x[0]
-
-	hiWordIndex := (nBits - 1) / 64
-
-	hiWordBitsAvailable := nBits - hiWordIndex * 64
-	hiWordBitsUsed := min(hiWordBitsAvailable, approxHighBitsN)
-
-	mask_ := uint64(^((1 << (hiWordBitsAvailable - hiWordBitsUsed)) - 1))
-	hi := (x[hiWordIndex] & mask_) << (64 - hiWordBitsAvailable)
-
-	mask_ = ^(1<<(approxLowBitsN + hiWordBitsUsed) - 1)
-	mid := (mask_ & x[hiWordIndex-1]) >> hiWordBitsUsed
-
-	return lo | mid | hi
-}
-
-// linearComb z = xC * x + yC * y;
-// 0 ≤ x, y < 2{{supScr .NbBits}}
-// |xC|, |yC| < 2⁶³
-func (z *{{.ElementName}}) linearComb(x *{{.ElementName}}, xC int64, y *{{.ElementName}}, yC int64) {
-	{{- $elementCapacityNbBits := mul .NbWords 64}}
-    // | (hi, z) | < 2 * 2⁶³ * 2{{supScr .NbBits}} = 2{{supScr (add 64 .NbBits)}}
-	// therefore | hi | < 2{{supScr (sub (add 64 .NbBits) $elementCapacityNbBits)}} ≤ 2⁶³
-	hi := z.linearCombNonModular(x, xC, y, yC)
-	z.montReduceSigned(z, hi)
-}
-
-// montReduceSigned z = (xHi * r + x) * r⁻¹ using the SOS algorithm
-// Requires |xHi| < 2⁶³. Most significant bit of xHi is the sign bit.
-func (z *{{.ElementName}}) montReduceSigned(x *{{.ElementName}}, xHi uint64) {
-	const signBitRemover = ^signBitSelector
-	mustNeg := xHi & signBitSelector != 0
-	// the SOS implementation requires that most significant bit is 0
-	// Let X be xHi*r + x
-	// If X is negative we would have initially stored it as 2⁶⁴ r + X (à la 2's complement)
-	xHi &= signBitRemover
-	// with this a negative X is now represented as 2⁶³ r + X
-
-	var t [2*Limbs - 1]uint64
-	var C uint64
-
-	m := x[0] * qInvNeg
-
-	C = madd0(m, q0, x[0])
-	{{- range $i := .NbWordsIndexesNoZero}}
-	C, t[{{$i}}] = madd2(m, q{{$i}}, x[{{$i}}], C)
-	{{- end}}
-
-	// m * qElement[{{.NbWordsLastIndex}}] ≤ (2⁶⁴ - 1) * (2⁶³ - 1) = 2¹²⁷ - 2⁶⁴ - 2⁶³ + 1
-    // x[{{.NbWordsLastIndex}}] + C ≤ 2*(2⁶⁴ - 1) = 2⁶⁵ - 2
-    // On LHS, (C, t[{{.NbWordsLastIndex}}]) ≤ 2¹²⁷ - 2⁶⁴ - 2⁶³ + 1 + 2⁶⁵ - 2 = 2¹²⁷ + 2⁶³ - 1
-    // So on LHS, C ≤ 2⁶³
-	t[{{.NbWords}}] = xHi + C
-	// xHi + C < 2⁶³ + 2⁶³ = 2⁶⁴
-
-	{{/* $NbWordsIndexesNoZeroInnerLoop := .NbWordsIndexesNoZero*/}}// <standard SOS>
-	{{- range $i := iterate 1 $.NbWordsLastIndex}}
-	{
-		const i = {{$i}}
-		m = t[i] * qInvNeg
-
-		C = madd0(m, q0, t[i+0])
-
-		{{- range $j := $.NbWordsIndexesNoZero}}
-		C, t[i + {{$j}}] = madd2(m, q{{$j}}, t[i +  {{$j}}], C)
-		{{- end}}
-
-		t[i + Limbs] += C
-	}
-	{{- end}}
-	{
-		const i = {{.NbWordsLastIndex}}
-		m := t[i] * qInvNeg
-
-		C = madd0(m, q0, t[i+0])
-		{{- range $j := iterate 1 $.NbWordsLastIndex}}
-		C, z[{{sub $j 1}}] = madd2(m, q{{$j}}, t[i+{{$j}}], C)
-		{{- end}}
-		z[{{.NbWordsLastIndex}}], z[{{sub .NbWordsLastIndex 1}}] = madd2(m, q{{.NbWordsLastIndex}}, t[i+{{.NbWordsLastIndex}}], C)
-	}
-    {{ template "reduce" . }}
-	// </standard SOS>
-
-	if mustNeg {
-		// We have computed ( 2⁶³ r + X ) r⁻¹ = 2⁶³ + X r⁻¹ instead
-		var b uint64
-		z[0], b = bits.Sub64(z[0], signBitSelector, 0)
-
-		{{- range $i := .NbWordsIndexesNoZero}}
-		z[{{$i}}], b = bits.Sub64(z[{{$i}}], 0, b)
-		{{- end}}
-
-		// Occurs iff x == 0 && xHi < 0, i.e. X = rX' for -2⁶³ ≤ X' < 0
-		{{ template "addQ" .}}
-	}
-}
-
-const (
-	updateFactorsConversionBias int64 = 0x7fffffff7fffffff // (2³¹ - 1)(2³² + 1)
-	updateFactorIdentityMatrixRow0 = 1
-	updateFactorIdentityMatrixRow1 = 1 << 32
-)
-
-func updateFactorsDecompose(c int64) (int64, int64) {
-	c += updateFactorsConversionBias
- 	const low32BitsFilter int64 = 0xFFFFFFFF
- 	f := c&low32BitsFilter - 0x7FFFFFFF
- 	g := c>>32&low32BitsFilter - 0x7FFFFFFF
- 	return f, g
-}
-
-{{ end }}

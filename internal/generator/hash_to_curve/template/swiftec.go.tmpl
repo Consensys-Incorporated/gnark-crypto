@@ -1,0 +1,33 @@
+import (
+	"github.com/consensys/gnark-crypto/internal/swiftec"
+	"github.com/consensys/gnark-crypto/ecc/{{.Curve}}/fp"
+	{{if gt .CoordExtDegree 1}}"github.com/consensys/gnark-crypto/ecc/{{.Curve}}/internal/fptower"{{end}}
+)
+
+{{if .P256Conic}}
+var swiftConic = swiftec.Conic[fp.Element]{
+	X: [3]fp.Element{ {{index .P256Conic 0}}, {{index .P256Conic 1}}, {{index .P256Conic 2}} },
+	Y: [2]fp.Element{ {{index .P256Conic 3}}, {{index .P256Conic 4}} },
+}
+{{end}}
+// HashTo{{.Group}}SwiftEC hashes msg into {{.Group}} using gnark-crypto's experimental SwiftEC-v1 suite.
+// Its outputs differ from RFC 9380 suites and from [HashTo{{.Group}}].
+// dst must be nonempty. This variable-time function is intended for public inputs.
+func HashTo{{.Group}}SwiftEC(msg,dst []byte) ({{.Group}}Affine,error) {
+	var u,t {{.CoordType}}
+	sign,err:=swiftec.Inputs(msg,dst,"{{.Curve}}/{{.Group}}",(fp.Bits+7)/8,{{range .Coefficients}}&u{{.}},{{end}}{{range .Coefficients}}&t{{.}},{{end}})
+	if err!=nil{return {{.Group}}Affine{},err}
+	{{if .P256Conic -}}
+	x,y,finite:=swiftec.Decode(&u,&t,&aCurveCoeff,&bCurveCoeff,nil,&swiftConic,sign)
+	{{else -}}
+	var a,lambda {{.CoordType}}
+	lambda{{index .Coefficients 0}}=fp.Element{{.Lambda}}
+	x,y,finite:=swiftec.Decode(&u,&t,&a,{{if eq .Group "G1"}}&bCurveCoeff{{else}}&bTwistCurveCoeff{{end}},&lambda,nil,sign)
+	{{- end}}
+	if !finite{return {{.Group}}Affine{},nil}
+	p:={{.Group}}Affine{X:x,Y:y}
+	{{- if .CofactorCleaning}}
+ p.ClearCofactor(&p)
+ {{- end}}
+	return p,nil
+}

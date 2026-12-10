@@ -12,9 +12,6 @@ import (
 	"math/big"
 	"math/bits"
 	"slices"
-
-	mrand "math/rand"
-
 	"testing"
 
 	"github.com/leanovate/gopter"
@@ -219,6 +216,32 @@ func BenchmarkElementSquare(b *testing.B) {
 	for range b.N {
 		benchResElement.Square(&benchResElement)
 	}
+}
+
+// BenchmarkElementInverseRandom cycles through many inputs: with a single fixed input
+// the branch predictor learns the whole run, which is not representative.
+func BenchmarkElementInverseRandom(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	b.ResetTimer()
+	for i := range b.N {
+		benchResElement.Inverse(&x[i%len(x)])
+	}
+}
+
+func BenchmarkElementLegendre(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	var r int
+	b.ResetTimer()
+	for i := range b.N {
+		r += x[i%len(x)].Legendre()
+	}
+	benchResElement.SetInt64(int64(r))
 }
 
 func BenchmarkElementSqrt(b *testing.B) {
@@ -2777,26 +2800,6 @@ func genElement() gopter.Gen {
 	}
 }
 
-func (z *Element) matchVeryBigInt(aHi uint64, aInt *big.Int) error {
-	var modulus big.Int
-	var aIntMod big.Int
-	modulus.SetInt64(1)
-	modulus.Lsh(&modulus, (Limbs+1)*64)
-	aIntMod.Mod(aInt, &modulus)
-
-	slice := append(z[:], aHi)
-
-	return bigIntMatchUint64Slice(&aIntMod, slice)
-}
-
-// TODO: Phase out in favor of property based testing
-func (z *Element) assertMatchVeryBigInt(t *testing.T, aHi uint64, aInt *big.Int) {
-
-	if err := z.matchVeryBigInt(aHi, aInt); err != nil {
-		t.Error(err)
-	}
-}
-
 // bigIntMatchUint64Slice is a test helper to match big.Int words against a uint64 slice
 func bigIntMatchUint64Slice(aInt *big.Int, a []uint64) error {
 
@@ -2823,219 +2826,6 @@ func bigIntMatchUint64Slice(aInt *big.Int, a []uint64) error {
 	return nil
 }
 
-func TestElementInversionApproximation(t *testing.T) {
-	var x Element
-	for range 1000 {
-		x.MustSetRandom()
-
-		// Normally small elements are unlikely. Here we give them a higher chance
-		xZeros := mrand.Int() % Limbs
-		for j := 1; j < xZeros; j++ {
-			x[Limbs-j] = 0
-		}
-
-		a := approximate(&x, x.BitLen())
-		aRef := approximateRef(&x)
-
-		if a != aRef {
-			t.Error("Approximation mismatch")
-		}
-	}
-}
-
-func TestElementInversionCorrectionFactorFormula(t *testing.T) {
-	const kLimbs = k * Limbs
-	const power = kLimbs*6 + invIterationsN*(kLimbs-k+1)
-	factorInt := big.NewInt(1)
-	factorInt.Lsh(factorInt, power)
-	factorInt.Mod(factorInt, Modulus())
-
-	var refFactorInt big.Int
-	inversionCorrectionFactor := Element{
-		inversionCorrectionFactorWord0,
-		inversionCorrectionFactorWord1,
-		inversionCorrectionFactorWord2,
-		inversionCorrectionFactorWord3,
-	}
-	inversionCorrectionFactor.toBigInt(&refFactorInt)
-
-	if refFactorInt.Cmp(factorInt) != 0 {
-		t.Error("mismatch")
-	}
-}
-
-func TestElementLinearComb(t *testing.T) {
-	var x Element
-	var y Element
-
-	for range 1000 {
-		x.MustSetRandom()
-		y.MustSetRandom()
-		testLinearComb(t, &x, mrand.Int63(), &y, mrand.Int63())
-	}
-}
-
-// Probably unnecessary post-dev. In case the output of inv is wrong, this checks whether it's only off by a constant factor.
-func TestElementInversionCorrectionFactor(t *testing.T) {
-
-	// (1/x)/inv(x) = (1/1)/inv(1) ⇔ inv(1) = x inv(x)
-
-	var one Element
-	var oneInv Element
-	one.SetOne()
-	oneInv.Inverse(&one)
-
-	for range 100 {
-		var x Element
-		var xInv Element
-		x.MustSetRandom()
-		xInv.Inverse(&x)
-
-		x.Mul(&x, &xInv)
-		if !x.Equal(&oneInv) {
-			t.Error("Correction factor is inconsistent")
-		}
-	}
-
-	if !oneInv.Equal(&one) {
-		var i big.Int
-		oneInv.BigInt(&i) // no montgomery
-		i.ModInverse(&i, Modulus())
-		var fac Element
-		fac.setBigInt(&i) // back to montgomery
-
-		var facTimesFac Element
-		facTimesFac.Mul(&fac, &Element{
-			inversionCorrectionFactorWord0,
-			inversionCorrectionFactorWord1,
-			inversionCorrectionFactorWord2,
-			inversionCorrectionFactorWord3,
-		})
-
-		t.Error("Correction factor is consistently off by", fac, "Should be", facTimesFac)
-	}
-}
-
-func TestElementBigNumNeg(t *testing.T) {
-	var a Element
-	aHi := negL(&a, 0)
-	if !a.IsZero() || aHi != 0 {
-		t.Error("-0 != 0")
-	}
-}
-
-func TestElementBigNumWMul(t *testing.T) {
-	var x Element
-
-	for range 1000 {
-		x.MustSetRandom()
-		w := mrand.Int63()
-		testBigNumWMul(t, &x, w)
-	}
-}
-
-func TestElementVeryBigIntConversion(t *testing.T) {
-	xHi := mrand.Uint64()
-	var x Element
-	x.MustSetRandom()
-	var xInt big.Int
-	x.toVeryBigIntSigned(&xInt, xHi)
-	x.assertMatchVeryBigInt(t, xHi, &xInt)
-}
-
-type veryBigInt struct {
-	asInt big.Int
-	low   Element
-	hi    uint64
-}
-
-// genVeryBigIntSigned if sign == 0, no sign is forced
-func genVeryBigIntSigned(sign int) gopter.Gen {
-	return func(genParams *gopter.GenParameters) *gopter.GenResult {
-		var g veryBigInt
-
-		g.low = Element{
-			genParams.NextUint64(),
-			genParams.NextUint64(),
-			genParams.NextUint64(),
-			genParams.NextUint64(),
-		}
-
-		g.hi = genParams.NextUint64()
-
-		if sign < 0 {
-			g.hi |= signBitSelector
-		} else if sign > 0 {
-			g.hi &= ^signBitSelector
-		}
-
-		g.low.toVeryBigIntSigned(&g.asInt, g.hi)
-
-		genResult := gopter.NewGenResult(g, gopter.NoShrinker)
-		return genResult
-	}
-}
-
-func TestElementMontReduce(t *testing.T) {
-
-	parameters := gopter.DefaultTestParameters()
-	if testing.Short() {
-		parameters.MinSuccessfulTests = nbFuzzShort
-	} else {
-		parameters.MinSuccessfulTests = nbFuzz
-	}
-
-	properties := gopter.NewProperties(parameters)
-
-	gen := genVeryBigIntSigned(0)
-
-	properties.Property("Montgomery reduction is correct", prop.ForAll(
-		func(g veryBigInt) bool {
-			var res Element
-			var resInt big.Int
-
-			montReduce(&resInt, &g.asInt)
-			res.montReduceSigned(&g.low, g.hi)
-
-			return res.matchVeryBigInt(0, &resInt) == nil
-		},
-		gen,
-	))
-
-	properties.TestingRun(t, gopter.ConsoleReporter(false))
-}
-
-func TestElementMontReduceMultipleOfR(t *testing.T) {
-
-	parameters := gopter.DefaultTestParameters()
-	if testing.Short() {
-		parameters.MinSuccessfulTests = nbFuzzShort
-	} else {
-		parameters.MinSuccessfulTests = nbFuzz
-	}
-
-	properties := gopter.NewProperties(parameters)
-
-	gen := ggen.UInt64()
-
-	properties.Property("Montgomery reduction is correct", prop.ForAll(
-		func(hi uint64) bool {
-			var zero, res Element
-			var asInt, resInt big.Int
-
-			zero.toVeryBigIntSigned(&asInt, hi)
-
-			montReduce(&resInt, &asInt)
-			res.montReduceSigned(&zero, hi)
-
-			return res.matchVeryBigInt(0, &resInt) == nil
-		},
-		gen,
-	))
-
-	properties.TestingRun(t, gopter.ConsoleReporter(false))
-}
-
 func TestElement0Inverse(t *testing.T) {
 	var x Element
 	x.Inverse(&x)
@@ -3044,305 +2834,341 @@ func TestElement0Inverse(t *testing.T) {
 	}
 }
 
-// TODO: Tests like this (update factor related) are common to all fields. Move them to somewhere non-autogen
-func TestUpdateFactorSubtraction(t *testing.T) {
-	for i := range 1000 {
-
-		f0, g0 := randomizeUpdateFactors()
-		f1, g1 := randomizeUpdateFactors()
-
-		for f0-f1 > 1<<31 || f0-f1 <= -1<<31 {
-			f1 /= 2
-		}
-
-		for g0-g1 > 1<<31 || g0-g1 <= -1<<31 {
-			g1 /= 2
-		}
-
-		c0 := updateFactorsCompose(f0, g0)
-		c1 := updateFactorsCompose(f1, g1)
-
-		cRes := c0 - c1
-		fRes, gRes := updateFactorsDecompose(cRes)
-
-		if fRes != f0-f1 || gRes != g0-g1 {
-			t.Error(i)
-		}
+func TestElementBinGCDConstants(t *testing.T) {
+	q := Modulus()
+	// R³ mod q
+	r3 := new(big.Int).Lsh(big.NewInt(1), 3*64*Limbs)
+	r3.Mod(r3, q)
+	if err := bigIntMatchUint64Slice(r3, binGCDR3[:]); err != nil {
+		t.Fatal("binGCDR3 ≠ R³ mod q:", err)
+	}
+	// enough rounds for the 2·Bits - 1 steps of the binary GCD [P20], Bits the size of q
+	if q.BitLen() != Bits || binGCDMaxRounds*binGCDRound < 2*Bits-1 {
+		t.Fatal("binGCDMaxRounds")
 	}
 }
 
-func TestUpdateFactorsDouble(t *testing.T) {
-	for i := range 1000 {
-		f, g := randomizeUpdateFactors()
+// binElementInputs calls check on x set to 0, small values and their negations, ±2ⁱ,
+// extreme Montgomery words, and n random values.
+func binElementInputs(x *Element, n int, check func()) {
+	x.SetZero()
+	check()
+	for v := range uint64(2000) {
+		x.SetUint64(v)
+		check()
+		x.Neg(x)
+		check()
+	}
+	for i := range Bits {
+		x.SetBigInt(new(big.Int).Lsh(big.NewInt(1), uint(i)))
+		check()
+		x.Neg(x)
+		check()
+	}
+	for v := range uint64(64) {
+		*x = Element{v}
+		check()
+		*x = qElement
+		var borrow uint64
+		x[0], borrow = bits.Sub64(x[0], v+1, 0)
+		for j := 1; j < Limbs; j++ {
+			x[j], borrow = bits.Sub64(x[j], 0, borrow)
+		}
+		check()
+		for j := range Limbs - 1 {
+			x[j] = ^uint64(0)
+		}
+		x[Limbs-1] = qElement[Limbs-1] - 1
+		x[0] -= v
+		check()
+	}
+	for range n {
+		x.MustSetRandom()
+		check()
+	}
+}
 
-		if f > 1<<30 || f < (-1<<31+1)/2 {
-			f /= 2
-			if g <= 1<<29 && g >= (-1<<31+1)/4 {
-				g *= 2 //g was kept small on f's account. Now that we're halving f, we can double g
+func TestElementInverseBinGCD(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	q := Modulus()
+	var x, z, y Element
+	var xb, want, got big.Int
+	binElementInputs(&x, n, func() {
+		t.Helper()
+		z.Inverse(&x)
+		x.BigInt(&xb)
+		z.BigInt(&got)
+		if xb.Sign() == 0 {
+			want.SetUint64(0)
+		} else {
+			want.ModInverse(&xb, q)
+		}
+		if got.Cmp(&want) != 0 {
+			t.Fatalf("x=%s: Inverse %s, want %s", xb.String(), got.String(), want.String())
+		}
+		// in place
+		y = x
+		y.Inverse(&y)
+		if !y.Equal(&z) {
+			t.Fatalf("x=%s: in-place Inverse differs", xb.String())
+		}
+	})
+}
+
+func TestElementLegendreBinGCD(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	q := Modulus()
+	var x, s Element
+	var xb big.Int
+	binElementInputs(&x, n, func() {
+		t.Helper()
+		x.BigInt(&xb)
+		if got, want := x.Legendre(), big.Jacobi(&xb, q); got != want {
+			t.Fatalf("x=%s: Legendre %d, want %d", xb.String(), got, want)
+		}
+		// squares
+		s.Square(&x)
+		if !x.IsZero() && s.Legendre() != 1 {
+			t.Fatalf("x²=%s: Legendre %d", s.String(), s.Legendre())
+		}
+	})
+}
+
+// TestElementBinGCDApplyUV checks binGCDApplyUV on extreme factors, with
+// |f₀| + |g₀| = |f₁| + |g₁| = 2²ˢ and mostly negative entries, and u, v in (-2q, q): the
+// result must be exact and stay in (-2q, q) (the accumulators must not overflow).
+func TestElementBinGCDApplyUV(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	const s = 2 * binGCDRound
+	q := Modulus()
+	inv := new(big.Int).ModInverse(new(big.Int).Lsh(big.NewInt(1), s), q)
+	wrap := new(big.Int).Lsh(big.NewInt(1), 64*(Limbs+1))
+	lo, three := new(big.Int).Neg(new(big.Int).Lsh(q, 1)), new(big.Int).Mul(q, big.NewInt(3))
+	toWords := func(x *big.Int) (w [Limbs + 1]uint64) {
+		y := new(big.Int).Mod(x, wrap)
+		for i := range w {
+			w[i] = new(big.Int).Rsh(y, uint(64*i)).Uint64()
+		}
+		return
+	}
+	fromWords := func(w *[Limbs + 1]uint64) *big.Int {
+		r := new(big.Int)
+		for i := Limbs; i >= 0; i-- {
+			r.Lsh(r, 64).Or(r, new(big.Int).SetUint64(w[i]))
+		}
+		if int64(w[Limbs]) < 0 {
+			r.Sub(r, wrap)
+		}
+		return r
+	}
+	random := func() *big.Int { // in (-2q, q)
+		r, err := rand.Int(rand.Reader, three)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Add(r, lo).Add(r, big.NewInt(1))
+	}
+	const full = int64(1) << s
+	for i := range n {
+		var x Element
+		x.MustSetRandom()
+		a, b := int64(x[0])&(full-1), int64(x[1])&(full-1)
+		m := [4]int64{-a, -(full - a), -b, -(full - b)}
+		if i&1 == 1 {
+			m[0], m[2] = a, b
+		}
+		U, V := random(), random()
+		u, v := toWords(U), toWords(V)
+		binGCDApplyUV(&u, &v, &m)
+		for k, got := range []*big.Int{fromWords(&u), fromWords(&v)} {
+			want := new(big.Int).Mul(big.NewInt(m[2*k]), U)
+			want.Add(want, new(big.Int).Mul(big.NewInt(m[2*k+1]), V))
+			want.Mul(want, inv).Mod(want, q)
+			if got.Cmp(lo) <= 0 || got.Cmp(q) >= 0 {
+				t.Fatalf("m=%v: result out of (-2q, q)", m)
+			}
+			if got.Mod(got, q).Cmp(want) != 0 {
+				t.Fatalf("m=%v: wrong result", m)
 			}
 		}
+	}
+}
 
-		if g > 1<<30 || g < (-1<<31+1)/2 {
-			g /= 2
+// cubicResidueSymbolRef computes the cubic residue symbol from x^((q-1)/3) with math/big,
+// independently of the generated constants (except ω, which is checked separately).
+func cubicResidueSymbolRef(t *testing.T, x *Element) int {
+	var xb, e, y, omega, omega2 big.Int
+	x.BigInt(&xb)
+	if xb.Sign() == 0 {
+		return -1
+	}
+	q := Modulus()
+	e.Sub(q, big.NewInt(1)).Div(&e, big.NewInt(3))
+	y.Exp(&xb, &e, q)
+	omega.SetString("4407920970296243842393367215006156084916469457145843978461", 10)
+	omega2.Mul(&omega, &omega).Mod(&omega2, q)
+	switch {
+	case y.Cmp(big.NewInt(1)) == 0:
+		return 0
+	case y.Cmp(&omega) == 0:
+		return 1
+	case y.Cmp(&omega2) == 0:
+		return 2
+	}
+	t.Fatalf("x^((q-1)/3) is not a cube root of unity")
+	return -1
+}
 
-			if f <= 1<<29 && f >= (-1<<31+1)/4 {
-				f *= 2 //f was kept small on g's account. Now that we're halving g, we can double f
+func TestElementCubicResidueSymbolConstants(t *testing.T) {
+	q := Modulus()
+	var a, b, n, r, omega big.Int
+	a.SetString("-9931322734385697763", 10)
+	b.SetString("147946756881789319000765030803803410728", 10)
+	// N(β) = a² - ab + b² = q
+	n.Mul(&a, &a).Add(&n, r.Mul(&b, &b)).Sub(&n, r.Mul(&a, &b))
+	if n.Cmp(q) != 0 {
+		t.Fatal("N(β) ≠ q")
+	}
+	// β is primary, with the sign chosen so b > 0.
+	if b.Sign() <= 0 || r.Mod(&b, big.NewInt(3)).Sign() != 0 || r.Mod(&a, big.NewInt(3)).Sign() == 0 {
+		t.Fatal("expected primary β with positive b")
+	}
+	// ω = -a/b, ω² + ω + 1 = 0
+	omega.ModInverse(&b, q).Mul(&omega, &a).Neg(&omega).Mod(&omega, q)
+	var w, w2, one Element
+	w.SetBigInt(&omega)
+	if !w.Equal(&cubicOmega) {
+		t.Fatal("cubicOmega ≠ -a/b")
+	}
+	one.SetOne()
+	w2.Square(&w).Add(&w2, &w).Add(&w2, &one)
+	if !w2.IsZero() {
+		t.Fatal("ω² + ω + 1 ≠ 0")
+	}
+	// two's complement constants
+	toBig := func(x cubicInt) *big.Int {
+		var r big.Int
+		neg := int64(x[len(x)-1]) < 0
+		if neg {
+			x = x.neg()
+		}
+		for i := len(x) - 1; i >= 0; i-- {
+			r.Lsh(&r, 64).Or(&r, new(big.Int).SetUint64(x[i]))
+		}
+		if neg {
+			r.Neg(&r)
+		}
+		return &r
+	}
+	if toBig(cubicBetaA).Cmp(&a) != 0 || toBig(cubicBetaB).Cmp(&b) != 0 || toBig(cubicBetaAMinusB).Cmp(r.Sub(&a, &b)) != 0 {
+		t.Fatal("β constants mismatch")
+	}
+}
+
+func TestElementCubicResidueSymbol(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	var x Element
+	check := func() {
+		t.Helper()
+		if got, want := x.CubicResidueSymbol(), cubicResidueSymbolRef(t, &x); got != want {
+			t.Fatalf("x=%s: CubicResidueSymbol %d, reference %d", x.String(), got, want)
+		}
+	}
+	for v := range uint64(2000) { // small inputs, and their negations (close to q)
+		x.SetUint64(v)
+		check()
+		x.Neg(&x)
+		check()
+	}
+	for i := range 1000 { // structured inputs
+		x.SetUint64(uint64(1) << (uint(i) % 64))
+		x.Mul(&x, new(Element).SetUint64(uint64(i)))
+		check()
+	}
+	// many factors λ = 1-ω (3 = -ω²λ²): z = ±3ʲ·v, and 3ʲ·random
+	var three, r Element
+	three.SetUint64(3)
+	for v := range uint64(30) {
+		x.SetUint64(v + 1)
+		r.MustSetRandom()
+		for range 2 * Bits / 3 {
+			check()
+			x.Neg(&x)
+			check()
+			x.Mul(&x, &three)
+			r.Mul(&r, &three)
+			x, r = r, x
+			check()
+			x, r = r, x
+		}
+	}
+	for range n {
+		x.MustSetRandom()
+		check()
+	}
+}
+
+func TestElementCubicResidueSymbolProperties(t *testing.T) {
+	t.Parallel()
+	var x, y, xy, x3 Element
+	for range 2000 {
+		x.MustSetRandom()
+		y.MustSetRandom()
+		if x.IsZero() || y.IsZero() {
+			continue // the exponents add only for nonzero inputs
+		}
+		xy.Mul(&x, &y)
+		if (x.CubicResidueSymbol()+y.CubicResidueSymbol())%3 != xy.CubicResidueSymbol() {
+			t.Fatal("χ(xy) ≠ χ(x)χ(y)")
+		}
+		x3.Cube(&x)
+		if x3.CubicResidueSymbol() != 0 {
+			t.Fatal("x³ is not a cube")
+		}
+		if x.cubicResidueSymbolExp() != x.CubicResidueSymbol() {
+			t.Fatal("cubicResidueSymbolExp ≠ CubicResidueSymbol")
+		}
+	}
+	x.SetZero()
+	if x.CubicResidueSymbol() != -1 || x.cubicResidueSymbolExp() != -1 {
+		t.Fatal("the symbol of 0 is not -1")
+	}
+}
+
+func BenchmarkElementCubicResidueSymbol(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	for _, bench := range []struct {
+		name   string
+		symbol func(*Element) int
+	}{
+		{"jump", (*Element).CubicResidueSymbol},
+		{"exp", (*Element).cubicResidueSymbolExp},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			var r int
+			for i := range b.N {
+				r += bench.symbol(&x[i%len(x)])
 			}
-		}
-
-		c := updateFactorsCompose(f, g)
-		cD := c * 2
-		fD, gD := updateFactorsDecompose(cD)
-
-		if fD != 2*f || gD != 2*g {
-			t.Error(i)
-		}
+			benchResElement.SetInt64(int64(r))
+		})
 	}
-}
-
-func TestUpdateFactorsNeg(t *testing.T) {
-	var fMistake bool
-	for i := 0; i < 1000; i++ {
-		f, g := randomizeUpdateFactors()
-
-		if f == 0x80000000 || g == 0x80000000 {
-			// Update factors this large can only have been obtained after 31 iterations and will therefore never be negated
-			// We don't have capacity to store -2³¹
-			// Repeat this iteration
-			i--
-			continue
-		}
-
-		c := updateFactorsCompose(f, g)
-		nc := -c
-		nf, ng := updateFactorsDecompose(nc)
-		fMistake = fMistake || nf != -f
-		if nf != -f || ng != -g {
-			t.Errorf("Mismatch iteration #%d:\n%d, %d ->\n %d -> %d ->\n %d, %d\n Inputs in hex: %X, %X",
-				i, f, g, c, nc, nf, ng, f, g)
-		}
-	}
-	if fMistake {
-		t.Error("Mistake with f detected")
-	} else {
-		t.Log("All good with f")
-	}
-}
-
-func TestUpdateFactorsNeg0(t *testing.T) {
-	c := updateFactorsCompose(0, 0)
-	t.Logf("c(0,0) = %X", c)
-	cn := -c
-
-	if c != cn {
-		t.Error("Negation of zero update factors should yield the same result.")
-	}
-}
-
-func TestUpdateFactorDecomposition(t *testing.T) {
-	var negSeen bool
-
-	for range 1000 {
-
-		f, g := randomizeUpdateFactors()
-
-		if f <= -(1<<31) || f > 1<<31 {
-			t.Fatal("f out of range")
-		}
-
-		negSeen = negSeen || f < 0
-
-		c := updateFactorsCompose(f, g)
-
-		fBack, gBack := updateFactorsDecompose(c)
-
-		if f != fBack || g != gBack {
-			t.Errorf("(%d, %d) -> %d -> (%d, %d)\n", f, g, c, fBack, gBack)
-		}
-	}
-
-	if !negSeen {
-		t.Fatal("No negative f factors")
-	}
-}
-
-func TestUpdateFactorInitialValues(t *testing.T) {
-
-	f0, g0 := updateFactorsDecompose(updateFactorIdentityMatrixRow0)
-	f1, g1 := updateFactorsDecompose(updateFactorIdentityMatrixRow1)
-
-	if f0 != 1 || g0 != 0 || f1 != 0 || g1 != 1 {
-		t.Error("Update factor initial value constants are incorrect")
-	}
-}
-
-func TestUpdateFactorsRandomization(t *testing.T) {
-	var maxLen int
-
-	//t.Log("|f| + |g| is not to exceed", 1 << 31)
-	for i := range 1000 {
-		f, g := randomizeUpdateFactors()
-		lf, lg := abs64T32(f), abs64T32(g)
-		absSum := lf + lg
-		if absSum >= 1<<31 {
-
-			if absSum == 1<<31 {
-				maxLen++
-			} else {
-				t.Error(i, "Sum of absolute values too large, f =", f, ",g =", g, ",|f| + |g| =", absSum)
-			}
-		}
-	}
-
-	if maxLen == 0 {
-		t.Error("max len not observed")
-	} else {
-		t.Log(maxLen, "maxLens observed")
-	}
-}
-
-func randomizeUpdateFactor(absLimit uint32) int64 {
-	const maxSizeLikelihood = 10
-	maxSize := mrand.Intn(maxSizeLikelihood)
-
-	absLimit64 := int64(absLimit)
-	var f int64
-	switch maxSize {
-	case 0:
-		f = absLimit64
-	case 1:
-		f = -absLimit64
-	default:
-		f = int64(mrand.Uint64()%(2*uint64(absLimit64)+1)) - absLimit64
-	}
-
-	if f > 1<<31 {
-		return 1 << 31
-	} else if f < -1<<31+1 {
-		return -1<<31 + 1
-	}
-
-	return f
-}
-
-func abs64T32(f int64) uint32 {
-	if f >= 1<<32 || f < -1<<32 {
-		panic("f out of range")
-	}
-
-	if f < 0 {
-		return uint32(-f)
-	}
-	return uint32(f)
-}
-
-func randomizeUpdateFactors() (int64, int64) {
-	var f [2]int64
-	b := mrand.Int() % 2
-
-	f[b] = randomizeUpdateFactor(1 << 31)
-
-	//As per the paper, |f| + |g| \le 2³¹.
-	f[1-b] = randomizeUpdateFactor(1<<31 - abs64T32(f[b]))
-
-	//Patching another edge case
-	if f[0]+f[1] == -1<<31 {
-		b = mrand.Int() % 2
-		f[b]++
-	}
-
-	return f[0], f[1]
-}
-
-func testLinearComb(t *testing.T, x *Element, xC int64, y *Element, yC int64) {
-
-	var p1 big.Int
-	x.toBigInt(&p1)
-	p1.Mul(&p1, big.NewInt(xC))
-
-	var p2 big.Int
-	y.toBigInt(&p2)
-	p2.Mul(&p2, big.NewInt(yC))
-
-	p1.Add(&p1, &p2)
-	p1.Mod(&p1, Modulus())
-	montReduce(&p1, &p1)
-
-	var z Element
-	z.linearComb(x, xC, y, yC)
-	z.assertMatchVeryBigInt(t, 0, &p1)
-}
-
-func testBigNumWMul(t *testing.T, a *Element, c int64) {
-	var aHi uint64
-	var aTimes Element
-	aHi = aTimes.mulWNonModular(a, c)
-
-	assertMulProduct(t, a, c, &aTimes, aHi)
-}
-
-func updateFactorsCompose(f int64, g int64) int64 {
-	return f + g<<32
-}
-
-var rInv big.Int
-
-func montReduce(res *big.Int, x *big.Int) {
-	if rInv.BitLen() == 0 { // initialization
-		rInv.SetUint64(1)
-		rInv.Lsh(&rInv, Limbs*64)
-		rInv.ModInverse(&rInv, Modulus())
-	}
-	res.Mul(x, &rInv)
-	res.Mod(res, Modulus())
-}
-
-func (z *Element) toVeryBigIntUnsigned(i *big.Int, xHi uint64) {
-	z.toBigInt(i)
-	var upperWord big.Int
-	upperWord.SetUint64(xHi)
-	upperWord.Lsh(&upperWord, Limbs*64)
-	i.Add(&upperWord, i)
-}
-
-func (z *Element) toVeryBigIntSigned(i *big.Int, xHi uint64) {
-	z.toVeryBigIntUnsigned(i, xHi)
-	if signBitSelector&xHi != 0 {
-		twosCompModulus := big.NewInt(1)
-		twosCompModulus.Lsh(twosCompModulus, (Limbs+1)*64)
-		i.Sub(i, twosCompModulus)
-	}
-}
-
-func assertMulProduct(t *testing.T, x *Element, c int64, result *Element, resultHi uint64) big.Int {
-	var xInt big.Int
-	x.toBigInt(&xInt)
-
-	xInt.Mul(&xInt, big.NewInt(c))
-
-	result.assertMatchVeryBigInt(t, resultHi, &xInt)
-	return xInt
-}
-
-func approximateRef(x *Element) uint64 {
-
-	var asInt big.Int
-	x.toBigInt(&asInt)
-	n := x.BitLen()
-
-	if n <= 64 {
-		return asInt.Uint64()
-	}
-
-	modulus := big.NewInt(1 << 31)
-	var lo big.Int
-	lo.Mod(&asInt, modulus)
-
-	modulus.Lsh(modulus, uint(n-64))
-	var hi big.Int
-	hi.Div(&asInt, modulus)
-	hi.Lsh(&hi, 31)
-
-	hi.Add(&hi, &lo)
-	return hi.Uint64()
 }

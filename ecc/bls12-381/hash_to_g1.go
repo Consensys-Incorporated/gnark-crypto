@@ -6,6 +6,8 @@
 package bls12381
 
 import (
+	"errors"
+
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/hash_to_curve"
 )
@@ -22,9 +24,13 @@ func MapToG1(u fp.Element) G1Affine {
 // EncodeToG1 hashes a message to a point on the G1 curve using the SSWU map.
 // It is faster than [HashToG1], but the result is not uniformly distributed. Unsuitable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func EncodeToG1(msg, dst []byte) (G1Affine, error) {
+	if len(dst) == 0 {
+		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 
 	var res G1Affine
 	u, err := fp.Hash(msg, dst, 1)
@@ -43,9 +49,13 @@ func EncodeToG1(msg, dst []byte) (G1Affine, error) {
 // HashToG1 hashes a message to a point on the G1 curve using the SSWU map.
 // Slower than [EncodeToG1], but usable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function.
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func HashToG1(msg, dst []byte) (G1Affine, error) {
+	if len(dst) == 0 {
+		return G1Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 	u, err := fp.Hash(msg, dst, 2*1)
 	if err != nil {
 		return G1Affine{}, err
@@ -54,17 +64,13 @@ func HashToG1(msg, dst []byte) (G1Affine, error) {
 	Q0 := MapToCurve1(&u[0])
 	Q1 := MapToCurve1(&u[1])
 
-	//TODO (perf): Add in E' first, then apply isogeny
-	hash_to_curve.G1Isogeny(&Q0.X, &Q0.Y)
+	Q1 = addOnE1Prime(&Q0, &Q1)
+	if Q1.IsInfinity() {
+		return Q1, nil
+	}
 	hash_to_curve.G1Isogeny(&Q1.X, &Q1.Y)
+	Q1.ClearCofactor(&Q1)
 
-	var _Q0, _Q1 G1Jac
-	_Q0.FromAffine(&Q0)
-	_Q1.FromAffine(&Q1).AddAssign(&_Q0)
-
-	_Q1.ClearCofactor(&_Q1)
-
-	Q1.FromJacobian(&_Q1)
 	return Q1, nil
 }
 
@@ -137,4 +143,36 @@ func MapToCurve1(u *fp.Element) G1Affine {
 	x.Div(&x, &tv4) // 25.   x = x / tv4
 
 	return G1Affine{x, y}
+}
+
+// addOnE1Prime adds points before applying the isogeny (RFC 9380 §6.6.3).
+// Doubling uses the auxiliary curve's coefficient A'.
+func addOnE1Prime(p, q *G1Affine) G1Affine {
+	if p.IsInfinity() {
+		return *q
+	}
+	if q.IsInfinity() {
+		return *p
+	}
+
+	var num, den, slope fp.Element
+	if p.X.Equal(&q.X) {
+		if !p.Y.Equal(&q.Y) || p.Y.IsZero() {
+			return G1Affine{}
+		}
+		a, _ := hash_to_curve.G1SSWUIsogenyCurveCoefficients()
+		num.Square(&p.X)
+		den.Double(&num)
+		num.Add(&num, &den).Add(&num, &a)
+		den.Double(&p.Y)
+	} else {
+		num.Sub(&q.Y, &p.Y)
+		den.Sub(&q.X, &p.X)
+	}
+	slope.Div(&num, &den)
+
+	var r G1Affine
+	r.X.Square(&slope).Sub(&r.X, &p.X).Sub(&r.X, &q.X)
+	r.Y.Sub(&p.X, &r.X).Mul(&r.Y, &slope).Sub(&r.Y, &p.Y)
+	return r
 }
