@@ -1,3 +1,6 @@
+// Copyright 2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 package secp384r1
 
 import (
@@ -50,6 +53,7 @@ func TestP384SEC1(t *testing.T) {
 	}
 	t.Fatal("missing nonsquare fixture")
 }
+
 func TestP384Domain(t *testing.T) {
 	dst := bytes.Repeat([]byte{42}, 256)
 	d := sha512.Sum384(append([]byte("H2C-OVERSIZE-DST-"), dst...))

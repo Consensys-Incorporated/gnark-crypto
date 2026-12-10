@@ -1,3 +1,6 @@
+// Copyright 2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 package secp384r1
 
 import (
@@ -28,6 +31,7 @@ func referencePoint(t *testing.T, k *big.Int) G1Affine {
 	}
 	return q
 }
+
 func TestP384Windows(t *testing.T) {
 	for _, w := range []uint{4, 5, 6} {
 		table := makeGeneratorTable(w)
@@ -71,6 +75,7 @@ func TestP384Windows(t *testing.T) {
 		}
 	}
 }
+
 func BenchmarkWindow(b *testing.B) {
 	var keys [64][48]byte
 	for i := range keys {
@@ -100,6 +105,7 @@ func BenchmarkWindow(b *testing.B) {
 		}
 	}
 }
+
 func makeGeneratorTable(width uint) [][]G1Affine {
 	rows := 384/int(width) + 1
 	size := 1 << (width - 1)

@@ -1,3 +1,6 @@
+// Copyright 2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 package ecdsa
 
 import (
@@ -69,6 +72,7 @@ func TestInteroperability(t *testing.T) {
 		t.Fatal("mismatched private and public key")
 	}
 }
+
 func TestRejectedScalars(t *testing.T) {
 	var stream bytes.Buffer
 	stream.Write(make([]byte, 48))

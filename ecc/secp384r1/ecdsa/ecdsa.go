@@ -1,3 +1,6 @@
+// Copyright 2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 // Package ecdsa implements ECDSA over NIST P-384 with fixed-width r || s signatures.
 package ecdsa
 
@@ -15,11 +18,16 @@ import (
 	"github.com/consensys/gnark-crypto/signature"
 )
 
+// PublicKey holds the verification point.
 type PublicKey struct{ A curve.G1Affine }
+
+// PrivateKey holds the signing scalar and associated public key.
 type PrivateKey struct {
 	scalar fr.Element
 	public PublicKey
 }
+
+// Signature stores both integers in canonical big-endian form.
 type Signature struct{ R, S [fr.Bytes]byte }
 
 var order = fr.Modulus()
@@ -48,13 +56,21 @@ func sample(random io.Reader, scalar *fr.Element) ([48]byte, error) {
 		}
 	}
 }
-func (p *PrivateKey) Public() signature.PublicKey { q := p.public; return &q }
-func (p *PublicKey) Bytes() []byte                { return p.A.Marshal() }
-func (p *PublicKey) IsValid() bool                { return !p.A.IsInfinity() && p.A.IsOnCurve() }
+
+func (p *PrivateKey) Public() signature.PublicKey {
+	q := p.public
+	return &q
+}
+
+func (p *PublicKey) Bytes() []byte { return p.A.Marshal() }
+
+func (p *PublicKey) IsValid() bool { return !p.A.IsInfinity() && p.A.IsOnCurve() }
+
 func (p *PublicKey) Equal(other signature.PublicKey) bool {
 	q, ok := other.(*PublicKey)
 	return ok && q != nil && p.A.Equal(&q.A)
 }
+
 func (p *PublicKey) SetBytes(buf []byte) (int, error) {
 	var q PublicKey
 	n, err := q.A.SetBytes(buf)
@@ -67,6 +83,7 @@ func (p *PublicKey) SetBytes(buf []byte) (int, error) {
 	*p = q
 	return n, nil
 }
+
 func (p *PrivateKey) Bytes() []byte {
 	if p.scalar.IsZero() {
 		return nil
@@ -74,6 +91,8 @@ func (p *PrivateKey) Bytes() []byte {
 	d := p.scalar.Bytes()
 	return append(p.public.Bytes(), d[:]...)
 }
+
+// SetBytes reads x || y || d and checks that the public point matches d.
 func (p *PrivateKey) SetBytes(buf []byte) (int, error) {
 	const n = 3 * fr.Bytes
 	if len(buf) < n {
@@ -91,6 +110,7 @@ func (p *PrivateKey) SetBytes(buf []byte) (int, error) {
 	*p = q
 	return n, nil
 }
+
 func digest(msg []byte, h hash.Hash) []byte {
 	if h == nil {
 		return msg
@@ -99,12 +119,14 @@ func digest(msg []byte, h hash.Hash) []byte {
 	h.Write(msg)
 	return h.Sum(nil)
 }
+
 func (s *Signature) Bytes() []byte {
 	var out [2 * fr.Bytes]byte
 	copy(out[:], s.R[:])
 	copy(out[fr.Bytes:], s.S[:])
 	return out[:]
 }
+
 func (s *Signature) SetBytes(buf []byte) (int, error) {
 	if len(buf) != 2*fr.Bytes {
 		return 0, errInvalid
@@ -157,6 +179,8 @@ func (p *PrivateKey) Sign(msg []byte, h hash.Hash) ([]byte, error) {
 		return sig.Bytes(), nil
 	}
 }
+
+// Verify checks a fixed-width signature against the message or a precomputed digest.
 func (p *PublicKey) Verify(sig, msg []byte, h hash.Hash) (bool, error) {
 	if !p.IsValid() {
 		return false, errInvalid

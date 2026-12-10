@@ -1,3 +1,6 @@
+// Copyright 2026 Consensys Incorporated
+// Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
+
 package secp384r1
 
 import (
@@ -70,6 +73,7 @@ func selectAffine(row []G1Affine, d int8) p384Point {
 	p.z.Select(1-zero, &p.z, &one)
 	return p
 }
+
 func fixedWindow(k *[48]byte, table [][]G1Affine, width uint) p384Point {
 	digits := signedDigits(k, width)
 	var acc p384Point
@@ -80,6 +84,7 @@ func fixedWindow(k *[48]byte, table [][]G1Affine, width uint) p384Point {
 	}
 	return acc
 }
+
 func variableWindow(base *G1Affine, k *[48]byte, width uint) p384Point {
 	var table [16]p384Point
 	one := fp.One()
@@ -121,10 +126,12 @@ func variableWindow(base *G1Affine, k *[48]byte, width uint) p384Point {
 	}
 	return acc
 }
+
 func nonzero(x *fp.Element) int {
 	v := x[0] | x[1] | x[2] | x[3] | x[4] | x[5]
 	return int((v | -v) >> 63)
 }
+
 func (p *p384Point) affine(out *G1Affine) *G1Affine {
 	var inv fp.Element
 	// p-2 = 4*((p-3)/4)+1; zero maps to the affine identity.
@@ -133,6 +140,7 @@ func (p *p384Point) affine(out *G1Affine) *G1Affine {
 	out.Y.Mul(&p.y, &inv)
 	return out
 }
+
 func (p *p384Point) jacobian(out *G1Jac) *G1Jac {
 	out.X.Mul(&p.x, &p.z)
 	out.Y.Square(&p.z).Mul(&out.Y, &p.y)

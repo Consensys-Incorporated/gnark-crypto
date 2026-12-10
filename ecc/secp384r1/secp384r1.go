@@ -1,7 +1,13 @@
-// Copyright 2020-2025 Consensys Incorporated
+// Copyright 2026 Consensys Incorporated
 // Licensed under the Apache License, Version 2.0. See the LICENSE file for details.
 
 // Package secp384r1 implements NIST P-384 (secp384r1).
+//
+// HashToG1 and EncodeToG1 implement the SHA-384 suites in RFC 9380 §8.3.
+// MarshalSEC1 and SetSEC1 implement the SEC 1 wire format. The fixed-width
+// Bytes and SetBytes methods use 96-byte x || y and encode infinity as zeros.
+// Use the fixed-width scalar byte methods for secret scalar multiplication.
+// The big.Int interfaces and multi-scalar multiplication process public inputs.
 package secp384r1
 
 import (
@@ -9,10 +15,10 @@ import (
 	"github.com/consensys/gnark-crypto/ecc/secp384r1/fp"
 )
 
-// ID secp384r1 ID
+// ID identifies NIST P-384 in the ecc package.
 const ID = ecc.SECP384R1
 
-// aCurveCoeff is the a coefficients of the curve Y²=X³+ax+b
+// Coefficients of y² = x³ + ax + b.
 var aCurveCoeff fp.Element
 var bCurveCoeff fp.Element
 
@@ -37,10 +43,9 @@ func init() {
 	// (X,Y,Z) = (1,1,0)
 	g1Infinity.X.SetOne()
 	g1Infinity.Y.SetOne()
-
 }
 
-// Generators return the generators of the r-torsion group, resp. in ker(pi-id), ker(Tr)
+// Generators returns the standard generator in Jacobian and affine coordinates.
 func Generators() (g1Jac G1Jac, g1Aff G1Affine) {
 	g1Aff = g1GenAff
 	g1Jac = g1Gen

@@ -281,7 +281,7 @@ TEXT ·p384MulAsm(SB), NOSPLIT, $0-24
 	STP (R12, R13), (R0)
 	STP (R14, R15), 16(R0)
 	STP (R16, R17), 32(R0)
-	RET 
+	RET
 
 TEXT ·p384SquareAsm(SB), NOSPLIT, $0-16
 	MOVD z+0(FP), R0
@@ -501,4 +501,4 @@ TEXT ·p384SquareAsm(SB), NOSPLIT, $0-16
 	STP (R2, R9), (R0)
 	STP (R10, R11), 16(R0)
 	STP (R12, R13), 32(R0)
-	RET 
+	RET

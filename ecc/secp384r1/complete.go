@@ -1,4 +1,4 @@
-// Copyright 2021 The Go Authors. All rights reserved.
+// Copyright 2022 The Go Authors. All rights reserved.
 // Adapted from crypto/internal/fips140/nistec/p384.go. See fp/LICENSE.p384.
 package secp384r1
 
