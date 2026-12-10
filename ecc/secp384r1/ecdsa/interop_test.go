@@ -30,7 +30,7 @@ func TestInteroperability(t *testing.T) {
 	if _, err := pub.SetBytes(buf[:96]); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []int{0, 1, 47, 48, 49, 64} {
+	for _, n := range []int{1, 47, 48, 49, 64} {
 		d := sha512.Sum512([]byte{byte(n)})
 		sig, err := priv.Sign(d[:n], nil)
 		if err != nil {
@@ -49,6 +49,9 @@ func TestInteroperability(t *testing.T) {
 		if ok, err := pub.Verify(pair.Bytes(), d[:n], nil); err != nil || !ok {
 			t.Fatal("gnark rejected signature", n, err)
 		}
+	}
+	if _, err := priv.Sign(nil, nil); err == nil {
+		t.Fatal("accepted empty digest")
 	}
 	msg := []byte("P-384 interoperability")
 	sig, err := priv.Sign(msg, sha512.New384())

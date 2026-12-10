@@ -23,6 +23,7 @@ type PrivateKey struct {
 type Signature struct{ R, S [fr.Bytes]byte }
 
 var order = fr.Modulus()
+var errEmptyDigest = errors.New("empty P-384 ECDSA digest")
 var errInvalid = errors.New("invalid P-384 ECDSA encoding")
 
 // GenerateKey samples a uniform nonzero scalar by rejection.
@@ -125,6 +126,9 @@ func (p *PrivateKey) Sign(msg []byte, h hash.Hash) ([]byte, error) {
 		return nil, errInvalid
 	}
 	d := digest(msg, h)
+	if len(d) == 0 {
+		return nil, errEmptyDigest
+	}
 	d = d[:min(len(d), fr.Bytes)]
 	var buf [fr.Bytes]byte
 	copy(buf[len(buf)-len(d):], d)
@@ -162,6 +166,9 @@ func (p *PublicKey) Verify(sig, msg []byte, h hash.Hash) (bool, error) {
 		return false, err
 	}
 	d := digest(msg, h)
+	if len(d) == 0 {
+		return false, errEmptyDigest
+	}
 	m := new(big.Int).SetBytes(d[:min(len(d), fr.Bytes)])
 	r := new(big.Int).SetBytes(parsed.R[:])
 	s := new(big.Int).SetBytes(parsed.S[:])
