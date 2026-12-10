@@ -190,6 +190,8 @@ func scalarMulAddVec(res, b, c *Element, n uint64)
 //go:noescape
 func foldPairsVec(res, layer, twiddles, alpha *Element, n uint64)
 
+// batchInvFwdVec and batchInvBwdVec process n blocks of 16 elements.
+//
 //go:noescape
 func batchInvFwdVec(acc, prefix, row, a, one *Element, n uint64)
 
@@ -252,25 +254,27 @@ func vectorScalarMulAdd(res, b Vector, c *Element) {
 }
 
 // batchInvertRowForward is batchInvertRowForwardGeneric, fused in a single
-// NEON pass when available.
+// NEON pass when available. The kernel takes rows of a multiple of 16
+// elements, which batchInvertChains always passes.
 func batchInvertRowForward(acc, prefix, row, a Vector) {
-	if !cpu.SupportNEON {
+	if !cpu.SupportNEON || len(a)%16 != 0 {
 		batchInvertRowForwardGeneric(acc, prefix, row, a)
 		return
 	}
 	one := One()
-	batchInvFwdVec(&acc[0], &prefix[0], &row[0], &a[0], &one, uint64(len(a)/4))
+	batchInvFwdVec(&acc[0], &prefix[0], &row[0], &a[0], &one, uint64(len(a)/16))
 }
 
 // batchInvertRowBackward is batchInvertRowBackwardGeneric, fused in a single
-// NEON pass when available.
+// NEON pass when available. The kernel takes rows of a multiple of 16
+// elements, which batchInvertChains always passes.
 func batchInvertRowBackward(acc, res, prefix, row, tmp Vector) {
-	if !cpu.SupportNEON {
+	if !cpu.SupportNEON || len(row)%16 != 0 {
 		batchInvertRowBackwardGeneric(acc, res, prefix, row, tmp)
 		return
 	}
 	one := One()
-	batchInvBwdVec(&acc[0], &res[0], &prefix[0], &row[0], &one, uint64(len(row)/4))
+	batchInvBwdVec(&acc[0], &res[0], &prefix[0], &row[0], &one, uint64(len(row)/16))
 }
 
 //go:noescape

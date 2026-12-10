@@ -1964,6 +1964,8 @@ func Test{{toTitle .ElementName}}BatchInvertChains(t *testing.T) {
 	}
 }
 
+{{- if .F31}}
+
 // Test{{toTitle .ElementName}}BatchInvertRows checks the row steps of
 // batchInvertChains against their generic implementations, on edge values
 // (zeros included) and with the documented aliasing.
@@ -2007,6 +2009,7 @@ func Test{{toTitle .ElementName}}BatchInvertRows(t *testing.T) {
 		}
 	}
 }
+{{- end}}
 
 // Benchmark{{toTitle .ElementName}}BatchInvertLanes measures batchInvertChains
 // at every row width, against the scalar path (lanes=0), to set the

@@ -5,7 +5,6 @@ package arm64
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/consensys/bavard/arm64"
 )
@@ -16,12 +15,15 @@ import (
 //
 // Every kernel takes n, the number of blocks of 4 uint32 to process. The main
 // loop handles 4 blocks (16 elements) per iteration, emitting each step of the
-// computation for the 4 blocks in a row so that independent instructions are
-// in flight; a second loop handles the remaining 0..3 blocks one at a time.
+// computation for the 4 blocks in a row (see the group helpers modAddF31,
+// modSubF31, montMulF31) so that independent instructions are in flight; a
+// second loop handles the remaining 0..3 blocks one at a time. The batch
+// inversion rows are always a multiple of 16 elements wide, so their kernels
+// have the main loop only.
 //
 // Field elements are kept canonical ([0, q)) between steps: the Montgomery
-// multiplication (SQDMULH, see generateMulVecF31) needs its inputs < 2^31 and
-// returns a canonical result, as do the modular add / sub / halve below.
+// multiplication (SQDMULH) needs its inputs < 2^31 and returns a canonical
+// result, as do the modular add / sub / halve.
 
 // vreg returns the vector register Vi.
 func vreg(i int) arm64.VectorRegister {
@@ -41,14 +43,6 @@ func vgroup(base, k int) []arm64.VectorRegister {
 	return r
 }
 
-func s4list(regs []arm64.VectorRegister) string {
-	parts := make([]string, len(regs))
-	for i, r := range regs {
-		parts[i] = string(r.S4())
-	}
-	return strings.Join(parts, ", ")
-}
-
 // ldP loads len(regs) vectors of 4 uint32 from ptr and post-increments ptr.
 func (f *FFArm64) ldP(ptr arm64.Register, regs []arm64.VectorRegister) {
 	if len(regs) == 1 {
@@ -56,11 +50,6 @@ func (f *FFArm64) ldP(ptr arm64.Register, regs []arm64.VectorRegister) {
 		return
 	}
 	f.VLD1_P_Multi(16*len(regs), ptr, regs...)
-}
-
-// ld loads len(regs) vectors of 4 uint32 from ptr, without moving it.
-func (f *FFArm64) ld(ptr arm64.Register, regs []arm64.VectorRegister) {
-	f.WriteLn(fmt.Sprintf("    VLD1 (%s), [%s]", ptr, s4list(regs)))
 }
 
 // stP stores len(regs) vectors of 4 uint32 to ptr and post-increments ptr.
@@ -96,6 +85,21 @@ func (f *FFArm64) loopBlocks(n arm64.Register, body func(k int)) {
 	f.LABEL(done)
 }
 
+// loop4Blocks emits a loop over n groups of 4 blocks of 4 uint32 (16
+// elements). body must process (and advance the pointers by) 4 blocks.
+func (f *FFArm64) loop4Blocks(n arm64.Register, body func(k int)) {
+	lbl := f.NewLabel("loop4x")
+	done := f.NewLabel("done")
+
+	f.LABEL(lbl)
+	f.CBZ(n, done)
+	f.SUB(1, n, n)
+	body(4)
+	f.JMP(lbl)
+
+	f.LABEL(done)
+}
+
 // f31Consts holds the broadcast constants of the kernels.
 type f31Consts struct {
 	p, mu arm64.VectorRegister
@@ -114,73 +118,6 @@ func (f *FFArm64) loadF31Consts(tmp arm64.Register, p, mu arm64.VectorRegister) 
 func (f *FFArm64) broadcastScalar(ptr, tmp arm64.Register, dst arm64.VectorRegister, comment string) {
 	f.MOVWU(ptr.At2(0), tmp)
 	f.VDUP(tmp, dst.S4(), comment)
-}
-
-// montMul emits d[i] = a[i] * b[i] * 2^-32 mod q for every block i, with
-// a[i], b[i] canonical; the result is canonical. It clobbers t0[i] and t1[i].
-// d[i] may be a[i] or b[i].
-//
-// If muB is not nil, b is a broadcast scalar (b[i] all the same register) and
-// muB holds mu * b, saving one multiplication per block.
-func (f *FFArm64) montMul(c f31Consts, a, b, d, t0, t1 []arm64.VectorRegister, muB *arm64.VectorRegister) {
-	k := len(a)
-	for i := range k {
-		f.VSQDMULH(a[i], b[i], t0[i], "c_hi = (2*a*b) >> 32")
-	}
-	if muB != nil {
-		for i := range k {
-			f.VMUL_S4(a[i], *muB, t1[i], "m = a * (mu*b) (low 32 bits)")
-		}
-	} else {
-		for i := range k {
-			f.VMUL_S4(a[i], b[i], t1[i], "m = a * b (low 32 bits)")
-		}
-		for i := range k {
-			f.VMUL_S4(t1[i], c.mu, t1[i], "m = m * mu (low 32 bits)")
-		}
-	}
-	for i := range k {
-		f.VSQDMULH(t1[i], c.p, t1[i], "qp_hi = (2*m*P) >> 32")
-	}
-	for i := range k {
-		f.VSHSUB(t0[i], t1[i], d[i], "d = (c_hi - qp_hi) / 2")
-	}
-	for i := range k {
-		f.VCMLT(t0[i], t1[i], t0[i], "underflow = c_hi < qp_hi")
-	}
-	for i := range k {
-		f.VMLS(t0[i], c.p, d[i], "d += P if underflow")
-	}
-}
-
-// modAdd emits d[i] = a[i] + b[i] mod q; it clobbers t[i]. d[i] may be a[i]
-// or b[i], but not t[i].
-func (f *FFArm64) modAdd(c f31Consts, a, b, d, t []arm64.VectorRegister) {
-	k := len(a)
-	for i := range k {
-		f.VADD(a[i].S4(), b[i].S4(), t[i].S4(), "s = a + b")
-	}
-	for i := range k {
-		f.VSUB(c.p.S4(), t[i].S4(), d[i].S4(), "d = s - P")
-	}
-	for i := range k {
-		f.VUMIN(t[i].S4(), d[i].S4(), d[i].S4(), "d = min(s, s - P)")
-	}
-}
-
-// modSub emits d[i] = a[i] - b[i] mod q; it clobbers t[i]. d[i] may be a[i]
-// or b[i], but not t[i].
-func (f *FFArm64) modSub(c f31Consts, a, b, d, t []arm64.VectorRegister) {
-	k := len(a)
-	for i := range k {
-		f.VSUB(b[i].S4(), a[i].S4(), t[i].S4(), "s = a - b")
-	}
-	for i := range k {
-		f.VADD(t[i].S4(), c.p.S4(), d[i].S4(), "d = s + P")
-	}
-	for i := range k {
-		f.VUMIN(t[i].S4(), d[i].S4(), d[i].S4(), "d = min(s, s + P)")
-	}
 }
 
 func (f *FFArm64) generateMulAccVecF31() {
@@ -208,8 +145,8 @@ func (f *FFArm64) generateMulAccVecF31() {
 		f.ldP(aPtr, a)
 		f.ldP(bPtr, b)
 		f.ldP(resPtr, r)
-		f.montMul(c, a, b, a, t0, t1, nil)
-		f.modAdd(c, r, a, t0, t1)
+		f.montMulF31(a, a, b, c.p, c.mu, t0, t1, t1, t0)
+		f.modAddF31(t0, r, a, c.p, t1)
 		f.stP(t0, outPtr)
 	})
 
@@ -242,14 +179,10 @@ func (f *FFArm64) generateScalarMulAccVecF31() {
 	f.loopBlocks(n, func(k int) {
 		r, a := vgroup(0, k), vgroup(4, k)
 		t0, t1 := vgroup(12, k), vgroup(16, k)
-		cs := make([]arm64.VectorRegister, k)
-		for i := range cs {
-			cs[i] = cV
-		}
 		f.ldP(aPtr, a)
 		f.ldP(resPtr, r)
-		f.montMul(c, a, cs, a, t0, t1, &muC)
-		f.modAdd(c, r, a, t0, t1)
+		f.montMulScalarF31(a, a, cV, muC, c.p, t0, t1, t1, t0)
+		f.modAddF31(t0, r, a, c.p, t1)
 		f.stP(t0, outPtr)
 	})
 
@@ -282,14 +215,10 @@ func (f *FFArm64) generateScalarMulAddVecF31() {
 	f.loopBlocks(n, func(k int) {
 		r, b := vgroup(0, k), vgroup(4, k)
 		t0, t1 := vgroup(12, k), vgroup(16, k)
-		cs := make([]arm64.VectorRegister, k)
-		for i := range cs {
-			cs[i] = cV
-		}
 		f.ldP(resPtr, r)
 		f.ldP(bPtr, b)
-		f.montMul(c, r, cs, r, t0, t1, &muC)
-		f.modAdd(c, r, b, t0, t1)
+		f.montMulScalarF31(r, r, cV, muC, c.p, t0, t1, t1, t0)
+		f.modAddF31(t0, r, b, c.p, t1)
 		f.stP(t0, outPtr)
 	})
 
@@ -317,13 +246,11 @@ func (f *FFArm64) generateFoldPairsVecF31() {
 
 	c := f.loadF31Consts(tmp, vreg(30), vreg(31))
 	alphaV, muAlpha := vreg(28), vreg(29)
-	one, halfP1 := vreg(26), vreg(27)
+	one := vreg(27)
 	f.broadcastScalar(alphaPtr, tmp, alphaV, "broadcast alpha")
 	f.VMUL_S4(c.mu, alphaV, muAlpha, "muAlpha = mu * alpha")
 	f.MOVD("$1", tmp)
 	f.VDUP(tmp, one.S4(), "broadcast 1")
-	f.VUSHR(1, c.p.S4(), halfP1.S4(), "halfP1 = P >> 1")
-	f.VADD(halfP1.S4(), one.S4(), halfP1.S4(), "halfP1 = (P + 1) / 2")
 
 	f.loopBlocks(n, func(k int) {
 		// p[i], q[i] = V(2i), V(2i+1): VLD2 deinterleaves the pairs.
@@ -333,10 +260,6 @@ func (f *FFArm64) generateFoldPairsVecF31() {
 			p[i], q[i] = vreg(2*i), vreg(2*i+1)
 		}
 		tw, s, t0 := vgroup(8, k), vgroup(12, k), vgroup(16, k)
-		alphas := make([]arm64.VectorRegister, k)
-		for i := range alphas {
-			alphas[i] = alphaV
-		}
 
 		for i := range k {
 			f.WriteLn(fmt.Sprintf("    VLD2.P 32(%s), [%s, %s]", layerPtr, p[i].S4(), q[i].S4()))
@@ -344,24 +267,25 @@ func (f *FFArm64) generateFoldPairsVecF31() {
 		f.ldP(twPtr, tw)
 
 		// s = p + q
-		f.modAdd(c, p, q, s, t0)
+		f.modAddF31(s, p, q, c.p, t0)
 		// p = p - q
-		f.modSub(c, p, q, p, t0)
-		// q = s / 2 = (s >> 1) + (s & 1) * (P + 1) / 2
+		f.modSubF31(p, p, q, c.p, t0)
+		// q = s / 2 = (s + (s odd ? P : 0)) / 2: UHADD halves the 33-bit sum,
+		// which is even when s is odd.
 		for i := range k {
-			f.VAND(s[i].B16(), one.B16(), q[i].B16(), "o = s & 1")
+			f.WriteLn(fmt.Sprintf("    VCMTST %s, %s, %s // o = s odd ? all ones : 0", one.S4(), s[i].S4(), q[i].S4()))
 		}
 		for i := range k {
-			f.VMUL_S4(q[i], halfP1, q[i], "o = o * (P + 1) / 2")
+			f.VAND(q[i].B16(), c.p.B16(), q[i].B16(), "o = s odd ? P : 0")
 		}
 		for i := range k {
-			f.VUSRA(1, s[i].S4(), q[i].S4(), "o += s >> 1")
+			f.WriteLn(fmt.Sprintf("    VUHADD %s, %s, %s // o = (s + o) / 2", q[i].S4(), s[i].S4(), q[i].S4()))
 		}
-		// p = (p - q) * twiddles * alpha
-		f.montMul(c, p, tw, p, t0, s, nil)
-		f.montMul(c, p, alphas, p, t0, s, &muAlpha)
+		// p = p * twiddles * alpha
+		f.montMulF31(p, p, tw, c.p, c.mu, t0, s, s, t0)
+		f.montMulScalarF31(p, p, alphaV, muAlpha, c.p, t0, s, s, t0)
 		// res = s / 2 + p
-		f.modAdd(c, q, p, t0, s)
+		f.modAddF31(t0, q, p, c.p, s)
 		f.stP(t0, resPtr)
 	})
 
@@ -375,7 +299,8 @@ func (f *FFArm64) generateBatchInvFwdVecF31() {
 	f.Comment("  prefix[k] = a[k] != 0 ? acc[k] : 0")
 	f.Comment("  row[k]    = a[k] != 0 ? a[k] : one")
 	f.Comment("  acc[k]    = acc[k] * row[k]")
-	f.Comment("n is the number of blocks of 4 uint32 to process")
+	f.Comment("n is the number of blocks of 16 uint32 to process")
+	f.Comment("row may be a: a is read before row is written")
 	registers := f.FnHeader("batchInvFwdVec", 0, 48)
 	defer f.AssertCleanStack(0, 0)
 
@@ -397,7 +322,7 @@ func (f *FFArm64) generateBatchInvFwdVecF31() {
 	one := vreg(29)
 	f.broadcastScalar(onePtr, tmp, one, "broadcast one")
 
-	f.loopBlocks(n, func(k int) {
+	f.loop4Blocks(n, func(k int) {
 		acc, a, nz := vgroup(0, k), vgroup(4, k), vgroup(8, k)
 		t0, t1 := vgroup(12, k), vgroup(16, k)
 		f.ldP(aPtr, a)
@@ -414,7 +339,7 @@ func (f *FFArm64) generateBatchInvFwdVecF31() {
 			f.WriteLn(fmt.Sprintf("    VBIF %s, %s, %s // row = nz ? a : one", nz[i].B16(), one.B16(), a[i].B16()))
 		}
 		f.stP(a, rowPtr)
-		f.montMul(c, acc, a, acc, t0, t1, nil)
+		f.montMulF31(acc, acc, a, c.p, c.mu, t0, t1, t1, t0)
 		f.stP(acc, accOut)
 	})
 
@@ -427,7 +352,8 @@ func (f *FFArm64) generateBatchInvBwdVecF31() {
 	f.Comment("for every lane k:")
 	f.Comment("  res[k] = acc[k] * prefix[k]")
 	f.Comment("  acc[k] = acc[k] * (row[k] != 0 ? row[k] : one)")
-	f.Comment("n is the number of blocks of 4 uint32 to process")
+	f.Comment("n is the number of blocks of 16 uint32 to process")
+	f.Comment("row and prefix may each be res: both are read before res is written")
 	registers := f.FnHeader("batchInvBwdVec", 0, 48)
 	defer f.AssertCleanStack(0, 0)
 
@@ -449,10 +375,10 @@ func (f *FFArm64) generateBatchInvBwdVecF31() {
 	one := vreg(29)
 	f.broadcastScalar(onePtr, tmp, one, "broadcast one")
 
-	f.loopBlocks(n, func(k int) {
+	f.loop4Blocks(n, func(k int) {
 		acc, pre, row := vgroup(0, k), vgroup(4, k), vgroup(8, k)
 		t0, t1 := vgroup(12, k), vgroup(16, k)
-		// row may be res: it is read before res is written.
+		// row and prefix may be res: both are loaded before res is stored.
 		f.ldP(rowPtr, row)
 		f.ldP(prefixPtr, pre)
 		f.ldP(accPtr, acc)
@@ -462,9 +388,9 @@ func (f *FFArm64) generateBatchInvBwdVecF31() {
 		for i := range k {
 			f.WriteLn(fmt.Sprintf("    VBIF %s, %s, %s // row = nz ? row : one", t0[i].B16(), one.B16(), row[i].B16()))
 		}
-		f.montMul(c, acc, pre, pre, t0, t1, nil)
+		f.montMulF31(pre, acc, pre, c.p, c.mu, t0, t1, t1, t0)
 		f.stP(pre, resPtr)
-		f.montMul(c, acc, row, acc, t0, t1, nil)
+		f.montMulF31(acc, acc, row, c.p, c.mu, t0, t1, t1, t0)
 		f.stP(acc, accOut)
 	})
 

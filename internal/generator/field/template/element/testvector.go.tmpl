@@ -1377,6 +1377,8 @@ func TestVectorMulAccHorner(t *testing.T) {
 	require.Panics(t, func() { v.ScalarMulAdd(a, &c) })
 }
 
+{{- if .F31}}
+
 // edgeVector returns a vector of n elements mixing the edge values 0, 1 and
 // q−1 (as field elements and as raw Montgomery words) with random elements;
 // seed shifts the pattern.
@@ -1462,6 +1464,7 @@ func TestVectorMulAccEdgeCases(t *testing.T) {
 		}
 	}
 }
+{{- end}}
 
 func BenchmarkVectorMulAccHorner(b *testing.B) {
 	const N = 1 << 12

@@ -197,46 +197,46 @@ loop4x13:
 	VLD1.P 64(R1), [V4.S4, V5.S4, V6.S4, V7.S4]
 	VLD1.P 64(R2), [V8.S4, V9.S4, V10.S4, V11.S4]
 	VLD1.P 64(R0), [V0.S4, V1.S4, V2.S4, V3.S4]
-	WORD   $0x4ea8b48c                              // SQDMULH V12.4S, V4.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea9b4ad                              // SQDMULH V13.4S, V5.4S, V9.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eaab4ce                              // SQDMULH V14.4S, V6.4S, V10.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eabb4ef                              // SQDMULH V15.4S, V7.4S, V11.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c90                              // MUL V16.4S, V4.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea99cb1                              // MUL V17.4S, V5.4S, V9.4S - m = a * b (low 32 bits)
-	WORD   $0x4eaa9cd2                              // MUL V18.4S, V6.4S, V10.4S - m = a * b (low 32 bits)
-	WORD   $0x4eab9cf3                              // MUL V19.4S, V7.4S, V11.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10                              // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e31                              // MUL V17.4S, V17.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e52                              // MUL V18.4S, V18.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e73                              // MUL V19.4S, V19.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584                              // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a5                              // SHSUB V5.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c6                              // SHSUB V6.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e7                              // SHSUB V7.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584                              // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a5                              // MLS V5.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c6                              // MLS V6.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e7                              // MLS V7.4S, V15.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4                     // s = a + b
-	VADD   V1.S4, V5.S4, V17.S4                     // s = a + b
-	VADD   V2.S4, V6.S4, V18.S4                     // s = a + b
-	VADD   V3.S4, V7.S4, V19.S4                     // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4                   // d = s - P
-	VSUB   V30.S4, V17.S4, V13.S4                   // d = s - P
-	VSUB   V30.S4, V18.S4, V14.S4                   // d = s - P
-	VSUB   V30.S4, V19.S4, V15.S4                   // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4                   // d = min(s, s - P)
-	VUMIN  V17.S4, V13.S4, V13.S4                   // d = min(s, s - P)
-	VUMIN  V18.S4, V14.S4, V14.S4                   // d = min(s, s - P)
-	VUMIN  V19.S4, V15.S4, V15.S4                   // d = min(s, s - P)
+	WORD   $0x4ea8b48c                              // SQDMULH V12.4S, V4.4S, V8.4S - V12 = (2*V4*V8) >> 32
+	WORD   $0x4ea9b4ad                              // SQDMULH V13.4S, V5.4S, V9.4S - V13 = (2*V5*V9) >> 32
+	WORD   $0x4eaab4ce                              // SQDMULH V14.4S, V6.4S, V10.4S - V14 = (2*V6*V10) >> 32
+	WORD   $0x4eabb4ef                              // SQDMULH V15.4S, V7.4S, V11.4S - V15 = (2*V7*V11) >> 32
+	WORD   $0x4ea89c90                              // MUL V16.4S, V4.4S, V8.4S - V16 = V4 * V8 (low 32 bits)
+	WORD   $0x4ea99cb1                              // MUL V17.4S, V5.4S, V9.4S - V17 = V5 * V9 (low 32 bits)
+	WORD   $0x4eaa9cd2                              // MUL V18.4S, V6.4S, V10.4S - V18 = V6 * V10 (low 32 bits)
+	WORD   $0x4eab9cf3                              // MUL V19.4S, V7.4S, V11.4S - V19 = V7 * V11 (low 32 bits)
+	WORD   $0x4ebf9e10                              // MUL V16.4S, V16.4S, V31.4S - V16 = V16 * V31 (low 32 bits)
+	WORD   $0x4ebf9e31                              // MUL V17.4S, V17.4S, V31.4S - V17 = V17 * V31 (low 32 bits)
+	WORD   $0x4ebf9e52                              // MUL V18.4S, V18.4S, V31.4S - V18 = V18 * V31 (low 32 bits)
+	WORD   $0x4ebf9e73                              // MUL V19.4S, V19.4S, V31.4S - V19 = V19 * V31 (low 32 bits)
+	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02584                              // SHSUB V4.4S, V12.4S, V16.4S - V4 = (V12 - V16) / 2
+	WORD   $0x4eb125a5                              // SHSUB V5.4S, V13.4S, V17.4S - V5 = (V13 - V17) / 2
+	WORD   $0x4eb225c6                              // SHSUB V6.4S, V14.4S, V18.4S - V6 = (V14 - V18) / 2
+	WORD   $0x4eb325e7                              // SHSUB V7.4S, V15.4S, V19.4S - V7 = (V15 - V19) / 2
+	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9584                              // MLS V4.4S, V12.4S, V30.4S - V4 = V4 - V12 * V30 (adds p when V4 < 0)
+	WORD   $0x6ebe95a5                              // MLS V5.4S, V13.4S, V30.4S - V5 = V5 - V13 * V30 (adds p when V5 < 0)
+	WORD   $0x6ebe95c6                              // MLS V6.4S, V14.4S, V30.4S - V6 = V6 - V14 * V30 (adds p when V6 < 0)
+	WORD   $0x6ebe95e7                              // MLS V7.4S, V15.4S, V30.4S - V7 = V7 - V15 * V30 (adds p when V7 < 0)
+	VADD   V0.S4, V4.S4, V12.S4                     // V12 = V0 + V4
+	VADD   V1.S4, V5.S4, V13.S4                     // V13 = V1 + V5
+	VADD   V2.S4, V6.S4, V14.S4                     // V14 = V2 + V6
+	VADD   V3.S4, V7.S4, V15.S4                     // V15 = V3 + V7
+	VSUB   V30.S4, V12.S4, V16.S4                   // V16 = V12 - V30
+	VSUB   V30.S4, V13.S4, V17.S4                   // V17 = V13 - V30
+	VSUB   V30.S4, V14.S4, V18.S4                   // V18 = V14 - V30
+	VSUB   V30.S4, V15.S4, V19.S4                   // V19 = V15 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4                   // V12 = min(V16, V12)
+	VUMIN  V17.S4, V13.S4, V13.S4                   // V13 = min(V17, V13)
+	VUMIN  V18.S4, V14.S4, V14.S4                   // V14 = min(V18, V14)
+	VUMIN  V19.S4, V15.S4, V15.S4                   // V15 = min(V19, V15)
 	VST1.P [V12.S4, V13.S4, V14.S4, V15.S4], 64(R4)
 	JMP    loop4x13
 
@@ -246,16 +246,16 @@ loop1x14:
 	VLD1.P 16(R1), [V4.S4]
 	VLD1.P 16(R2), [V8.S4]
 	VLD1.P 16(R0), [V0.S4]
-	WORD   $0x4ea8b48c            // SQDMULH V12.4S, V4.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c90            // MUL V16.4S, V4.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10            // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584            // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584            // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4   // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4 // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4 // d = min(s, s - P)
+	WORD   $0x4ea8b48c            // SQDMULH V12.4S, V4.4S, V8.4S - V12 = (2*V4*V8) >> 32
+	WORD   $0x4ea89c90            // MUL V16.4S, V4.4S, V8.4S - V16 = V4 * V8 (low 32 bits)
+	WORD   $0x4ebf9e10            // MUL V16.4S, V16.4S, V31.4S - V16 = V16 * V31 (low 32 bits)
+	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4eb02584            // SHSUB V4.4S, V12.4S, V16.4S - V4 = (V12 - V16) / 2
+	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x6ebe9584            // MLS V4.4S, V12.4S, V30.4S - V4 = V4 - V12 * V30 (adds p when V4 < 0)
+	VADD   V0.S4, V4.S4, V12.S4   // V12 = V0 + V4
+	VSUB   V30.S4, V12.S4, V16.S4 // V16 = V12 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4 // V12 = min(V16, V12)
 	VST1.P [V12.S4], 16(R4)
 	JMP    loop1x14
 
@@ -282,42 +282,42 @@ loop4x16:
 	SUB    $0x4, R3, R3
 	VLD1.P 64(R1), [V4.S4, V5.S4, V6.S4, V7.S4]
 	VLD1.P 64(R0), [V0.S4, V1.S4, V2.S4, V3.S4]
-	WORD   $0x4ebcb48c                              // SQDMULH V12.4S, V4.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb4ad                              // SQDMULH V13.4S, V5.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb4ce                              // SQDMULH V14.4S, V6.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb4ef                              // SQDMULH V15.4S, V7.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c90                              // MUL V16.4S, V4.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9cb1                              // MUL V17.4S, V5.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9cd2                              // MUL V18.4S, V6.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9cf3                              // MUL V19.4S, V7.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584                              // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a5                              // SHSUB V5.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c6                              // SHSUB V6.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e7                              // SHSUB V7.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584                              // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a5                              // MLS V5.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c6                              // MLS V6.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e7                              // MLS V7.4S, V15.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4                     // s = a + b
-	VADD   V1.S4, V5.S4, V17.S4                     // s = a + b
-	VADD   V2.S4, V6.S4, V18.S4                     // s = a + b
-	VADD   V3.S4, V7.S4, V19.S4                     // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4                   // d = s - P
-	VSUB   V30.S4, V17.S4, V13.S4                   // d = s - P
-	VSUB   V30.S4, V18.S4, V14.S4                   // d = s - P
-	VSUB   V30.S4, V19.S4, V15.S4                   // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4                   // d = min(s, s - P)
-	VUMIN  V17.S4, V13.S4, V13.S4                   // d = min(s, s - P)
-	VUMIN  V18.S4, V14.S4, V14.S4                   // d = min(s, s - P)
-	VUMIN  V19.S4, V15.S4, V15.S4                   // d = min(s, s - P)
+	WORD   $0x4ebcb48c                              // SQDMULH V12.4S, V4.4S, V28.4S - V12 = (2*V4*V28) >> 32
+	WORD   $0x4ebcb4ad                              // SQDMULH V13.4S, V5.4S, V28.4S - V13 = (2*V5*V28) >> 32
+	WORD   $0x4ebcb4ce                              // SQDMULH V14.4S, V6.4S, V28.4S - V14 = (2*V6*V28) >> 32
+	WORD   $0x4ebcb4ef                              // SQDMULH V15.4S, V7.4S, V28.4S - V15 = (2*V7*V28) >> 32
+	WORD   $0x4ebd9c90                              // MUL V16.4S, V4.4S, V29.4S - V16 = V4 * V29 (low 32 bits)
+	WORD   $0x4ebd9cb1                              // MUL V17.4S, V5.4S, V29.4S - V17 = V5 * V29 (low 32 bits)
+	WORD   $0x4ebd9cd2                              // MUL V18.4S, V6.4S, V29.4S - V18 = V6 * V29 (low 32 bits)
+	WORD   $0x4ebd9cf3                              // MUL V19.4S, V7.4S, V29.4S - V19 = V7 * V29 (low 32 bits)
+	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02584                              // SHSUB V4.4S, V12.4S, V16.4S - V4 = (V12 - V16) / 2
+	WORD   $0x4eb125a5                              // SHSUB V5.4S, V13.4S, V17.4S - V5 = (V13 - V17) / 2
+	WORD   $0x4eb225c6                              // SHSUB V6.4S, V14.4S, V18.4S - V6 = (V14 - V18) / 2
+	WORD   $0x4eb325e7                              // SHSUB V7.4S, V15.4S, V19.4S - V7 = (V15 - V19) / 2
+	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9584                              // MLS V4.4S, V12.4S, V30.4S - V4 = V4 - V12 * V30 (adds p when V4 < 0)
+	WORD   $0x6ebe95a5                              // MLS V5.4S, V13.4S, V30.4S - V5 = V5 - V13 * V30 (adds p when V5 < 0)
+	WORD   $0x6ebe95c6                              // MLS V6.4S, V14.4S, V30.4S - V6 = V6 - V14 * V30 (adds p when V6 < 0)
+	WORD   $0x6ebe95e7                              // MLS V7.4S, V15.4S, V30.4S - V7 = V7 - V15 * V30 (adds p when V7 < 0)
+	VADD   V0.S4, V4.S4, V12.S4                     // V12 = V0 + V4
+	VADD   V1.S4, V5.S4, V13.S4                     // V13 = V1 + V5
+	VADD   V2.S4, V6.S4, V14.S4                     // V14 = V2 + V6
+	VADD   V3.S4, V7.S4, V15.S4                     // V15 = V3 + V7
+	VSUB   V30.S4, V12.S4, V16.S4                   // V16 = V12 - V30
+	VSUB   V30.S4, V13.S4, V17.S4                   // V17 = V13 - V30
+	VSUB   V30.S4, V14.S4, V18.S4                   // V18 = V14 - V30
+	VSUB   V30.S4, V15.S4, V19.S4                   // V19 = V15 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4                   // V12 = min(V16, V12)
+	VUMIN  V17.S4, V13.S4, V13.S4                   // V13 = min(V17, V13)
+	VUMIN  V18.S4, V14.S4, V14.S4                   // V14 = min(V18, V14)
+	VUMIN  V19.S4, V15.S4, V15.S4                   // V15 = min(V19, V15)
 	VST1.P [V12.S4, V13.S4, V14.S4, V15.S4], 64(R4)
 	JMP    loop4x16
 
@@ -326,15 +326,15 @@ loop1x17:
 	SUB    $1, R3, R3
 	VLD1.P 16(R1), [V4.S4]
 	VLD1.P 16(R0), [V0.S4]
-	WORD   $0x4ebcb48c            // SQDMULH V12.4S, V4.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c90            // MUL V16.4S, V4.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584            // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584            // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4   // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4 // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4 // d = min(s, s - P)
+	WORD   $0x4ebcb48c            // SQDMULH V12.4S, V4.4S, V28.4S - V12 = (2*V4*V28) >> 32
+	WORD   $0x4ebd9c90            // MUL V16.4S, V4.4S, V29.4S - V16 = V4 * V29 (low 32 bits)
+	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4eb02584            // SHSUB V4.4S, V12.4S, V16.4S - V4 = (V12 - V16) / 2
+	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x6ebe9584            // MLS V4.4S, V12.4S, V30.4S - V4 = V4 - V12 * V30 (adds p when V4 < 0)
+	VADD   V0.S4, V4.S4, V12.S4   // V12 = V0 + V4
+	VSUB   V30.S4, V12.S4, V16.S4 // V16 = V12 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4 // V12 = min(V16, V12)
 	VST1.P [V12.S4], 16(R4)
 	JMP    loop1x17
 
@@ -361,42 +361,42 @@ loop4x19:
 	SUB    $0x4, R3, R3
 	VLD1.P 64(R0), [V0.S4, V1.S4, V2.S4, V3.S4]
 	VLD1.P 64(R1), [V4.S4, V5.S4, V6.S4, V7.S4]
-	WORD   $0x4ebcb40c                              // SQDMULH V12.4S, V0.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb42d                              // SQDMULH V13.4S, V1.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb44e                              // SQDMULH V14.4S, V2.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb46f                              // SQDMULH V15.4S, V3.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c10                              // MUL V16.4S, V0.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9c31                              // MUL V17.4S, V1.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9c52                              // MUL V18.4S, V2.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9c73                              // MUL V19.4S, V3.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580                              // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a1                              // SHSUB V1.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c2                              // SHSUB V2.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e3                              // SHSUB V3.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580                              // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a1                              // MLS V1.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c2                              // MLS V2.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e3                              // MLS V3.4S, V15.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4                     // s = a + b
-	VADD   V1.S4, V5.S4, V17.S4                     // s = a + b
-	VADD   V2.S4, V6.S4, V18.S4                     // s = a + b
-	VADD   V3.S4, V7.S4, V19.S4                     // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4                   // d = s - P
-	VSUB   V30.S4, V17.S4, V13.S4                   // d = s - P
-	VSUB   V30.S4, V18.S4, V14.S4                   // d = s - P
-	VSUB   V30.S4, V19.S4, V15.S4                   // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4                   // d = min(s, s - P)
-	VUMIN  V17.S4, V13.S4, V13.S4                   // d = min(s, s - P)
-	VUMIN  V18.S4, V14.S4, V14.S4                   // d = min(s, s - P)
-	VUMIN  V19.S4, V15.S4, V15.S4                   // d = min(s, s - P)
+	WORD   $0x4ebcb40c                              // SQDMULH V12.4S, V0.4S, V28.4S - V12 = (2*V0*V28) >> 32
+	WORD   $0x4ebcb42d                              // SQDMULH V13.4S, V1.4S, V28.4S - V13 = (2*V1*V28) >> 32
+	WORD   $0x4ebcb44e                              // SQDMULH V14.4S, V2.4S, V28.4S - V14 = (2*V2*V28) >> 32
+	WORD   $0x4ebcb46f                              // SQDMULH V15.4S, V3.4S, V28.4S - V15 = (2*V3*V28) >> 32
+	WORD   $0x4ebd9c10                              // MUL V16.4S, V0.4S, V29.4S - V16 = V0 * V29 (low 32 bits)
+	WORD   $0x4ebd9c31                              // MUL V17.4S, V1.4S, V29.4S - V17 = V1 * V29 (low 32 bits)
+	WORD   $0x4ebd9c52                              // MUL V18.4S, V2.4S, V29.4S - V18 = V2 * V29 (low 32 bits)
+	WORD   $0x4ebd9c73                              // MUL V19.4S, V3.4S, V29.4S - V19 = V3 * V29 (low 32 bits)
+	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02580                              // SHSUB V0.4S, V12.4S, V16.4S - V0 = (V12 - V16) / 2
+	WORD   $0x4eb125a1                              // SHSUB V1.4S, V13.4S, V17.4S - V1 = (V13 - V17) / 2
+	WORD   $0x4eb225c2                              // SHSUB V2.4S, V14.4S, V18.4S - V2 = (V14 - V18) / 2
+	WORD   $0x4eb325e3                              // SHSUB V3.4S, V15.4S, V19.4S - V3 = (V15 - V19) / 2
+	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9580                              // MLS V0.4S, V12.4S, V30.4S - V0 = V0 - V12 * V30 (adds p when V0 < 0)
+	WORD   $0x6ebe95a1                              // MLS V1.4S, V13.4S, V30.4S - V1 = V1 - V13 * V30 (adds p when V1 < 0)
+	WORD   $0x6ebe95c2                              // MLS V2.4S, V14.4S, V30.4S - V2 = V2 - V14 * V30 (adds p when V2 < 0)
+	WORD   $0x6ebe95e3                              // MLS V3.4S, V15.4S, V30.4S - V3 = V3 - V15 * V30 (adds p when V3 < 0)
+	VADD   V0.S4, V4.S4, V12.S4                     // V12 = V0 + V4
+	VADD   V1.S4, V5.S4, V13.S4                     // V13 = V1 + V5
+	VADD   V2.S4, V6.S4, V14.S4                     // V14 = V2 + V6
+	VADD   V3.S4, V7.S4, V15.S4                     // V15 = V3 + V7
+	VSUB   V30.S4, V12.S4, V16.S4                   // V16 = V12 - V30
+	VSUB   V30.S4, V13.S4, V17.S4                   // V17 = V13 - V30
+	VSUB   V30.S4, V14.S4, V18.S4                   // V18 = V14 - V30
+	VSUB   V30.S4, V15.S4, V19.S4                   // V19 = V15 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4                   // V12 = min(V16, V12)
+	VUMIN  V17.S4, V13.S4, V13.S4                   // V13 = min(V17, V13)
+	VUMIN  V18.S4, V14.S4, V14.S4                   // V14 = min(V18, V14)
+	VUMIN  V19.S4, V15.S4, V15.S4                   // V15 = min(V19, V15)
 	VST1.P [V12.S4, V13.S4, V14.S4, V15.S4], 64(R4)
 	JMP    loop4x19
 
@@ -405,15 +405,15 @@ loop1x20:
 	SUB    $1, R3, R3
 	VLD1.P 16(R0), [V0.S4]
 	VLD1.P 16(R1), [V4.S4]
-	WORD   $0x4ebcb40c            // SQDMULH V12.4S, V0.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c10            // MUL V16.4S, V0.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580            // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580            // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	VADD   V0.S4, V4.S4, V16.S4   // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4 // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4 // d = min(s, s - P)
+	WORD   $0x4ebcb40c            // SQDMULH V12.4S, V0.4S, V28.4S - V12 = (2*V0*V28) >> 32
+	WORD   $0x4ebd9c10            // MUL V16.4S, V0.4S, V29.4S - V16 = V0 * V29 (low 32 bits)
+	WORD   $0x4ebeb610            // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4eb02580            // SHSUB V0.4S, V12.4S, V16.4S - V0 = (V12 - V16) / 2
+	WORD   $0x4eac360c            // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x6ebe9580            // MLS V0.4S, V12.4S, V30.4S - V0 = V0 - V12 * V30 (adds p when V0 < 0)
+	VADD   V0.S4, V4.S4, V12.S4   // V12 = V0 + V4
+	VSUB   V30.S4, V12.S4, V16.S4 // V16 = V12 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4 // V12 = min(V16, V12)
 	VST1.P [V12.S4], 16(R4)
 	JMP    loop1x20
 
@@ -435,9 +435,7 @@ TEXT ·foldPairsVec(SB), NOFRAME|NOSPLIT, $0-40
 	VDUP  R5, V28.S4                // broadcast alpha
 	WORD  $0x4ebc9ffd               // MUL V29.4S, V31.4S, V28.4S - muAlpha = mu * alpha
 	MOVD  $1, R5
-	VDUP  R5, V26.S4                // broadcast 1
-	VUSHR $1, V30.S4, V27.S4        // halfP1 = P >> 1
-	VADD  V27.S4, V26.S4, V27.S4    // halfP1 = (P + 1) / 2
+	VDUP  R5, V27.S4                // broadcast 1
 
 loop4x22:
 	CMP    $4, R4
@@ -448,106 +446,106 @@ loop4x22:
 	VLD2.P 32(R1), [V4.S4, V5.S4]
 	VLD2.P 32(R1), [V6.S4, V7.S4]
 	VLD1.P 64(R2), [V8.S4, V9.S4, V10.S4, V11.S4]
-	VADD   V0.S4, V1.S4, V16.S4                     // s = a + b
-	VADD   V2.S4, V3.S4, V17.S4                     // s = a + b
-	VADD   V4.S4, V5.S4, V18.S4                     // s = a + b
-	VADD   V6.S4, V7.S4, V19.S4                     // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4                   // d = s - P
-	VSUB   V30.S4, V17.S4, V13.S4                   // d = s - P
-	VSUB   V30.S4, V18.S4, V14.S4                   // d = s - P
-	VSUB   V30.S4, V19.S4, V15.S4                   // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4                   // d = min(s, s - P)
-	VUMIN  V17.S4, V13.S4, V13.S4                   // d = min(s, s - P)
-	VUMIN  V18.S4, V14.S4, V14.S4                   // d = min(s, s - P)
-	VUMIN  V19.S4, V15.S4, V15.S4                   // d = min(s, s - P)
-	VSUB   V1.S4, V0.S4, V16.S4                     // s = a - b
-	VSUB   V3.S4, V2.S4, V17.S4                     // s = a - b
-	VSUB   V5.S4, V4.S4, V18.S4                     // s = a - b
-	VSUB   V7.S4, V6.S4, V19.S4                     // s = a - b
-	VADD   V16.S4, V30.S4, V0.S4                    // d = s + P
-	VADD   V17.S4, V30.S4, V2.S4                    // d = s + P
-	VADD   V18.S4, V30.S4, V4.S4                    // d = s + P
-	VADD   V19.S4, V30.S4, V6.S4                    // d = s + P
-	VUMIN  V16.S4, V0.S4, V0.S4                     // d = min(s, s + P)
-	VUMIN  V17.S4, V2.S4, V2.S4                     // d = min(s, s + P)
-	VUMIN  V18.S4, V4.S4, V4.S4                     // d = min(s, s + P)
-	VUMIN  V19.S4, V6.S4, V6.S4                     // d = min(s, s + P)
-	VAND   V12.B16, V26.B16, V1.B16                 // o = s & 1
-	VAND   V13.B16, V26.B16, V3.B16                 // o = s & 1
-	VAND   V14.B16, V26.B16, V5.B16                 // o = s & 1
-	VAND   V15.B16, V26.B16, V7.B16                 // o = s & 1
-	WORD   $0x4ebb9c21                              // MUL V1.4S, V1.4S, V27.4S - o = o * (P + 1) / 2
-	WORD   $0x4ebb9c63                              // MUL V3.4S, V3.4S, V27.4S - o = o * (P + 1) / 2
-	WORD   $0x4ebb9ca5                              // MUL V5.4S, V5.4S, V27.4S - o = o * (P + 1) / 2
-	WORD   $0x4ebb9ce7                              // MUL V7.4S, V7.4S, V27.4S - o = o * (P + 1) / 2
-	VUSRA  $1, V12.S4, V1.S4                        // o += s >> 1
-	VUSRA  $1, V13.S4, V3.S4                        // o += s >> 1
-	VUSRA  $1, V14.S4, V5.S4                        // o += s >> 1
-	VUSRA  $1, V15.S4, V7.S4                        // o += s >> 1
-	WORD   $0x4ea8b410                              // SQDMULH V16.4S, V0.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea9b451                              // SQDMULH V17.4S, V2.4S, V9.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eaab492                              // SQDMULH V18.4S, V4.4S, V10.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eabb4d3                              // SQDMULH V19.4S, V6.4S, V11.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c0c                              // MUL V12.4S, V0.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea99c4d                              // MUL V13.4S, V2.4S, V9.4S - m = a * b (low 32 bits)
-	WORD   $0x4eaa9c8e                              // MUL V14.4S, V4.4S, V10.4S - m = a * b (low 32 bits)
-	WORD   $0x4eab9ccf                              // MUL V15.4S, V6.4S, V11.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9d8c                              // MUL V12.4S, V12.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9dad                              // MUL V13.4S, V13.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9dce                              // MUL V14.4S, V14.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9def                              // MUL V15.4S, V15.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb58c                              // SQDMULH V12.4S, V12.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ad                              // SQDMULH V13.4S, V13.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ce                              // SQDMULH V14.4S, V14.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ef                              // SQDMULH V15.4S, V15.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eac2600                              // SHSUB V0.4S, V16.4S, V12.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4ead2622                              // SHSUB V2.4S, V17.4S, V13.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eae2644                              // SHSUB V4.4S, V18.4S, V14.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eaf2666                              // SHSUB V6.4S, V19.4S, V15.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb03590                              // CMGT V16.4S, V12.4S, V16.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb135b1                              // CMGT V17.4S, V13.4S, V17.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb235d2                              // CMGT V18.4S, V14.4S, V18.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb335f3                              // CMGT V19.4S, V15.4S, V19.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9600                              // MLS V0.4S, V16.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9622                              // MLS V2.4S, V17.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9644                              // MLS V4.4S, V18.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9666                              // MLS V6.4S, V19.4S, V30.4S - d += P if underflow
-	WORD   $0x4ebcb410                              // SQDMULH V16.4S, V0.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb451                              // SQDMULH V17.4S, V2.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb492                              // SQDMULH V18.4S, V4.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebcb4d3                              // SQDMULH V19.4S, V6.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c0c                              // MUL V12.4S, V0.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9c4d                              // MUL V13.4S, V2.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9c8e                              // MUL V14.4S, V4.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebd9ccf                              // MUL V15.4S, V6.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb58c                              // SQDMULH V12.4S, V12.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ad                              // SQDMULH V13.4S, V13.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ce                              // SQDMULH V14.4S, V14.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb5ef                              // SQDMULH V15.4S, V15.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eac2600                              // SHSUB V0.4S, V16.4S, V12.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4ead2622                              // SHSUB V2.4S, V17.4S, V13.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eae2644                              // SHSUB V4.4S, V18.4S, V14.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eaf2666                              // SHSUB V6.4S, V19.4S, V15.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb03590                              // CMGT V16.4S, V12.4S, V16.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb135b1                              // CMGT V17.4S, V13.4S, V17.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb235d2                              // CMGT V18.4S, V14.4S, V18.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eb335f3                              // CMGT V19.4S, V15.4S, V19.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9600                              // MLS V0.4S, V16.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9622                              // MLS V2.4S, V17.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9644                              // MLS V4.4S, V18.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe9666                              // MLS V6.4S, V19.4S, V30.4S - d += P if underflow
-	VADD   V1.S4, V0.S4, V12.S4                     // s = a + b
-	VADD   V3.S4, V2.S4, V13.S4                     // s = a + b
-	VADD   V5.S4, V4.S4, V14.S4                     // s = a + b
-	VADD   V7.S4, V6.S4, V15.S4                     // s = a + b
-	VSUB   V30.S4, V12.S4, V16.S4                   // d = s - P
-	VSUB   V30.S4, V13.S4, V17.S4                   // d = s - P
-	VSUB   V30.S4, V14.S4, V18.S4                   // d = s - P
-	VSUB   V30.S4, V15.S4, V19.S4                   // d = s - P
-	VUMIN  V12.S4, V16.S4, V16.S4                   // d = min(s, s - P)
-	VUMIN  V13.S4, V17.S4, V17.S4                   // d = min(s, s - P)
-	VUMIN  V14.S4, V18.S4, V18.S4                   // d = min(s, s - P)
-	VUMIN  V15.S4, V19.S4, V19.S4                   // d = min(s, s - P)
+	VADD   V0.S4, V1.S4, V12.S4                     // V12 = V0 + V1
+	VADD   V2.S4, V3.S4, V13.S4                     // V13 = V2 + V3
+	VADD   V4.S4, V5.S4, V14.S4                     // V14 = V4 + V5
+	VADD   V6.S4, V7.S4, V15.S4                     // V15 = V6 + V7
+	VSUB   V30.S4, V12.S4, V16.S4                   // V16 = V12 - V30
+	VSUB   V30.S4, V13.S4, V17.S4                   // V17 = V13 - V30
+	VSUB   V30.S4, V14.S4, V18.S4                   // V18 = V14 - V30
+	VSUB   V30.S4, V15.S4, V19.S4                   // V19 = V15 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4                   // V12 = min(V16, V12)
+	VUMIN  V17.S4, V13.S4, V13.S4                   // V13 = min(V17, V13)
+	VUMIN  V18.S4, V14.S4, V14.S4                   // V14 = min(V18, V14)
+	VUMIN  V19.S4, V15.S4, V15.S4                   // V15 = min(V19, V15)
+	VSUB   V1.S4, V0.S4, V0.S4                      // V0 = V0 - V1
+	VSUB   V3.S4, V2.S4, V2.S4                      // V2 = V2 - V3
+	VSUB   V5.S4, V4.S4, V4.S4                      // V4 = V4 - V5
+	VSUB   V7.S4, V6.S4, V6.S4                      // V6 = V6 - V7
+	VADD   V0.S4, V30.S4, V16.S4                    // V16 = V0 + V30
+	VADD   V2.S4, V30.S4, V17.S4                    // V17 = V2 + V30
+	VADD   V4.S4, V30.S4, V18.S4                    // V18 = V4 + V30
+	VADD   V6.S4, V30.S4, V19.S4                    // V19 = V6 + V30
+	VUMIN  V16.S4, V0.S4, V0.S4                     // V0 = min(V16, V0)
+	VUMIN  V17.S4, V2.S4, V2.S4                     // V2 = min(V17, V2)
+	VUMIN  V18.S4, V4.S4, V4.S4                     // V4 = min(V18, V4)
+	VUMIN  V19.S4, V6.S4, V6.S4                     // V6 = min(V19, V6)
+	VCMTST V27.S4, V12.S4, V1.S4                    // o = s odd ? all ones : 0
+	VCMTST V27.S4, V13.S4, V3.S4                    // o = s odd ? all ones : 0
+	VCMTST V27.S4, V14.S4, V5.S4                    // o = s odd ? all ones : 0
+	VCMTST V27.S4, V15.S4, V7.S4                    // o = s odd ? all ones : 0
+	VAND   V1.B16, V30.B16, V1.B16                  // o = s odd ? P : 0
+	VAND   V3.B16, V30.B16, V3.B16                  // o = s odd ? P : 0
+	VAND   V5.B16, V30.B16, V5.B16                  // o = s odd ? P : 0
+	VAND   V7.B16, V30.B16, V7.B16                  // o = s odd ? P : 0
+	VUHADD V1.S4, V12.S4, V1.S4                     // o = (s + o) / 2
+	VUHADD V3.S4, V13.S4, V3.S4                     // o = (s + o) / 2
+	VUHADD V5.S4, V14.S4, V5.S4                     // o = (s + o) / 2
+	VUHADD V7.S4, V15.S4, V7.S4                     // o = (s + o) / 2
+	WORD   $0x4ea8b410                              // SQDMULH V16.4S, V0.4S, V8.4S - V16 = (2*V0*V8) >> 32
+	WORD   $0x4ea9b451                              // SQDMULH V17.4S, V2.4S, V9.4S - V17 = (2*V2*V9) >> 32
+	WORD   $0x4eaab492                              // SQDMULH V18.4S, V4.4S, V10.4S - V18 = (2*V4*V10) >> 32
+	WORD   $0x4eabb4d3                              // SQDMULH V19.4S, V6.4S, V11.4S - V19 = (2*V6*V11) >> 32
+	WORD   $0x4ea89c0c                              // MUL V12.4S, V0.4S, V8.4S - V12 = V0 * V8 (low 32 bits)
+	WORD   $0x4ea99c4d                              // MUL V13.4S, V2.4S, V9.4S - V13 = V2 * V9 (low 32 bits)
+	WORD   $0x4eaa9c8e                              // MUL V14.4S, V4.4S, V10.4S - V14 = V4 * V10 (low 32 bits)
+	WORD   $0x4eab9ccf                              // MUL V15.4S, V6.4S, V11.4S - V15 = V6 * V11 (low 32 bits)
+	WORD   $0x4ebf9d8c                              // MUL V12.4S, V12.4S, V31.4S - V12 = V12 * V31 (low 32 bits)
+	WORD   $0x4ebf9dad                              // MUL V13.4S, V13.4S, V31.4S - V13 = V13 * V31 (low 32 bits)
+	WORD   $0x4ebf9dce                              // MUL V14.4S, V14.4S, V31.4S - V14 = V14 * V31 (low 32 bits)
+	WORD   $0x4ebf9def                              // MUL V15.4S, V15.4S, V31.4S - V15 = V15 * V31 (low 32 bits)
+	WORD   $0x4ebeb58c                              // SQDMULH V12.4S, V12.4S, V30.4S - V12 = (2*V12*V30) >> 32
+	WORD   $0x4ebeb5ad                              // SQDMULH V13.4S, V13.4S, V30.4S - V13 = (2*V13*V30) >> 32
+	WORD   $0x4ebeb5ce                              // SQDMULH V14.4S, V14.4S, V30.4S - V14 = (2*V14*V30) >> 32
+	WORD   $0x4ebeb5ef                              // SQDMULH V15.4S, V15.4S, V30.4S - V15 = (2*V15*V30) >> 32
+	WORD   $0x4eac2600                              // SHSUB V0.4S, V16.4S, V12.4S - V0 = (V16 - V12) / 2
+	WORD   $0x4ead2622                              // SHSUB V2.4S, V17.4S, V13.4S - V2 = (V17 - V13) / 2
+	WORD   $0x4eae2644                              // SHSUB V4.4S, V18.4S, V14.4S - V4 = (V18 - V14) / 2
+	WORD   $0x4eaf2666                              // SHSUB V6.4S, V19.4S, V15.4S - V6 = (V19 - V15) / 2
+	WORD   $0x4eb03590                              // CMGT V16.4S, V12.4S, V16.4S - V16 = (V16 < V12) ? all 1s : 0
+	WORD   $0x4eb135b1                              // CMGT V17.4S, V13.4S, V17.4S - V17 = (V17 < V13) ? all 1s : 0
+	WORD   $0x4eb235d2                              // CMGT V18.4S, V14.4S, V18.4S - V18 = (V18 < V14) ? all 1s : 0
+	WORD   $0x4eb335f3                              // CMGT V19.4S, V15.4S, V19.4S - V19 = (V19 < V15) ? all 1s : 0
+	WORD   $0x6ebe9600                              // MLS V0.4S, V16.4S, V30.4S - V0 = V0 - V16 * V30 (adds p when V0 < 0)
+	WORD   $0x6ebe9622                              // MLS V2.4S, V17.4S, V30.4S - V2 = V2 - V17 * V30 (adds p when V2 < 0)
+	WORD   $0x6ebe9644                              // MLS V4.4S, V18.4S, V30.4S - V4 = V4 - V18 * V30 (adds p when V4 < 0)
+	WORD   $0x6ebe9666                              // MLS V6.4S, V19.4S, V30.4S - V6 = V6 - V19 * V30 (adds p when V6 < 0)
+	WORD   $0x4ebcb410                              // SQDMULH V16.4S, V0.4S, V28.4S - V16 = (2*V0*V28) >> 32
+	WORD   $0x4ebcb451                              // SQDMULH V17.4S, V2.4S, V28.4S - V17 = (2*V2*V28) >> 32
+	WORD   $0x4ebcb492                              // SQDMULH V18.4S, V4.4S, V28.4S - V18 = (2*V4*V28) >> 32
+	WORD   $0x4ebcb4d3                              // SQDMULH V19.4S, V6.4S, V28.4S - V19 = (2*V6*V28) >> 32
+	WORD   $0x4ebd9c0c                              // MUL V12.4S, V0.4S, V29.4S - V12 = V0 * V29 (low 32 bits)
+	WORD   $0x4ebd9c4d                              // MUL V13.4S, V2.4S, V29.4S - V13 = V2 * V29 (low 32 bits)
+	WORD   $0x4ebd9c8e                              // MUL V14.4S, V4.4S, V29.4S - V14 = V4 * V29 (low 32 bits)
+	WORD   $0x4ebd9ccf                              // MUL V15.4S, V6.4S, V29.4S - V15 = V6 * V29 (low 32 bits)
+	WORD   $0x4ebeb58c                              // SQDMULH V12.4S, V12.4S, V30.4S - V12 = (2*V12*V30) >> 32
+	WORD   $0x4ebeb5ad                              // SQDMULH V13.4S, V13.4S, V30.4S - V13 = (2*V13*V30) >> 32
+	WORD   $0x4ebeb5ce                              // SQDMULH V14.4S, V14.4S, V30.4S - V14 = (2*V14*V30) >> 32
+	WORD   $0x4ebeb5ef                              // SQDMULH V15.4S, V15.4S, V30.4S - V15 = (2*V15*V30) >> 32
+	WORD   $0x4eac2600                              // SHSUB V0.4S, V16.4S, V12.4S - V0 = (V16 - V12) / 2
+	WORD   $0x4ead2622                              // SHSUB V2.4S, V17.4S, V13.4S - V2 = (V17 - V13) / 2
+	WORD   $0x4eae2644                              // SHSUB V4.4S, V18.4S, V14.4S - V4 = (V18 - V14) / 2
+	WORD   $0x4eaf2666                              // SHSUB V6.4S, V19.4S, V15.4S - V6 = (V19 - V15) / 2
+	WORD   $0x4eb03590                              // CMGT V16.4S, V12.4S, V16.4S - V16 = (V16 < V12) ? all 1s : 0
+	WORD   $0x4eb135b1                              // CMGT V17.4S, V13.4S, V17.4S - V17 = (V17 < V13) ? all 1s : 0
+	WORD   $0x4eb235d2                              // CMGT V18.4S, V14.4S, V18.4S - V18 = (V18 < V14) ? all 1s : 0
+	WORD   $0x4eb335f3                              // CMGT V19.4S, V15.4S, V19.4S - V19 = (V19 < V15) ? all 1s : 0
+	WORD   $0x6ebe9600                              // MLS V0.4S, V16.4S, V30.4S - V0 = V0 - V16 * V30 (adds p when V0 < 0)
+	WORD   $0x6ebe9622                              // MLS V2.4S, V17.4S, V30.4S - V2 = V2 - V17 * V30 (adds p when V2 < 0)
+	WORD   $0x6ebe9644                              // MLS V4.4S, V18.4S, V30.4S - V4 = V4 - V18 * V30 (adds p when V4 < 0)
+	WORD   $0x6ebe9666                              // MLS V6.4S, V19.4S, V30.4S - V6 = V6 - V19 * V30 (adds p when V6 < 0)
+	VADD   V1.S4, V0.S4, V16.S4                     // V16 = V1 + V0
+	VADD   V3.S4, V2.S4, V17.S4                     // V17 = V3 + V2
+	VADD   V5.S4, V4.S4, V18.S4                     // V18 = V5 + V4
+	VADD   V7.S4, V6.S4, V19.S4                     // V19 = V7 + V6
+	VSUB   V30.S4, V16.S4, V12.S4                   // V12 = V16 - V30
+	VSUB   V30.S4, V17.S4, V13.S4                   // V13 = V17 - V30
+	VSUB   V30.S4, V18.S4, V14.S4                   // V14 = V18 - V30
+	VSUB   V30.S4, V19.S4, V15.S4                   // V15 = V19 - V30
+	VUMIN  V12.S4, V16.S4, V16.S4                   // V16 = min(V12, V16)
+	VUMIN  V13.S4, V17.S4, V17.S4                   // V17 = min(V13, V17)
+	VUMIN  V14.S4, V18.S4, V18.S4                   // V18 = min(V14, V18)
+	VUMIN  V15.S4, V19.S4, V19.S4                   // V19 = min(V15, V19)
 	VST1.P [V16.S4, V17.S4, V18.S4, V19.S4], 64(R0)
 	JMP    loop4x22
 
@@ -556,31 +554,31 @@ loop1x23:
 	SUB    $1, R4, R4
 	VLD2.P 32(R1), [V0.S4, V1.S4]
 	VLD1.P 16(R2), [V8.S4]
-	VADD   V0.S4, V1.S4, V16.S4     // s = a + b
-	VSUB   V30.S4, V16.S4, V12.S4   // d = s - P
-	VUMIN  V16.S4, V12.S4, V12.S4   // d = min(s, s - P)
-	VSUB   V1.S4, V0.S4, V16.S4     // s = a - b
-	VADD   V16.S4, V30.S4, V0.S4    // d = s + P
-	VUMIN  V16.S4, V0.S4, V0.S4     // d = min(s, s + P)
-	VAND   V12.B16, V26.B16, V1.B16 // o = s & 1
-	WORD   $0x4ebb9c21              // MUL V1.4S, V1.4S, V27.4S - o = o * (P + 1) / 2
-	VUSRA  $1, V12.S4, V1.S4        // o += s >> 1
-	WORD   $0x4ea8b410              // SQDMULH V16.4S, V0.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c0c              // MUL V12.4S, V0.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9d8c              // MUL V12.4S, V12.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb58c              // SQDMULH V12.4S, V12.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eac2600              // SHSUB V0.4S, V16.4S, V12.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb03590              // CMGT V16.4S, V12.4S, V16.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9600              // MLS V0.4S, V16.4S, V30.4S - d += P if underflow
-	WORD   $0x4ebcb410              // SQDMULH V16.4S, V0.4S, V28.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ebd9c0c              // MUL V12.4S, V0.4S, V29.4S - m = a * (mu*b) (low 32 bits)
-	WORD   $0x4ebeb58c              // SQDMULH V12.4S, V12.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eac2600              // SHSUB V0.4S, V16.4S, V12.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb03590              // CMGT V16.4S, V12.4S, V16.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9600              // MLS V0.4S, V16.4S, V30.4S - d += P if underflow
-	VADD   V1.S4, V0.S4, V12.S4     // s = a + b
-	VSUB   V30.S4, V12.S4, V16.S4   // d = s - P
-	VUMIN  V12.S4, V16.S4, V16.S4   // d = min(s, s - P)
+	VADD   V0.S4, V1.S4, V12.S4    // V12 = V0 + V1
+	VSUB   V30.S4, V12.S4, V16.S4  // V16 = V12 - V30
+	VUMIN  V16.S4, V12.S4, V12.S4  // V12 = min(V16, V12)
+	VSUB   V1.S4, V0.S4, V0.S4     // V0 = V0 - V1
+	VADD   V0.S4, V30.S4, V16.S4   // V16 = V0 + V30
+	VUMIN  V16.S4, V0.S4, V0.S4    // V0 = min(V16, V0)
+	VCMTST V27.S4, V12.S4, V1.S4   // o = s odd ? all ones : 0
+	VAND   V1.B16, V30.B16, V1.B16 // o = s odd ? P : 0
+	VUHADD V1.S4, V12.S4, V1.S4    // o = (s + o) / 2
+	WORD   $0x4ea8b410             // SQDMULH V16.4S, V0.4S, V8.4S - V16 = (2*V0*V8) >> 32
+	WORD   $0x4ea89c0c             // MUL V12.4S, V0.4S, V8.4S - V12 = V0 * V8 (low 32 bits)
+	WORD   $0x4ebf9d8c             // MUL V12.4S, V12.4S, V31.4S - V12 = V12 * V31 (low 32 bits)
+	WORD   $0x4ebeb58c             // SQDMULH V12.4S, V12.4S, V30.4S - V12 = (2*V12*V30) >> 32
+	WORD   $0x4eac2600             // SHSUB V0.4S, V16.4S, V12.4S - V0 = (V16 - V12) / 2
+	WORD   $0x4eb03590             // CMGT V16.4S, V12.4S, V16.4S - V16 = (V16 < V12) ? all 1s : 0
+	WORD   $0x6ebe9600             // MLS V0.4S, V16.4S, V30.4S - V0 = V0 - V16 * V30 (adds p when V0 < 0)
+	WORD   $0x4ebcb410             // SQDMULH V16.4S, V0.4S, V28.4S - V16 = (2*V0*V28) >> 32
+	WORD   $0x4ebd9c0c             // MUL V12.4S, V0.4S, V29.4S - V12 = V0 * V29 (low 32 bits)
+	WORD   $0x4ebeb58c             // SQDMULH V12.4S, V12.4S, V30.4S - V12 = (2*V12*V30) >> 32
+	WORD   $0x4eac2600             // SHSUB V0.4S, V16.4S, V12.4S - V0 = (V16 - V12) / 2
+	WORD   $0x4eb03590             // CMGT V16.4S, V12.4S, V16.4S - V16 = (V16 < V12) ? all 1s : 0
+	WORD   $0x6ebe9600             // MLS V0.4S, V16.4S, V30.4S - V0 = V0 - V16 * V30 (adds p when V0 < 0)
+	VADD   V1.S4, V0.S4, V16.S4    // V16 = V1 + V0
+	VSUB   V30.S4, V16.S4, V12.S4  // V12 = V16 - V30
+	VUMIN  V12.S4, V16.S4, V16.S4  // V16 = min(V12, V16)
 	VST1.P [V16.S4], 16(R0)
 	JMP    loop1x23
 
@@ -592,7 +590,8 @@ done24:
 //   prefix[k] = a[k] != 0 ? acc[k] : 0
 //   row[k]    = a[k] != 0 ? a[k] : one
 //   acc[k]    = acc[k] * row[k]
-// n is the number of blocks of 4 uint32 to process
+// n is the number of blocks of 16 uint32 to process
+// row may be a: a is read before row is written
 TEXT ·batchInvFwdVec(SB), NOFRAME|NOSPLIT, $0-48
 	LDP   acc+0(FP), (R0, R1)
 	LDP   row+16(FP), (R2, R3)
@@ -606,9 +605,8 @@ TEXT ·batchInvFwdVec(SB), NOFRAME|NOSPLIT, $0-48
 	VDUP  R7, V29.S4           // broadcast one
 
 loop4x25:
-	CMP    $4, R5
-	BLT    loop1x26
-	SUB    $0x4, R5, R5
+	CBZ    R5, done26
+	SUB    $1, R5, R5
 	VLD1.P 64(R3), [V4.S4, V5.S4, V6.S4, V7.S4]
 	VLD1.P 64(R0), [V0.S4, V1.S4, V2.S4, V3.S4]
 	VCMTST V4.S4, V4.S4, V8.S4                      // nz = a != 0
@@ -625,65 +623,46 @@ loop4x25:
 	VBIF   V10.B16, V29.B16, V6.B16                 // row = nz ? a : one
 	VBIF   V11.B16, V29.B16, V7.B16                 // row = nz ? a : one
 	VST1.P [V4.S4, V5.S4, V6.S4, V7.S4], 64(R2)
-	WORD   $0x4ea4b40c                              // SQDMULH V12.4S, V0.4S, V4.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea5b42d                              // SQDMULH V13.4S, V1.4S, V5.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea6b44e                              // SQDMULH V14.4S, V2.4S, V6.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea7b46f                              // SQDMULH V15.4S, V3.4S, V7.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea49c10                              // MUL V16.4S, V0.4S, V4.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea59c31                              // MUL V17.4S, V1.4S, V5.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea69c52                              // MUL V18.4S, V2.4S, V6.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea79c73                              // MUL V19.4S, V3.4S, V7.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10                              // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e31                              // MUL V17.4S, V17.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e52                              // MUL V18.4S, V18.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e73                              // MUL V19.4S, V19.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580                              // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a1                              // SHSUB V1.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c2                              // SHSUB V2.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e3                              // SHSUB V3.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580                              // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a1                              // MLS V1.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c2                              // MLS V2.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e3                              // MLS V3.4S, V15.4S, V30.4S - d += P if underflow
+	WORD   $0x4ea4b40c                              // SQDMULH V12.4S, V0.4S, V4.4S - V12 = (2*V0*V4) >> 32
+	WORD   $0x4ea5b42d                              // SQDMULH V13.4S, V1.4S, V5.4S - V13 = (2*V1*V5) >> 32
+	WORD   $0x4ea6b44e                              // SQDMULH V14.4S, V2.4S, V6.4S - V14 = (2*V2*V6) >> 32
+	WORD   $0x4ea7b46f                              // SQDMULH V15.4S, V3.4S, V7.4S - V15 = (2*V3*V7) >> 32
+	WORD   $0x4ea49c10                              // MUL V16.4S, V0.4S, V4.4S - V16 = V0 * V4 (low 32 bits)
+	WORD   $0x4ea59c31                              // MUL V17.4S, V1.4S, V5.4S - V17 = V1 * V5 (low 32 bits)
+	WORD   $0x4ea69c52                              // MUL V18.4S, V2.4S, V6.4S - V18 = V2 * V6 (low 32 bits)
+	WORD   $0x4ea79c73                              // MUL V19.4S, V3.4S, V7.4S - V19 = V3 * V7 (low 32 bits)
+	WORD   $0x4ebf9e10                              // MUL V16.4S, V16.4S, V31.4S - V16 = V16 * V31 (low 32 bits)
+	WORD   $0x4ebf9e31                              // MUL V17.4S, V17.4S, V31.4S - V17 = V17 * V31 (low 32 bits)
+	WORD   $0x4ebf9e52                              // MUL V18.4S, V18.4S, V31.4S - V18 = V18 * V31 (low 32 bits)
+	WORD   $0x4ebf9e73                              // MUL V19.4S, V19.4S, V31.4S - V19 = V19 * V31 (low 32 bits)
+	WORD   $0x4ebeb610                              // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                              // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                              // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                              // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02580                              // SHSUB V0.4S, V12.4S, V16.4S - V0 = (V12 - V16) / 2
+	WORD   $0x4eb125a1                              // SHSUB V1.4S, V13.4S, V17.4S - V1 = (V13 - V17) / 2
+	WORD   $0x4eb225c2                              // SHSUB V2.4S, V14.4S, V18.4S - V2 = (V14 - V18) / 2
+	WORD   $0x4eb325e3                              // SHSUB V3.4S, V15.4S, V19.4S - V3 = (V15 - V19) / 2
+	WORD   $0x4eac360c                              // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                              // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                              // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                              // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9580                              // MLS V0.4S, V12.4S, V30.4S - V0 = V0 - V12 * V30 (adds p when V0 < 0)
+	WORD   $0x6ebe95a1                              // MLS V1.4S, V13.4S, V30.4S - V1 = V1 - V13 * V30 (adds p when V1 < 0)
+	WORD   $0x6ebe95c2                              // MLS V2.4S, V14.4S, V30.4S - V2 = V2 - V14 * V30 (adds p when V2 < 0)
+	WORD   $0x6ebe95e3                              // MLS V3.4S, V15.4S, V30.4S - V3 = V3 - V15 * V30 (adds p when V3 < 0)
 	VST1.P [V0.S4, V1.S4, V2.S4, V3.S4], 64(R6)
 	JMP    loop4x25
 
-loop1x26:
-	CBZ    R5, done27
-	SUB    $1, R5, R5
-	VLD1.P 16(R3), [V4.S4]
-	VLD1.P 16(R0), [V0.S4]
-	VCMTST V4.S4, V4.S4, V8.S4     // nz = a != 0
-	VAND   V0.B16, V8.B16, V12.B16 // prefix = nz ? acc : 0
-	VST1.P [V12.S4], 16(R1)
-	VBIF   V8.B16, V29.B16, V4.B16 // row = nz ? a : one
-	VST1.P [V4.S4], 16(R2)
-	WORD   $0x4ea4b40c             // SQDMULH V12.4S, V0.4S, V4.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea49c10             // MUL V16.4S, V0.4S, V4.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10             // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610             // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580             // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c             // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580             // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	VST1.P [V0.S4], 16(R6)
-	JMP    loop1x26
-
-done27:
+done26:
 	RET
 
 // batchInvBwdVec(acc, res, prefix, row, one *Element, n uint64)
 // for every lane k:
 //   res[k] = acc[k] * prefix[k]
 //   acc[k] = acc[k] * (row[k] != 0 ? row[k] : one)
-// n is the number of blocks of 4 uint32 to process
+// n is the number of blocks of 16 uint32 to process
+// row and prefix may each be res: both are read before res is written
 TEXT ·batchInvBwdVec(SB), NOFRAME|NOSPLIT, $0-48
 	LDP   acc+0(FP), (R0, R1)
 	LDP   prefix+16(FP), (R2, R3)
@@ -696,10 +675,9 @@ TEXT ·batchInvBwdVec(SB), NOFRAME|NOSPLIT, $0-48
 	MOVWU 0(R4), R7
 	VDUP  R7, V29.S4              // broadcast one
 
-loop4x28:
-	CMP    $4, R5
-	BLT    loop1x29
-	SUB    $0x4, R5, R5
+loop4x27:
+	CBZ    R5, done28
+	SUB    $1, R5, R5
 	VLD1.P 64(R3), [V8.S4, V9.S4, V10.S4, V11.S4]
 	VLD1.P 64(R2), [V4.S4, V5.S4, V6.S4, V7.S4]
 	VLD1.P 64(R0), [V0.S4, V1.S4, V2.S4, V3.S4]
@@ -711,93 +689,67 @@ loop4x28:
 	VBIF   V13.B16, V29.B16, V9.B16               // row = nz ? row : one
 	VBIF   V14.B16, V29.B16, V10.B16              // row = nz ? row : one
 	VBIF   V15.B16, V29.B16, V11.B16              // row = nz ? row : one
-	WORD   $0x4ea4b40c                            // SQDMULH V12.4S, V0.4S, V4.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea5b42d                            // SQDMULH V13.4S, V1.4S, V5.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea6b44e                            // SQDMULH V14.4S, V2.4S, V6.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea7b46f                            // SQDMULH V15.4S, V3.4S, V7.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea49c10                            // MUL V16.4S, V0.4S, V4.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea59c31                            // MUL V17.4S, V1.4S, V5.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea69c52                            // MUL V18.4S, V2.4S, V6.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea79c73                            // MUL V19.4S, V3.4S, V7.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10                            // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e31                            // MUL V17.4S, V17.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e52                            // MUL V18.4S, V18.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e73                            // MUL V19.4S, V19.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610                            // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                            // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                            // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                            // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584                            // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a5                            // SHSUB V5.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c6                            // SHSUB V6.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e7                            // SHSUB V7.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                            // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                            // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                            // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                            // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584                            // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a5                            // MLS V5.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c6                            // MLS V6.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e7                            // MLS V7.4S, V15.4S, V30.4S - d += P if underflow
+	WORD   $0x4ea4b40c                            // SQDMULH V12.4S, V0.4S, V4.4S - V12 = (2*V0*V4) >> 32
+	WORD   $0x4ea5b42d                            // SQDMULH V13.4S, V1.4S, V5.4S - V13 = (2*V1*V5) >> 32
+	WORD   $0x4ea6b44e                            // SQDMULH V14.4S, V2.4S, V6.4S - V14 = (2*V2*V6) >> 32
+	WORD   $0x4ea7b46f                            // SQDMULH V15.4S, V3.4S, V7.4S - V15 = (2*V3*V7) >> 32
+	WORD   $0x4ea49c10                            // MUL V16.4S, V0.4S, V4.4S - V16 = V0 * V4 (low 32 bits)
+	WORD   $0x4ea59c31                            // MUL V17.4S, V1.4S, V5.4S - V17 = V1 * V5 (low 32 bits)
+	WORD   $0x4ea69c52                            // MUL V18.4S, V2.4S, V6.4S - V18 = V2 * V6 (low 32 bits)
+	WORD   $0x4ea79c73                            // MUL V19.4S, V3.4S, V7.4S - V19 = V3 * V7 (low 32 bits)
+	WORD   $0x4ebf9e10                            // MUL V16.4S, V16.4S, V31.4S - V16 = V16 * V31 (low 32 bits)
+	WORD   $0x4ebf9e31                            // MUL V17.4S, V17.4S, V31.4S - V17 = V17 * V31 (low 32 bits)
+	WORD   $0x4ebf9e52                            // MUL V18.4S, V18.4S, V31.4S - V18 = V18 * V31 (low 32 bits)
+	WORD   $0x4ebf9e73                            // MUL V19.4S, V19.4S, V31.4S - V19 = V19 * V31 (low 32 bits)
+	WORD   $0x4ebeb610                            // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                            // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                            // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                            // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02584                            // SHSUB V4.4S, V12.4S, V16.4S - V4 = (V12 - V16) / 2
+	WORD   $0x4eb125a5                            // SHSUB V5.4S, V13.4S, V17.4S - V5 = (V13 - V17) / 2
+	WORD   $0x4eb225c6                            // SHSUB V6.4S, V14.4S, V18.4S - V6 = (V14 - V18) / 2
+	WORD   $0x4eb325e7                            // SHSUB V7.4S, V15.4S, V19.4S - V7 = (V15 - V19) / 2
+	WORD   $0x4eac360c                            // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                            // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                            // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                            // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9584                            // MLS V4.4S, V12.4S, V30.4S - V4 = V4 - V12 * V30 (adds p when V4 < 0)
+	WORD   $0x6ebe95a5                            // MLS V5.4S, V13.4S, V30.4S - V5 = V5 - V13 * V30 (adds p when V5 < 0)
+	WORD   $0x6ebe95c6                            // MLS V6.4S, V14.4S, V30.4S - V6 = V6 - V14 * V30 (adds p when V6 < 0)
+	WORD   $0x6ebe95e7                            // MLS V7.4S, V15.4S, V30.4S - V7 = V7 - V15 * V30 (adds p when V7 < 0)
 	VST1.P [V4.S4, V5.S4, V6.S4, V7.S4], 64(R1)
-	WORD   $0x4ea8b40c                            // SQDMULH V12.4S, V0.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea9b42d                            // SQDMULH V13.4S, V1.4S, V9.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eaab44e                            // SQDMULH V14.4S, V2.4S, V10.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4eabb46f                            // SQDMULH V15.4S, V3.4S, V11.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c10                            // MUL V16.4S, V0.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ea99c31                            // MUL V17.4S, V1.4S, V9.4S - m = a * b (low 32 bits)
-	WORD   $0x4eaa9c52                            // MUL V18.4S, V2.4S, V10.4S - m = a * b (low 32 bits)
-	WORD   $0x4eab9c73                            // MUL V19.4S, V3.4S, V11.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10                            // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e31                            // MUL V17.4S, V17.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e52                            // MUL V18.4S, V18.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebf9e73                            // MUL V19.4S, V19.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610                            // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb631                            // SQDMULH V17.4S, V17.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb652                            // SQDMULH V18.4S, V18.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4ebeb673                            // SQDMULH V19.4S, V19.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580                            // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb125a1                            // SHSUB V1.4S, V13.4S, V17.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb225c2                            // SHSUB V2.4S, V14.4S, V18.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eb325e3                            // SHSUB V3.4S, V15.4S, V19.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c                            // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x4ead362d                            // CMGT V13.4S, V17.4S, V13.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eae364e                            // CMGT V14.4S, V18.4S, V14.4S - underflow = c_hi < qp_hi
-	WORD   $0x4eaf366f                            // CMGT V15.4S, V19.4S, V15.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580                            // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95a1                            // MLS V1.4S, V13.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95c2                            // MLS V2.4S, V14.4S, V30.4S - d += P if underflow
-	WORD   $0x6ebe95e3                            // MLS V3.4S, V15.4S, V30.4S - d += P if underflow
+	WORD   $0x4ea8b40c                            // SQDMULH V12.4S, V0.4S, V8.4S - V12 = (2*V0*V8) >> 32
+	WORD   $0x4ea9b42d                            // SQDMULH V13.4S, V1.4S, V9.4S - V13 = (2*V1*V9) >> 32
+	WORD   $0x4eaab44e                            // SQDMULH V14.4S, V2.4S, V10.4S - V14 = (2*V2*V10) >> 32
+	WORD   $0x4eabb46f                            // SQDMULH V15.4S, V3.4S, V11.4S - V15 = (2*V3*V11) >> 32
+	WORD   $0x4ea89c10                            // MUL V16.4S, V0.4S, V8.4S - V16 = V0 * V8 (low 32 bits)
+	WORD   $0x4ea99c31                            // MUL V17.4S, V1.4S, V9.4S - V17 = V1 * V9 (low 32 bits)
+	WORD   $0x4eaa9c52                            // MUL V18.4S, V2.4S, V10.4S - V18 = V2 * V10 (low 32 bits)
+	WORD   $0x4eab9c73                            // MUL V19.4S, V3.4S, V11.4S - V19 = V3 * V11 (low 32 bits)
+	WORD   $0x4ebf9e10                            // MUL V16.4S, V16.4S, V31.4S - V16 = V16 * V31 (low 32 bits)
+	WORD   $0x4ebf9e31                            // MUL V17.4S, V17.4S, V31.4S - V17 = V17 * V31 (low 32 bits)
+	WORD   $0x4ebf9e52                            // MUL V18.4S, V18.4S, V31.4S - V18 = V18 * V31 (low 32 bits)
+	WORD   $0x4ebf9e73                            // MUL V19.4S, V19.4S, V31.4S - V19 = V19 * V31 (low 32 bits)
+	WORD   $0x4ebeb610                            // SQDMULH V16.4S, V16.4S, V30.4S - V16 = (2*V16*V30) >> 32
+	WORD   $0x4ebeb631                            // SQDMULH V17.4S, V17.4S, V30.4S - V17 = (2*V17*V30) >> 32
+	WORD   $0x4ebeb652                            // SQDMULH V18.4S, V18.4S, V30.4S - V18 = (2*V18*V30) >> 32
+	WORD   $0x4ebeb673                            // SQDMULH V19.4S, V19.4S, V30.4S - V19 = (2*V19*V30) >> 32
+	WORD   $0x4eb02580                            // SHSUB V0.4S, V12.4S, V16.4S - V0 = (V12 - V16) / 2
+	WORD   $0x4eb125a1                            // SHSUB V1.4S, V13.4S, V17.4S - V1 = (V13 - V17) / 2
+	WORD   $0x4eb225c2                            // SHSUB V2.4S, V14.4S, V18.4S - V2 = (V14 - V18) / 2
+	WORD   $0x4eb325e3                            // SHSUB V3.4S, V15.4S, V19.4S - V3 = (V15 - V19) / 2
+	WORD   $0x4eac360c                            // CMGT V12.4S, V16.4S, V12.4S - V12 = (V12 < V16) ? all 1s : 0
+	WORD   $0x4ead362d                            // CMGT V13.4S, V17.4S, V13.4S - V13 = (V13 < V17) ? all 1s : 0
+	WORD   $0x4eae364e                            // CMGT V14.4S, V18.4S, V14.4S - V14 = (V14 < V18) ? all 1s : 0
+	WORD   $0x4eaf366f                            // CMGT V15.4S, V19.4S, V15.4S - V15 = (V15 < V19) ? all 1s : 0
+	WORD   $0x6ebe9580                            // MLS V0.4S, V12.4S, V30.4S - V0 = V0 - V12 * V30 (adds p when V0 < 0)
+	WORD   $0x6ebe95a1                            // MLS V1.4S, V13.4S, V30.4S - V1 = V1 - V13 * V30 (adds p when V1 < 0)
+	WORD   $0x6ebe95c2                            // MLS V2.4S, V14.4S, V30.4S - V2 = V2 - V14 * V30 (adds p when V2 < 0)
+	WORD   $0x6ebe95e3                            // MLS V3.4S, V15.4S, V30.4S - V3 = V3 - V15 * V30 (adds p when V3 < 0)
 	VST1.P [V0.S4, V1.S4, V2.S4, V3.S4], 64(R6)
-	JMP    loop4x28
+	JMP    loop4x27
 
-loop1x29:
-	CBZ    R5, done30
-	SUB    $1, R5, R5
-	VLD1.P 16(R3), [V8.S4]
-	VLD1.P 16(R2), [V4.S4]
-	VLD1.P 16(R0), [V0.S4]
-	VCMTST V8.S4, V8.S4, V12.S4     // nz = row != 0
-	VBIF   V12.B16, V29.B16, V8.B16 // row = nz ? row : one
-	WORD   $0x4ea4b40c              // SQDMULH V12.4S, V0.4S, V4.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea49c10              // MUL V16.4S, V0.4S, V4.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10              // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02584              // SHSUB V4.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9584              // MLS V4.4S, V12.4S, V30.4S - d += P if underflow
-	VST1.P [V4.S4], 16(R1)
-	WORD   $0x4ea8b40c              // SQDMULH V12.4S, V0.4S, V8.4S - c_hi = (2*a*b) >> 32
-	WORD   $0x4ea89c10              // MUL V16.4S, V0.4S, V8.4S - m = a * b (low 32 bits)
-	WORD   $0x4ebf9e10              // MUL V16.4S, V16.4S, V31.4S - m = m * mu (low 32 bits)
-	WORD   $0x4ebeb610              // SQDMULH V16.4S, V16.4S, V30.4S - qp_hi = (2*m*P) >> 32
-	WORD   $0x4eb02580              // SHSUB V0.4S, V12.4S, V16.4S - d = (c_hi - qp_hi) / 2
-	WORD   $0x4eac360c              // CMGT V12.4S, V16.4S, V12.4S - underflow = c_hi < qp_hi
-	WORD   $0x6ebe9580              // MLS V0.4S, V12.4S, V30.4S - d += P if underflow
-	VST1.P [V0.S4], 16(R6)
-	JMP    loop1x29
-
-done30:
+done28:
 	RET
 
 // negVec(res, a *Element, n uint64) res[0...n] = -a[0...n]
@@ -809,17 +761,17 @@ TEXT ·negVec(SB), NOFRAME|NOSPLIT, $0-24
 	MOVD  n+16(FP), R2
 	VEOR  V2.B16, V2.B16, V2.B16 // c = 0
 
-loop31:
-	CBZ    R2, done32
+loop29:
+	CBZ    R2, done30
 	SUB    $1, R2, R2
 	VLD1.P 16(R1), [V0.S4]
 	VSUB   V0.S4, V2.S4, V0.S4 // a = c - a
 	VADD   V0.S4, V3.S4, V1.S4 // t = a + q
 	VUMIN  V1.S4, V0.S4, V0.S4 // a = min(t, a)
 	VST1.P [V0.S4], 16(R0)     // res = a
-	JMP    loop31
+	JMP    loop29
 
-done32:
+done30:
 	RET
 
 // scalarAddVec(res, a, c *Element, n uint64) res[0...n] = a[0...n] + c
@@ -832,17 +784,17 @@ TEXT ·scalarAddVec(SB), NOFRAME|NOSPLIT, $0-32
 	MOVWU (R3), R4
 	VDUP  R4, V2.S4           // broadcast c
 
-loop33:
-	CBZ    R2, done34
+loop31:
+	CBZ    R2, done32
 	SUB    $1, R2, R2
 	VLD1.P 16(R1), [V0.S4]
 	VADD   V0.S4, V2.S4, V0.S4 // a = a + c
 	VSUB   V3.S4, V0.S4, V1.S4 // t = a - q
 	VUMIN  V1.S4, V0.S4, V0.S4 // a = min(t, a)
 	VST1.P [V0.S4], 16(R0)     // res = a
-	JMP    loop33
+	JMP    loop31
 
-done34:
+done32:
 	RET
 
 // scalarSubFromVec(res, a, c *Element, n uint64) res[0...n] = c - a[0...n]
@@ -855,15 +807,15 @@ TEXT ·scalarSubFromVec(SB), NOFRAME|NOSPLIT, $0-32
 	MOVWU (R3), R4
 	VDUP  R4, V2.S4           // broadcast c
 
-loop35:
-	CBZ    R2, done36
+loop33:
+	CBZ    R2, done34
 	SUB    $1, R2, R2
 	VLD1.P 16(R1), [V0.S4]
 	VSUB   V0.S4, V2.S4, V0.S4 // a = c - a
 	VADD   V0.S4, V3.S4, V1.S4 // t = a + q
 	VUMIN  V1.S4, V0.S4, V0.S4 // a = min(t, a)
 	VST1.P [V0.S4], 16(R0)     // res = a
-	JMP    loop35
+	JMP    loop33
 
-done36:
+done34:
 	RET
