@@ -32,6 +32,7 @@ const (
 	SECP256K1
 	GRUMPKIN
 	SECP256R1
+	SECP384R1
 )
 
 // MultiExpConfig enables to set optional configuration attribute to a call to MultiExp

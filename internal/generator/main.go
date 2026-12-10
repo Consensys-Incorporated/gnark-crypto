@@ -202,7 +202,9 @@ func main() {
 			}
 
 			// generate ecdsa
-			assertNoError(ecdsa.Generate(conf, curveDir, gen))
+			if !conf.Equal(config.SECP384R1) { // P-384 uses the standard library for secret-key operations.
+				assertNoError(ecdsa.Generate(conf, curveDir, gen))
+			}
 
 			// generate G1, G2, multiExp, marshal, ...
 			if conf.GenerateECC() {
