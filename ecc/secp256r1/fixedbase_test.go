@@ -4,6 +4,7 @@
 package secp256r1
 
 import (
+	"crypto/ecdh"
 	"crypto/elliptic"
 	"crypto/sha256"
 	"math/big"
@@ -33,18 +34,24 @@ func TestP256GeneratorTable(t *testing.T) {
 }
 
 func TestP256ScalarMultiplicationBase(t *testing.T) {
-	curve := elliptic.P256()
-	n := curve.Params().N
+	n := elliptic.P256().Params().N
 	var a G1Affine
 	var j G1Jac
 	check := func(s *big.Int) {
 		t.Helper()
 		original := new(big.Int).Set(s)
 		k := new(big.Int).Mod(s, n)
-		x, y := curve.ScalarBaseMult(k.Bytes())
 		var want, normalized G1Affine
-		want.X.SetBigInt(x)
-		want.Y.SetBigInt(y)
+		if k.Sign() != 0 {
+			var buf [32]byte
+			key, err := ecdh.P256().NewPrivateKey(k.FillBytes(buf[:]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := want.SetBytes(key.PublicKey().Bytes()[1:]); err != nil {
+				t.Fatal(err)
+			}
+		}
 		a.ScalarMultiplicationBase(s)
 		j.ScalarMultiplicationBase(s)
 		normalized.FromJacobian(&j)
@@ -96,7 +103,7 @@ func BenchmarkP256ScalarMultiplicationBase(b *testing.B) {
 		curve := elliptic.P256()
 		i := 0
 		for b.Loop() {
-			curve.ScalarBaseMult(encoded[i][:])
+			curve.ScalarBaseMult(encoded[i][:]) //nolint:staticcheck // Benchmark Go's affine scalar multiplication API directly.
 			i = (i + 1) % len(scalars)
 		}
 	})

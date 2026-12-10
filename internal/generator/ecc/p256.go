@@ -1,8 +1,9 @@
 package ecc
 
 import (
-	"crypto/elliptic"
+	"crypto/ecdh"
 	"encoding/binary"
+	"fmt"
 	"math/big"
 
 	"github.com/consensys/gnark-crypto/internal/generator/config"
@@ -13,7 +14,7 @@ type p256TableData struct {
 	Rows  [43][32]struct{ X, Y [4]uint64 }
 }
 
-func p256GeneratorTable(conf config.Curve) p256TableData {
+func p256GeneratorTable(conf config.Curve) (p256TableData, error) {
 	words := func(x big.Int) (out [4]uint64) {
 		var buf [32]byte
 		x.FillBytes(buf[:])
@@ -22,22 +23,22 @@ func p256GeneratorTable(conf config.Curve) p256TableData {
 		}
 		return
 	}
-	curve := elliptic.P256()
-	params := curve.Params()
-	table := p256TableData{Order: words(*params.N)}
-	x, y := params.Gx, params.Gy
+	order := conf.Fr.ModulusBig
+	table := p256TableData{Order: words(*order)}
+	var scalar, x, y big.Int
+	var buf [32]byte
 	for i := range table.Rows {
-		dx, dy := curve.Double(x, y)
-		px, py := x, y
 		for j := range table.Rows[i] {
-			table.Rows[i][j].X = words(conf.Fp.ToMont(*px))
-			table.Rows[i][j].Y = words(conf.Fp.ToMont(*py))
-			px, py = curve.Add(px, py, dx, dy)
-		}
-		x, y = dx, dy
-		for range 5 {
-			x, y = curve.Double(x, y)
+			scalar.SetInt64(int64(2*j + 1))
+			scalar.Lsh(&scalar, uint(6*i)).Mod(&scalar, order)
+			key, err := ecdh.P256().NewPrivateKey(scalar.FillBytes(buf[:]))
+			if err != nil {
+				return table, fmt.Errorf("P-256 generator table [%d][%d]: %w", i, j, err)
+			}
+			point := key.PublicKey().Bytes() // SEC 1 uncompressed: 0x04 || x || y.
+			table.Rows[i][j].X = words(conf.Fp.ToMont(*x.SetBytes(point[1:33])))
+			table.Rows[i][j].Y = words(conf.Fp.ToMont(*y.SetBytes(point[33:])))
 		}
 	}
-	return table
+	return table, nil
 }
