@@ -2,6 +2,7 @@ package secp384r1
 
 import (
 	"errors"
+
 	"github.com/consensys/gnark-crypto/ecc/secp384r1/fp"
 )
 

@@ -3,8 +3,7 @@ package ecdsa
 
 import (
 	"bytes"
-	"crypto/ecdsa"
-	"crypto/elliptic"
+
 	"crypto/rand"
 	"errors"
 	"hash"
@@ -18,7 +17,7 @@ import (
 
 type PublicKey struct{ A curve.G1Affine }
 type PrivateKey struct {
-	key    *ecdsa.PrivateKey
+	scalar fr.Element
 	public PublicKey
 }
 type Signature struct{ R, S [fr.Bytes]byte }
@@ -28,28 +27,25 @@ var errInvalid = errors.New("invalid P-384 ECDSA encoding")
 
 // GenerateKey samples a uniform nonzero scalar by rejection.
 func GenerateKey(random io.Reader) (*PrivateKey, error) {
-	var scalar [fr.Bytes]byte
-	for {
-		if _, err := io.ReadFull(random, scalar[:]); err != nil {
-			return nil, err
-		}
-		key, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), scalar[:])
-		if err != nil {
-			continue
-		}
-		return fromStandard(key)
-	}
-}
-func fromStandard(key *ecdsa.PrivateKey) (*PrivateKey, error) {
-	buf, err := key.PublicKey.Bytes()
+	var key PrivateKey
+	k, err := sample(random, &key.scalar)
 	if err != nil {
 		return nil, err
 	}
-	priv := &PrivateKey{key: key}
-	if err := priv.public.A.SetSEC1(buf); err != nil {
-		return nil, err
+	key.public.A.ScalarMultiplicationBaseBytes(&k)
+	return &key, nil
+}
+
+func sample(random io.Reader, scalar *fr.Element) ([48]byte, error) {
+	var k [48]byte
+	for {
+		if _, err := io.ReadFull(random, k[:]); err != nil {
+			return [48]byte{}, err
+		}
+		if scalar.SetBytes48(&k) && !scalar.IsZero() {
+			return k, nil
+		}
 	}
-	return priv, nil
 }
 func (p *PrivateKey) Public() signature.PublicKey { q := p.public; return &q }
 func (p *PublicKey) Bytes() []byte                { return p.A.Marshal() }
@@ -71,32 +67,27 @@ func (p *PublicKey) SetBytes(buf []byte) (int, error) {
 	return n, nil
 }
 func (p *PrivateKey) Bytes() []byte {
-	if p.key == nil {
+	if p.scalar.IsZero() {
 		return nil
 	}
-	d, err := p.key.Bytes()
-	if err != nil {
-		return nil
-	}
-	return append(p.public.Bytes(), d...)
+	d := p.scalar.Bytes()
+	return append(p.public.Bytes(), d[:]...)
 }
 func (p *PrivateKey) SetBytes(buf []byte) (int, error) {
 	const n = 3 * fr.Bytes
 	if len(buf) < n {
 		return 0, io.ErrShortBuffer
 	}
-	key, err := ecdsa.ParseRawPrivateKey(elliptic.P384(), buf[2*fr.Bytes:n])
-	if err != nil {
-		return 0, err
+	d := (*[48]byte)(buf[2*fr.Bytes : n])
+	var q PrivateKey
+	if !q.scalar.SetBytes48(d) || q.scalar.IsZero() {
+		return 0, errInvalid
 	}
-	q, err := fromStandard(key)
-	if err != nil {
-		return 0, err
-	}
+	q.public.A.ScalarMultiplicationBaseBytes(d)
 	if !bytes.Equal(q.public.Bytes(), buf[:2*fr.Bytes]) {
 		return 0, errInvalid
 	}
-	*p = *q
+	*p = q
 	return n, nil
 }
 func digest(msg []byte, h hash.Hash) []byte {
@@ -130,17 +121,37 @@ func (s *Signature) SetBytes(buf []byte) (int, error) {
 
 // Sign signs a digest or hashes the message with h before signing.
 func (p *PrivateKey) Sign(msg []byte, h hash.Hash) ([]byte, error) {
-	if p.key == nil {
+	if p.scalar.IsZero() {
 		return nil, errInvalid
 	}
-	r, s, err := ecdsa.Sign(rand.Reader, p.key, digest(msg, h))
-	if err != nil {
-		return nil, err
+	d := digest(msg, h)
+	d = d[:min(len(d), fr.Bytes)]
+	var buf [fr.Bytes]byte
+	copy(buf[len(buf)-len(d):], d)
+	var m fr.Element
+	m.SetBytes48(&buf)
+	for {
+		var k, r, s, inv fr.Element
+		kb, err := sample(rand.Reader, &k)
+		if err != nil {
+			return nil, err
+		}
+		var q curve.G1Affine
+		q.ScalarMultiplicationBaseBytes(&kb)
+		x := q.X.Bytes()
+		r.SetBytes48(&x)
+		if r.IsZero() {
+			continue
+		}
+		// n-2 = 4*((n-3)/4)+1. The addition chain has a fixed schedule.
+		inv.ExpBySqrtPm3o4(k).Square(&inv).Square(&inv).Mul(&inv, &k)
+		s.Mul(&r, &p.scalar).Add(&s, &m).Mul(&s, &inv)
+		if s.IsZero() {
+			continue
+		}
+		sig := Signature{R: r.Bytes(), S: s.Bytes()}
+		return sig.Bytes(), nil
 	}
-	var sig Signature
-	r.FillBytes(sig.R[:])
-	s.FillBytes(sig.S[:])
-	return sig.Bytes(), nil
 }
 func (p *PublicKey) Verify(sig, msg []byte, h hash.Hash) (bool, error) {
 	if !p.IsValid() {

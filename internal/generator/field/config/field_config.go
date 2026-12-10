@@ -43,6 +43,7 @@ func sparsePrimeExponents(q *big.Int) (hi, lo uint, ok bool) {
 
 // Field precomputed values used in template for code generation of field element APIs
 type Field struct {
+	UseP384Arithmetic          bool // P-384 fields use modulus-specific Fiat routines.
 	PackageName                string
 	ElementName                string
 	ModulusBig                 *big.Int

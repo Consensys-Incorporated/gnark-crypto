@@ -52,13 +52,15 @@ func (p *G1Affine) SetInfinity() *G1Affine {
 // ScalarMultiplication computes and returns p = [s]a
 // where p and a are affine points.
 func (p *G1Affine) ScalarMultiplication(a *G1Affine, s *big.Int) *G1Affine {
-	return p.mulWindowed(a, s)
+	k := scalarBytes(s)
+	return p.ScalarMultiplicationBytes(a, &k)
 }
 
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the affine point generating the prime subgroup.
 func (p *G1Affine) ScalarMultiplicationBase(s *big.Int) *G1Affine {
-	return p.mulWindowed(&g1GenAff, s)
+	k := scalarBytes(s)
+	return p.ScalarMultiplicationBaseBytes(&k)
 }
 
 // Add adds two points in affine coordinates.
@@ -518,13 +520,19 @@ func (p *G1Jac) Triple(q *G1Jac) *G1Jac {
 // where p and a are Jacobian points.
 // using a 2-bits windowed double-and-add method.
 func (p *G1Jac) ScalarMultiplication(q *G1Jac, s *big.Int) *G1Jac {
-	return p.mulWindowed(q, s)
+	var a G1Affine
+	a.FromJacobian(q)
+	k := scalarBytes(s)
+	v := variableWindow(&a, &k, variableWidth)
+	return v.jacobian(p)
 }
 
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the prime subgroup generator.
 func (p *G1Jac) ScalarMultiplicationBase(s *big.Int) *G1Jac {
-	return p.mulWindowed(&g1Gen, s)
+	k := scalarBytes(s)
+	v := fixedWindow(&k, fixedTableRows[:], generatorWidth)
+	return v.jacobian(p)
 
 }
 

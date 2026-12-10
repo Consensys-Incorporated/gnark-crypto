@@ -45,21 +45,24 @@ func HashToG1(msg, dst []byte) (G1Affine, error) {
 		return G1Affine{}, err
 	}
 
-	Q0 := MapToCurve1(&u[0])
-	Q1 := MapToCurve1(&u[1])
+	p, q := mapToCurveJacobian(&u[0]), mapToCurveJacobian(&u[1])
+	p.AddAssign(&q)
+	var sum G1Affine
+	sum.FromJacobian(&p)
+	return sum, nil
 
-	var _Q0, _Q1 G1Jac
-	_Q0.FromAffine(&Q0)
-	_Q1.FromAffine(&Q1).AddAssign(&_Q0)
-
-	Q1.FromJacobian(&_Q1)
-	return Q1, nil
 }
 
 // MapToCurve1 implements the SSWU map. It does not perform cofactor clearing nor isogeny. For map to group, use [MapToG1].
 //
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#name-simplified-swu-method
 func MapToCurve1(u *fp.Element) G1Affine {
+	q := mapToCurveJacobian(u)
+	var p G1Affine
+	p.FromJacobian(&q)
+	return p
+}
+func mapToCurveJacobian(u *fp.Element) G1Jac {
 	sswuIsoCurveCoeffA, sswuIsoCurveCoeffB := hash_to_curve.G1SSWUIsogenyCurveCoefficients()
 
 	var tv1 fp.Element
@@ -122,7 +125,11 @@ func MapToCurve1(u *fp.Element) G1Affine {
 	// 23.  e1 = sgn0(u) == sgn0(y)
 	// 24.   y = CMOV(-y, y, e1)
 
-	x.Div(&x, &tv4) // 25.   x = x / tv4
+	// The map gives (x/tv4,y). Lift directly to Jacobian coordinates.
+	x.Mul(&x, &tv4)
+	var den3 fp.Element
+	den3.Square(&tv4).Mul(&den3, &tv4)
+	y.Mul(&y, &den3)
+	return G1Jac{x, y, tv4}
 
-	return G1Affine{x, y}
 }

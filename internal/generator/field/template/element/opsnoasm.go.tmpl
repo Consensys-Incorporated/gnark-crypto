@@ -1,4 +1,4 @@
-{{- if or (not .F31) .RadixSubWord}}
+{{- if and (not .UseP384Arithmetic) (or (not .F31) .RadixSubWord)}}
 import "math/bits"
 {{- end}}
 
@@ -61,7 +61,7 @@ func (z *{{.ElementName}}) Mul2ExpNegN(x *{{.ElementName}}, n uint32) *{{.Elemen
 {{- end}}
 
 func fromMont(z *{{.ElementName}} ) {
-	_fromMontGeneric(z)
+	{{if .UseP384Arithmetic}}z.Mul(z, &Element{1}){{else}}_fromMontGeneric(z){{end}}
 }
 
 func reduce(z *{{.ElementName}})  {
@@ -79,6 +79,7 @@ func montReduce(v uint64) uint32 {
 }
 {{- end}}
 
+{{if not .UseP384Arithmetic}}
 // Mul z = x * y (mod q)
 {{- if $.NoCarry}}
 //
@@ -143,6 +144,7 @@ func (z *{{.ElementName}}) Square(x *{{.ElementName}}) *{{.ElementName}} {
 	return z
 }
 
+{{end}}
 // Butterfly sets
 //  a = a + b (mod q)
 //  b = a - b (mod q)

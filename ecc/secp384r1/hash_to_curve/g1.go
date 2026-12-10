@@ -6,8 +6,6 @@
 package hash_to_curve
 
 import (
-	"math/big"
-
 	"github.com/consensys/gnark-crypto/ecc/secp384r1/fp"
 )
 
@@ -46,11 +44,7 @@ func G1SqrtRatio(z *fp.Element, u *fp.Element, v *fp.Element) uint64 {
 
 	var y1 fp.Element
 	{
-		var c1 big.Int
-		// c1 = 9850501549098619803069760025035903451269934817616361666987073351061430442874217582261816522064734500465401743278079
-		c1.SetBytes([]byte{63, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 191, 255, 255, 255, 192, 0, 0, 0, 0, 0, 0, 0, 63, 255, 255, 255}) // c1 = (q - 3) / 4     # Integer arithmetic
-
-		y1.Exp(tv1, &c1) // 4. y1 = tv1ᶜ¹
+		y1.ExpBySqrtPm3o4(tv1) // 4. y1 = tv1ᶜ¹
 	}
 
 	y1.Mul(&y1, &tv2) // 5. y1 = y1 * tv2
