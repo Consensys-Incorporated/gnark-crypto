@@ -6,56 +6,106 @@ import (
 	"github.com/consensys/bavard/arm64"
 )
 
-// modAddF31 emits dst = a + b mod q on 4-lane registers, for a, b in [0, q). q holds the broadcast modulus and t is
-// scratch. dst and t may each be a or b, but must differ from each other and from q.
-func (f *FFArm64) modAddF31(dst, a, b, q, t arm64.VectorRegister) {
-	f.VADD(a.S4(), b.S4(), dst.S4(), fmt.Sprintf("%s = %s + %s", dst, a, b))
-	f.VSUB(q.S4(), dst.S4(), t.S4(), fmt.Sprintf("%s = %s - %s", t, dst, q))
-	f.VUMIN(t.S4(), dst.S4(), dst.S4(), fmt.Sprintf("%s = min(%s, %s)", dst, t, dst))
+// vs groups registers for the helpers below.
+func vs(r ...arm64.VectorRegister) []arm64.VectorRegister { return r }
+
+// The helpers below operate on groups of 4-lane registers: they emit each step for every index i of the group before
+// the next step, so that the computations of independent blocks interleave. Registers written for one index must not
+// be used for another; read-only registers (such as a broadcast scalar) may be shared.
+
+// modAddF31 emits dst[i] = a[i] + b[i] mod q, for a[i], b[i] in [0, q). q holds the broadcast modulus and t[i] is
+// scratch. dst[i] and t[i] may each be a[i] or b[i], but must differ from each other and from q.
+func (f *FFArm64) modAddF31(dst, a, b []arm64.VectorRegister, q arm64.VectorRegister, t []arm64.VectorRegister) {
+	for i := range dst {
+		f.VADD(a[i].S4(), b[i].S4(), dst[i].S4(), fmt.Sprintf("%s = %s + %s", dst[i], a[i], b[i]))
+	}
+	for i := range dst {
+		f.VSUB(q.S4(), dst[i].S4(), t[i].S4(), fmt.Sprintf("%s = %s - %s", t[i], dst[i], q))
+	}
+	for i := range dst {
+		f.VUMIN(t[i].S4(), dst[i].S4(), dst[i].S4(), fmt.Sprintf("%s = min(%s, %s)", dst[i], t[i], dst[i]))
+	}
 }
 
-// modSubF31 emits dst = a - b mod q on 4-lane registers, for a, b in [0, q). q holds the broadcast modulus and t is
-// scratch. dst and t may each be a or b, but must differ from each other and from q.
-func (f *FFArm64) modSubF31(dst, a, b, q, t arm64.VectorRegister) {
-	f.VSUB(b.S4(), a.S4(), dst.S4(), fmt.Sprintf("%s = %s - %s", dst, a, b))
-	f.VADD(dst.S4(), q.S4(), t.S4(), fmt.Sprintf("%s = %s + %s", t, dst, q))
-	f.VUMIN(t.S4(), dst.S4(), dst.S4(), fmt.Sprintf("%s = min(%s, %s)", dst, t, dst))
+// modSubF31 emits dst[i] = a[i] - b[i] mod q, for a[i], b[i] in [0, q). q holds the broadcast modulus and t[i] is
+// scratch. dst[i] and t[i] may each be a[i] or b[i], but must differ from each other and from q.
+func (f *FFArm64) modSubF31(dst, a, b []arm64.VectorRegister, q arm64.VectorRegister, t []arm64.VectorRegister) {
+	for i := range dst {
+		f.VSUB(b[i].S4(), a[i].S4(), dst[i].S4(), fmt.Sprintf("%s = %s - %s", dst[i], a[i], b[i]))
+	}
+	for i := range dst {
+		f.VADD(dst[i].S4(), q.S4(), t[i].S4(), fmt.Sprintf("%s = %s + %s", t[i], dst[i], q))
+	}
+	for i := range dst {
+		f.VUMIN(t[i].S4(), dst[i].S4(), dst[i].S4(), fmt.Sprintf("%s = min(%s, %s)", dst[i], t[i], dst[i]))
+	}
 }
 
-// montMulF31 emits d = a * b * R^-1 mod p on 4-lane registers, with R = 2^32, for a, b in [0, p). p holds the
-// broadcast modulus and mu the broadcast p^-1 mod 2^32; cHi, q, qpHi and underflow are scratch. d may be a or b, which
-// are not read after d is written, and must differ from the other registers.
-func (f *FFArm64) montMulF31(d, a, b, p, mu, cHi, q, qpHi, underflow arm64.VectorRegister) {
+// montMulF31 emits d[i] = a[i] * b[i] * R^-1 mod p, with R = 2^32, for a[i], b[i] in [0, p). p holds the broadcast
+// modulus and mu the broadcast p^-1 mod 2^32; cHi[i], q[i], qpHi[i] and underflow[i] are scratch, see montReduceF31.
+// d[i] may be a[i] or b[i], which are not read after d[i] is written.
+func (f *FFArm64) montMulF31(d, a, b []arm64.VectorRegister, p, mu arm64.VectorRegister, cHi, q, qpHi, underflow []arm64.VectorRegister) {
 	// Step 1: c_hi = (2 * a * b) >> 32 using SQDMULH
 	// SQDMULH computes (2*a*b) >> 32 with signed saturation
-	f.VSQDMULH(a, b, cHi, fmt.Sprintf("%s = (2*%s*%s) >> 32", cHi, a, b))
+	for i := range d {
+		f.VSQDMULH(a[i], b[i], cHi[i], fmt.Sprintf("%s = (2*%s*%s) >> 32", cHi[i], a[i], b[i]))
+	}
 
 	// Step 2: q = (a * b * mu) mod 2^32
 	// First compute temp = a * b (low 32 bits)
 	// Then q = temp * mu (low 32 bits)
-	f.VMUL_S4(a, b, q, fmt.Sprintf("%s = %s * %s (low 32 bits)", q, a, b))
-	f.VMUL_S4(q, mu, q, fmt.Sprintf("%s = %s * %s (low 32 bits)", q, q, mu))
+	for i := range d {
+		f.VMUL_S4(a[i], b[i], q[i], fmt.Sprintf("%s = %s * %s (low 32 bits)", q[i], a[i], b[i]))
+	}
+	for i := range d {
+		f.VMUL_S4(q[i], mu, q[i], fmt.Sprintf("%s = %s * %s (low 32 bits)", q[i], q[i], mu))
+	}
 
 	f.montReduceF31(d, cHi, q, p, qpHi, underflow)
 }
 
-// montReduceF31 emits the second half of a Montgomery product on 4-lane registers: given cHi = (2 * a * b) >> 32 and
-// q = (a * b * mu) mod 2^32, it sets d = a * b * R^-1 mod p. p holds the broadcast modulus; qpHi and underflow are
-// scratch. d must differ from the other registers.
-func (f *FFArm64) montReduceF31(d, cHi, q, p, qpHi, underflow arm64.VectorRegister) {
+// montMulScalarF31 is montMulF31 with b a broadcast scalar and muB = mu * b mod 2^32 precomputed, which saves one
+// multiplication per register.
+func (f *FFArm64) montMulScalarF31(d, a []arm64.VectorRegister, b, muB, p arm64.VectorRegister, cHi, q, qpHi, underflow []arm64.VectorRegister) {
+	// Step 1: c_hi = (2 * a * b) >> 32 using SQDMULH
+	for i := range d {
+		f.VSQDMULH(a[i], b, cHi[i], fmt.Sprintf("%s = (2*%s*%s) >> 32", cHi[i], a[i], b))
+	}
+
+	// Step 2: q = (a * b * mu) mod 2^32 = a * (mu * b) mod 2^32
+	for i := range d {
+		f.VMUL_S4(a[i], muB, q[i], fmt.Sprintf("%s = %s * %s (low 32 bits)", q[i], a[i], muB))
+	}
+
+	f.montReduceF31(d, cHi, q, p, qpHi, underflow)
+}
+
+// montReduceF31 emits the second half of a Montgomery product: given cHi[i] = (2 * a * b) >> 32 and
+// q[i] = (a * b * mu) mod 2^32, it sets d[i] = a * b * R^-1 mod p. p holds the broadcast modulus; qpHi[i] and
+// underflow[i] are scratch. qpHi[i] may be q[i] and underflow[i] may be cHi[i]; d[i] must differ from the other
+// registers.
+func (f *FFArm64) montReduceF31(d, cHi, q []arm64.VectorRegister, p arm64.VectorRegister, qpHi, underflow []arm64.VectorRegister) {
 	// Step 3: qp_hi = (2 * q * P) >> 32 using SQDMULH
-	f.VSQDMULH(q, p, qpHi, fmt.Sprintf("%s = (2*%s*%s) >> 32", qpHi, q, p))
+	for i := range d {
+		f.VSQDMULH(q[i], p, qpHi[i], fmt.Sprintf("%s = (2*%s*%s) >> 32", qpHi[i], q[i], p))
+	}
 
 	// Step 4: d = (c_hi - qp_hi) / 2 using SHSUB
 	// This computes the halving subtraction which accounts for the 2x factor in SQDMULH
-	f.VSHSUB(cHi, qpHi, d, fmt.Sprintf("%s = (%s - %s) / 2", d, cHi, qpHi))
+	for i := range d {
+		f.VSHSUB(cHi[i], qpHi[i], d[i], fmt.Sprintf("%s = (%s - %s) / 2", d[i], cHi[i], qpHi[i]))
+	}
 
 	// Step 5: Canonicalize - if d < 0 (negative), add P
 	// underflow mask: all 1s if qp_hi > c_hi (which means d is negative), else 0
-	f.VCMLT(cHi, qpHi, underflow, fmt.Sprintf("%s = (%s < %s) ? all 1s : 0", underflow, cHi, qpHi))
+	for i := range d {
+		f.VCMLT(cHi[i], qpHi[i], underflow[i], fmt.Sprintf("%s = (%s < %s) ? all 1s : 0", underflow[i], cHi[i], qpHi[i]))
+	}
 
 	// d = d - underflow * P = d + P if underflow (since underflow is -1 when true)
-	f.VMLS(underflow, p, d, fmt.Sprintf("%s = %s - %s * %s (adds p when %s < 0)", d, d, underflow, p, d))
+	for i := range d {
+		f.VMLS(underflow[i], p, d[i], fmt.Sprintf("%s = %s - %s * %s (adds p when %s < 0)", d[i], d[i], underflow[i], p, d[i]))
+	}
 }
 
 func (f *FFArm64) generateAddVecF31() {
@@ -87,7 +137,7 @@ func (f *FFArm64) generateAddVecF31() {
 		f.VLD1_P(offset, aPtr, a0.S4())
 		f.VLD1_P(offset, bPtr, b0.S4())
 
-		f.modAddF31(b0, a0, b0, q, a0)
+		f.modAddF31(vs(b0), vs(a0), vs(b0), q, vs(a0))
 		f.VST1_P(b0.S4(), resPtr, offset, fmt.Sprintf("res = %s", b0))
 	})
 
@@ -150,7 +200,7 @@ func (f *FFArm64) generateMulVecF31() {
 		f.VLD1_P(offset, aPtr, a.S4())
 		f.VLD1_P(offset, bPtr, b.S4())
 
-		f.montMulF31(d, a, b, p, mu, cHi, q, qpHi, underflow)
+		f.montMulF31(vs(d), vs(a), vs(b), p, mu, vs(cHi), vs(q), vs(qpHi), vs(underflow))
 
 		f.VST1_P(d.S4(), resPtr, offset, fmt.Sprintf("res = %s", d))
 	})
@@ -190,7 +240,7 @@ func (f *FFArm64) generateSubVecF31() {
 		f.VLD1_P(offset, aPtr, a0.S4())
 		f.VLD1_P(offset, bPtr, b0.S4())
 
-		f.modSubF31(b0, a0, b0, q, a0)
+		f.modSubF31(vs(b0), vs(a0), vs(b0), q, vs(a0))
 		f.VST1_P(b0.S4(), resPtr, offset, fmt.Sprintf("res = %s", b0))
 	})
 
@@ -315,14 +365,7 @@ func (f *FFArm64) generateScalarMulVecF31() {
 
 		f.VLD1_P(offset, aPtr, a.S4())
 
-		// Step 1: c_hi = (2 * a * b) >> 32 using SQDMULH
-		f.VSQDMULH(a, b, cHi, fmt.Sprintf("%s = (2*%s*%s) >> 32", cHi, a, b))
-
-		// Step 2: q = (a * b * mu) mod 2^32 = a * (mu * b) mod 2^32
-		// Using precomputed muB = mu * b
-		f.VMUL_S4(a, muB, q, fmt.Sprintf("%s = %s * %s (low 32 bits)", q, a, muB))
-
-		f.montReduceF31(d, cHi, q, p, qpHi, underflow)
+		f.montMulScalarF31(vs(d), vs(a), b, muB, p, vs(cHi), vs(q), vs(qpHi), vs(underflow))
 
 		f.VST1_P(d.S4(), resPtr, offset, fmt.Sprintf("res = %s", d))
 	})
@@ -391,7 +434,7 @@ func (f *FFArm64) generateInnerProdVecF31() {
 		f.VLD1_P(offset, aPtr, a.S4())
 		f.VLD1_P(offset, bPtr, b.S4())
 
-		f.montMulF31(d, a, b, p, mu, cHi, q, qpHi, underflow)
+		f.montMulF31(vs(d), vs(a), vs(b), p, mu, vs(cHi), vs(q), vs(qpHi), vs(underflow))
 
 		// Extend to 64 bits and accumulate
 		f.VUSHLL(0, d.S2(), tmp0.D2(), fmt.Sprintf("%s = extend(%s[0,1])", tmp0, d))

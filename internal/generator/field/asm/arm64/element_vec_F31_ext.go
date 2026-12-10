@@ -111,9 +111,11 @@ func (f *FFArm64) generateMulVecE6() {
 	f.VDUP(tmp, mu.S4(), "broadcast mu")
 	registers.Push(tmp)
 
-	add := func(dst, x, y arm64.VectorRegister) { f.modAddF31(dst, x, y, p, underflow) }
-	sub := func(dst, x, y arm64.VectorRegister) { f.modSubF31(dst, x, y, p, underflow) }
-	mul := func(dst, x, y arm64.VectorRegister) { f.montMulF31(dst, x, y, p, mu, cHi, qm, qpHi, underflow) }
+	add := func(dst, x, y arm64.VectorRegister) { f.modAddF31(vs(dst), vs(x), vs(y), p, vs(underflow)) }
+	sub := func(dst, x, y arm64.VectorRegister) { f.modSubF31(vs(dst), vs(x), vs(y), p, vs(underflow)) }
+	mul := func(dst, x, y arm64.VectorRegister) {
+		f.montMulF31(vs(dst), vs(x), vs(y), p, mu, vs(cHi), vs(qm), vs(qpHi), vs(underflow))
+	}
 
 	// e2Mul sets (re, im) = (xr + xi·u)(yr + yi·u); x and y are kept.
 	e2Mul := func(xr, xi, yr, yi, re, im arm64.VectorRegister) {
