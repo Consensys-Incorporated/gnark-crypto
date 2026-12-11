@@ -147,18 +147,19 @@ func generateExtensions(F *config.Field, outputDir string) error {
 			}
 			asmFile.Close()
 
-			asmFile, err = os.Create(filepath.Join(outputDir, "ext_arm64.s"))
+			// NEON kernels
+			asmFileArm64, err := os.Create(filepath.Join(outputDir, "ext_arm64.s"))
 			if err != nil {
 				return err
 			}
 
-			asmFile.WriteString("//go:build !purego\n")
+			asmFileArm64.WriteString("//go:build !purego\n")
 
-			if err := arm64.GenerateF31Ext(asmFile); err != nil {
-				asmFile.Close()
+			if err := arm64.GenerateF31Ext(asmFileArm64, F.Q[0]); err != nil {
+				asmFileArm64.Close()
 				return err
 			}
-			asmFile.Close()
+			asmFileArm64.Close()
 		}
 	}
 
