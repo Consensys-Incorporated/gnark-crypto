@@ -327,29 +327,33 @@ func (z *E6) Mul(x, y *E6) *E6 {
 	b4 := uint64(y.B2.A0[0])
 	b5 := uint64(y.B2.A1[0])
 
+	// Partial sums shared between c0.re/c0.im and c1.re/c1.im: each one
+	// is reduced once and reused, instead of being re-split per coordinate.
+	s24 := montReduceLazy(a2*b4 + a4*b2)
+	s25 := montReduceLazy(a2*b5 + a3*b4)
+	s43 := montReduceLazy(a4*b3 + a5*b2)
+	s35 := montReduceLazy(a3*b5 + a5*b3)
+	s44 := montReduceLazy(a4 * b4)
+	s45 := montReduceLazy(a4*b5 + a5*b4)
+	s55 := montReduceLazy(a5 * b5)
+
 	// c0.re = (a0·b0 + a2·b4 + a4·b2) + α·(a1·b1 + a2·b5 + a3·b4 + a3·b5 + a4·b3 + a5·b2 + a5·b3)
-	r := montReduceLazy(a0*b0+a2*b4) + montReduceLazy(a4*b2)
-	rA := montReduceLazy(a1*b1+a2*b5) + montReduceLazy(a3*b4+a3*b5)
-	rA += montReduceLazy(a4*b3+a5*b2) + montReduceLazy(a5*b3)
+	r := montReduceLazy(a0*b0) + s24
+	rA := montReduceLazy(a1*b1) + s25 + s43 + s35
 	z.B0.A0[0] = reduceSmall(r + 11*rA)
 
 	// c0.im = (a0·b1 + a1·b0 + a2·b4 + a2·b5 + a3·b4 + a4·b2 + a4·b3 + a5·b2) + α·(a3·b5 + a5·b3)
-	r = montReduceLazy(a0*b1+a1*b0) + montReduceLazy(a2*b4+a2*b5)
-	r += montReduceLazy(a3*b4+a4*b2) + montReduceLazy(a4*b3+a5*b2)
-	rA = montReduceLazy(a3*b5 + a5*b3)
-	z.B0.A1[0] = reduceSmall(r + 11*rA)
+	r = montReduceLazy(a0*b1+a1*b0) + s24 + s25 + s43
+	z.B0.A1[0] = reduceSmall(r + 11*s35)
 
 	// c1.re = (a0·b2 + a2·b0 + a4·b4) + α·(a1·b3 + a3·b1 + a4·b5 + a5·b4 + a5·b5)
-	r = montReduceLazy(a0*b2+a2*b0) + montReduceLazy(a4*b4)
-	rA = montReduceLazy(a1*b3+a3*b1) + montReduceLazy(a4*b5+a5*b4)
-	rA += montReduceLazy(a5 * b5)
+	r = montReduceLazy(a0*b2+a2*b0) + s44
+	rA = montReduceLazy(a1*b3+a3*b1) + s45 + s55
 	z.B1.A0[0] = reduceSmall(r + 11*rA)
 
 	// c1.im = (a0·b3 + a1·b2 + a2·b1 + a3·b0 + a4·b4 + a4·b5 + a5·b4) + α·(a5·b5)
-	r = montReduceLazy(a0*b3+a1*b2) + montReduceLazy(a2*b1+a3*b0)
-	r += montReduceLazy(a4*b4+a4*b5) + montReduceLazy(a5*b4)
-	rA = montReduceLazy(a5 * b5)
-	z.B1.A1[0] = reduceSmall(r + 11*rA)
+	r = montReduceLazy(a0*b3+a1*b2) + montReduceLazy(a2*b1+a3*b0) + s44 + s45
+	z.B1.A1[0] = reduceSmall(r + 11*s55)
 
 	// c2.re = (a0·b4 + a2·b2 + a4·b0) + α·(a1·b5 + a3·b3 + a5·b1)
 	r = montReduceLazy(a0*b4+a2*b2) + montReduceLazy(a4*b0)
@@ -418,29 +422,35 @@ func (z *E6) Square(x *E6) *E6 {
 	p35 := a3 * a5
 	p45 := a4 * a5
 
+	// Doubled cross-terms and squares shared between c0.re/c0.im and
+	// c1.re/c1.im: each one is reduced once and reused.
+	m24 := montReduceLazy(p24 + p24)
+	// p25+p34 is already at the 2·(q-1)² input bound, so double after the
+	// reduction (m25 < 4q; all accumulators stay far below 2⁶⁴).
+	m25 := montReduceLazy(p25 + p34)
+	m25 += m25
+	m35 := montReduceLazy(p35 + p35)
+	m44 := montReduceLazy(a4 * a4)
+	m45 := montReduceLazy(p45 + p45)
+	m55 := montReduceLazy(a5 * a5)
+
 	// c0.re = (a0² + 2·a2·a4) + α·(a1² + 2·a2·a5 + 2·a3·a4 + 2·a3·a5)
-	r := montReduceLazy(a0*a0+p24) + montReduceLazy(p24)
-	rA := montReduceLazy(a1*a1+p25) + montReduceLazy(p25+p34)
-	rA += montReduceLazy(p34+p35) + montReduceLazy(p35)
+	r := montReduceLazy(a0*a0) + m24
+	rA := montReduceLazy(a1*a1) + m25 + m35
 	z.B0.A0[0] = reduceSmall(r + 11*rA)
 
 	// c0.im = (2·a0·a1 + 2·a2·a4 + 2·a2·a5 + 2·a3·a4) + α·(2·a3·a5)
-	r = montReduceLazy(p01+p01) + montReduceLazy(p24+p24)
-	r += montReduceLazy(p25+p25) + montReduceLazy(p34+p34)
-	rA = montReduceLazy(p35 + p35)
-	z.B0.A1[0] = reduceSmall(r + 11*rA)
+	r = montReduceLazy(p01+p01) + m24 + m25
+	z.B0.A1[0] = reduceSmall(r + 11*m35)
 
 	// c1.re = (2·a0·a2 + a4²) + α·(2·a1·a3 + 2·a4·a5 + a5²)
-	r = montReduceLazy(p02+p02) + montReduceLazy(a4*a4)
-	rA = montReduceLazy(p13+p13) + montReduceLazy(p45+p45)
-	rA += montReduceLazy(a5 * a5)
+	r = montReduceLazy(p02+p02) + m44
+	rA = montReduceLazy(p13+p13) + m45 + m55
 	z.B1.A0[0] = reduceSmall(r + 11*rA)
 
 	// c1.im = (2·a0·a3 + 2·a1·a2 + a4² + 2·a4·a5) + α·(a5²)
-	r = montReduceLazy(p03+p03) + montReduceLazy(p12+p12)
-	r += montReduceLazy(a4*a4+p45) + montReduceLazy(p45)
-	rA = montReduceLazy(a5 * a5)
-	z.B1.A1[0] = reduceSmall(r + 11*rA)
+	r = montReduceLazy(p03+p03) + montReduceLazy(p12+p12) + m44 + m45
+	z.B1.A1[0] = reduceSmall(r + 11*m55)
 
 	// c2.re = (2·a0·a4 + a2²) + α·(2·a1·a5 + a3²)
 	r = montReduceLazy(p04+p04) + montReduceLazy(a2*a2)
