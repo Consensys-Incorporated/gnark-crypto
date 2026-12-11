@@ -191,6 +191,78 @@ func TestE6Ops(t *testing.T) {
 	properties.TestingRun(t, gopter.ConsoleReporter(false))
 }
 
+// e6MulTowerReference computes x*y with E2 arithmetic over the tower
+// E6 = E2[v]/(v³-(u+1)); it is independent of the inlined E6.Mul/Square.
+func e6MulTowerReference(x, y *E6) E6 {
+	var t0, t1, t2, s E2
+	var res E6
+	t0.Mul(&x.B0, &y.B0)
+	t1.Mul(&x.B1, &y.B1)
+	t2.Mul(&x.B2, &y.B2)
+
+	// c0 = x0·y0 + ξ·(x1·y2 + x2·y1)
+	res.B0.Mul(&x.B1, &y.B2)
+	s.Mul(&x.B2, &y.B1)
+	res.B0.Add(&res.B0, &s).MulByCubicNonResidue(&res.B0).Add(&res.B0, &t0)
+
+	// c1 = x0·y1 + x1·y0 + ξ·x2·y2
+	res.B1.Mul(&x.B0, &y.B1)
+	s.Mul(&x.B1, &y.B0)
+	res.B1.Add(&res.B1, &s)
+	s.MulByCubicNonResidue(&t2)
+	res.B1.Add(&res.B1, &s)
+
+	// c2 = x0·y2 + x1·y1 + x2·y0
+	res.B2.Mul(&x.B0, &y.B2)
+	s.Mul(&x.B2, &y.B0)
+	res.B2.Add(&res.B2, &s).Add(&res.B2, &t1)
+	return res
+}
+
+func TestE6MulSquareTowerReference(t *testing.T) {
+	setLimbs := func(z *E6, v [6]uint32) {
+		z.B0.A0[0], z.B0.A1[0] = v[0], v[1]
+		z.B1.A0[0], z.B1.A1[0] = v[2], v[3]
+		z.B2.A0[0], z.B2.A1[0] = v[4], v[5]
+	}
+
+	// every combination of {0, 1, q-1} in each limb (raw Montgomery words),
+	// which covers the largest intermediate sums of the lazy reductions.
+	corners := [3]uint32{0, 1, q - 1}
+	var inputs []E6
+	for i := 0; i < 729; i++ {
+		var v [6]uint32
+		for j, k := 0, i; j < 6; j, k = j+1, k/3 {
+			v[j] = corners[k%3]
+		}
+		var z E6
+		setLimbs(&z, v)
+		inputs = append(inputs, z)
+	}
+	for i := 0; i < 64; i++ {
+		var z E6
+		if _, err := z.SetRandom(); err != nil {
+			t.Fatal(err)
+		}
+		inputs = append(inputs, z)
+	}
+
+	for i := range inputs {
+		x := &inputs[i]
+		var sq E6
+		sq.Square(x)
+		expected := e6MulTowerReference(x, x)
+		require.True(t, sq.Equal(&expected), "Square mismatch for %v", x)
+		for j := range inputs {
+			y := &inputs[j]
+			var got E6
+			got.Mul(x, y)
+			expected = e6MulTowerReference(x, y)
+			require.True(t, got.Equal(&expected), "Mul mismatch for %v * %v", x, y)
+		}
+	}
+}
+
 func TestE6Exp(t *testing.T) {
 	parameters := gopter.DefaultTestParameters()
 	parameters.MinSuccessfulTests = 100
