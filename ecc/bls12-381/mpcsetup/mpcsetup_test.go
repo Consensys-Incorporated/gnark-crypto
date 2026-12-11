@@ -21,7 +21,7 @@ func TestContributionPok(t *testing.T) {
 		pokChallenge = "challenge"
 		pokDst       = 1
 	)
-	x0, err := curve.HashToG1([]byte("contribution test"), nil)
+	x0, err := curve.HashToG1([]byte("contribution test"), []byte("mpcsetup test"))
 	require.NoError(t, err)
 	y0, err := curve.RandomOnG2()
 	require.NoError(t, err)
@@ -77,7 +77,7 @@ func TestLinearCombinationsG1(t *testing.T) {
 			A = make([]curve.G1Affine, ends[len(ends)-1])
 			var err error
 			for i := range A {
-				A[i], err = curve.HashToG1([]byte{byte(i)}, nil)
+				A[i], err = curve.HashToG1([]byte{byte(i)}, []byte("mpcsetup test"))
 				require.NoError(t, err)
 			}
 		}

@@ -12,7 +12,6 @@ import (
 	"math/big"
 	"math/bits"
 	"slices"
-
 	"testing"
 
 	"github.com/leanovate/gopter"
@@ -217,6 +216,32 @@ func BenchmarkElementSquare(b *testing.B) {
 	for range b.N {
 		benchResElement.Square(&benchResElement)
 	}
+}
+
+// BenchmarkElementInverseRandom cycles through many inputs: with a single fixed input
+// the branch predictor learns the whole run, which is not representative.
+func BenchmarkElementInverseRandom(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	b.ResetTimer()
+	for i := range b.N {
+		benchResElement.Inverse(&x[i%len(x)])
+	}
+}
+
+func BenchmarkElementLegendre(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	var r int
+	b.ResetTimer()
+	for i := range b.N {
+		r += x[i%len(x)].Legendre()
+	}
+	benchResElement.SetInt64(int64(r))
 }
 
 func BenchmarkElementSqrt(b *testing.B) {
@@ -2632,5 +2657,378 @@ func genElement() gopter.Gen {
 		a := genRandomFq(genParams)
 		genResult := gopter.NewGenResult(a, gopter.NoShrinker)
 		return genResult
+	}
+}
+
+// bigIntMatchUint64Slice is a test helper to match big.Int words against a uint64 slice
+func bigIntMatchUint64Slice(aInt *big.Int, a []uint64) error {
+
+	words := aInt.Bits()
+
+	const steps = 64 / bits.UintSize
+	const filter uint64 = 0xFFFFFFFFFFFFFFFF >> (64 - bits.UintSize)
+	for i := range len(a) * steps {
+
+		var wI big.Word
+
+		if i < len(words) {
+			wI = words[i]
+		}
+
+		aI := a[i/steps] >> ((i * bits.UintSize) % 64)
+		aI &= filter
+
+		if uint64(wI) != aI {
+			return fmt.Errorf("bignum mismatch: disagreement on word %d: %x ≠ %x; %d ≠ %d", i, uint64(wI), aI, uint64(wI), aI)
+		}
+	}
+
+	return nil
+}
+
+func TestElement0Inverse(t *testing.T) {
+	var x Element
+	x.Inverse(&x)
+	if !x.IsZero() {
+		t.Fail()
+	}
+}
+
+func TestElementBinGCDConstants(t *testing.T) {
+	q := Modulus()
+	// R³ mod q
+	r3 := new(big.Int).Lsh(big.NewInt(1), 3*64*Limbs)
+	r3.Mod(r3, q)
+	if err := bigIntMatchUint64Slice(r3, binGCDR3[:]); err != nil {
+		t.Fatal("binGCDR3 ≠ R³ mod q:", err)
+	}
+	// enough rounds for the 2·Bits - 1 steps of the binary GCD [P20], Bits the size of q
+	if q.BitLen() != Bits || binGCDMaxRounds*binGCDRound < 2*Bits-1 {
+		t.Fatal("binGCDMaxRounds")
+	}
+}
+
+// binElementInputs calls check on x set to 0, small values and their negations, ±2ⁱ,
+// extreme Montgomery words, and n random values.
+func binElementInputs(x *Element, n int, check func()) {
+	x.SetZero()
+	check()
+	for v := range uint64(2000) {
+		x.SetUint64(v)
+		check()
+		x.Neg(x)
+		check()
+	}
+	for i := range Bits {
+		x.SetBigInt(new(big.Int).Lsh(big.NewInt(1), uint(i)))
+		check()
+		x.Neg(x)
+		check()
+	}
+	for v := range uint64(64) {
+		*x = Element{v}
+		check()
+		*x = qElement
+		var borrow uint64
+		x[0], borrow = bits.Sub64(x[0], v+1, 0)
+		for j := 1; j < Limbs; j++ {
+			x[j], borrow = bits.Sub64(x[j], 0, borrow)
+		}
+		check()
+		for j := range Limbs - 1 {
+			x[j] = ^uint64(0)
+		}
+		x[Limbs-1] = qElement[Limbs-1] - 1
+		x[0] -= v
+		check()
+	}
+	for range n {
+		x.MustSetRandom()
+		check()
+	}
+}
+
+func TestElementInverseBinGCD(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	q := Modulus()
+	var x, z, y Element
+	var xb, want, got big.Int
+	binElementInputs(&x, n, func() {
+		t.Helper()
+		z.Inverse(&x)
+		x.BigInt(&xb)
+		z.BigInt(&got)
+		if xb.Sign() == 0 {
+			want.SetUint64(0)
+		} else {
+			want.ModInverse(&xb, q)
+		}
+		if got.Cmp(&want) != 0 {
+			t.Fatalf("x=%s: Inverse %s, want %s", xb.String(), got.String(), want.String())
+		}
+		// in place
+		y = x
+		y.Inverse(&y)
+		if !y.Equal(&z) {
+			t.Fatalf("x=%s: in-place Inverse differs", xb.String())
+		}
+	})
+}
+
+func TestElementLegendreBinGCD(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	q := Modulus()
+	var x, s Element
+	var xb big.Int
+	binElementInputs(&x, n, func() {
+		t.Helper()
+		x.BigInt(&xb)
+		if got, want := x.Legendre(), big.Jacobi(&xb, q); got != want {
+			t.Fatalf("x=%s: Legendre %d, want %d", xb.String(), got, want)
+		}
+		// squares
+		s.Square(&x)
+		if !x.IsZero() && s.Legendre() != 1 {
+			t.Fatalf("x²=%s: Legendre %d", s.String(), s.Legendre())
+		}
+	})
+}
+
+// TestElementBinGCDApplyUV checks binGCDApplyUV on extreme factors, with
+// |f₀| + |g₀| = |f₁| + |g₁| = 2²ˢ and mostly negative entries, and u, v in (-2q, q): the
+// result must be exact and stay in (-2q, q) (the accumulators must not overflow).
+func TestElementBinGCDApplyUV(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	const s = 2 * binGCDRound
+	q := Modulus()
+	inv := new(big.Int).ModInverse(new(big.Int).Lsh(big.NewInt(1), s), q)
+	wrap := new(big.Int).Lsh(big.NewInt(1), 64*(Limbs+1))
+	lo, three := new(big.Int).Neg(new(big.Int).Lsh(q, 1)), new(big.Int).Mul(q, big.NewInt(3))
+	toWords := func(x *big.Int) (w [Limbs + 1]uint64) {
+		y := new(big.Int).Mod(x, wrap)
+		for i := range w {
+			w[i] = new(big.Int).Rsh(y, uint(64*i)).Uint64()
+		}
+		return
+	}
+	fromWords := func(w *[Limbs + 1]uint64) *big.Int {
+		r := new(big.Int)
+		for i := Limbs; i >= 0; i-- {
+			r.Lsh(r, 64).Or(r, new(big.Int).SetUint64(w[i]))
+		}
+		if int64(w[Limbs]) < 0 {
+			r.Sub(r, wrap)
+		}
+		return r
+	}
+	random := func() *big.Int { // in (-2q, q)
+		r, err := rand.Int(rand.Reader, three)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.Add(r, lo).Add(r, big.NewInt(1))
+	}
+	const full = int64(1) << s
+	for i := range n {
+		var x Element
+		x.MustSetRandom()
+		a, b := int64(x[0])&(full-1), int64(x[1])&(full-1)
+		m := [4]int64{-a, -(full - a), -b, -(full - b)}
+		if i&1 == 1 {
+			m[0], m[2] = a, b
+		}
+		U, V := random(), random()
+		u, v := toWords(U), toWords(V)
+		binGCDApplyUV(&u, &v, &m)
+		for k, got := range []*big.Int{fromWords(&u), fromWords(&v)} {
+			want := new(big.Int).Mul(big.NewInt(m[2*k]), U)
+			want.Add(want, new(big.Int).Mul(big.NewInt(m[2*k+1]), V))
+			want.Mul(want, inv).Mod(want, q)
+			if got.Cmp(lo) <= 0 || got.Cmp(q) >= 0 {
+				t.Fatalf("m=%v: result out of (-2q, q)", m)
+			}
+			if got.Mod(got, q).Cmp(want) != 0 {
+				t.Fatalf("m=%v: wrong result", m)
+			}
+		}
+	}
+}
+
+// cubicResidueSymbolRef computes the cubic residue symbol from x^((q-1)/3) with math/big,
+// independently of the generated constants (except ω, which is checked separately).
+func cubicResidueSymbolRef(t *testing.T, x *Element) int {
+	var xb, e, y, omega, omega2 big.Int
+	x.BigInt(&xb)
+	if xb.Sign() == 0 {
+		return -1
+	}
+	q := Modulus()
+	e.Sub(q, big.NewInt(1)).Div(&e, big.NewInt(3))
+	y.Exp(&xb, &e, q)
+	omega.SetString("80768483248157236106747038522432628956378793144262492973261479290122044592944", 10)
+	omega2.Mul(&omega, &omega).Mod(&omega2, q)
+	switch {
+	case y.Cmp(big.NewInt(1)) == 0:
+		return 0
+	case y.Cmp(&omega) == 0:
+		return 1
+	case y.Cmp(&omega2) == 0:
+		return 2
+	}
+	t.Fatalf("x^((q-1)/3) is not a cube root of unity")
+	return -1
+}
+
+func TestElementCubicResidueSymbolConstants(t *testing.T) {
+	q := Modulus()
+	var a, b, n, r, omega big.Int
+	a.SetString("-317617609122772607161398043331774299066", 10)
+	b.SetString("41519376161412841734265458740674697289", 10)
+	// N(β) = a² - ab + b² = q
+	n.Mul(&a, &a).Add(&n, r.Mul(&b, &b)).Sub(&n, r.Mul(&a, &b))
+	if n.Cmp(q) != 0 {
+		t.Fatal("N(β) ≠ q")
+	}
+	// β is primary, with the sign chosen so b > 0.
+	if b.Sign() <= 0 || r.Mod(&b, big.NewInt(3)).Sign() != 0 || r.Mod(&a, big.NewInt(3)).Sign() == 0 {
+		t.Fatal("expected primary β with positive b")
+	}
+	// ω = -a/b, ω² + ω + 1 = 0
+	omega.ModInverse(&b, q).Mul(&omega, &a).Neg(&omega).Mod(&omega, q)
+	var w, w2, one Element
+	w.SetBigInt(&omega)
+	if !w.Equal(&cubicOmega) {
+		t.Fatal("cubicOmega ≠ -a/b")
+	}
+	one.SetOne()
+	w2.Square(&w).Add(&w2, &w).Add(&w2, &one)
+	if !w2.IsZero() {
+		t.Fatal("ω² + ω + 1 ≠ 0")
+	}
+	// two's complement constants
+	toBig := func(x cubicInt) *big.Int {
+		var r big.Int
+		neg := int64(x[len(x)-1]) < 0
+		if neg {
+			x = x.neg()
+		}
+		for i := len(x) - 1; i >= 0; i-- {
+			r.Lsh(&r, 64).Or(&r, new(big.Int).SetUint64(x[i]))
+		}
+		if neg {
+			r.Neg(&r)
+		}
+		return &r
+	}
+	if toBig(cubicBetaA).Cmp(&a) != 0 || toBig(cubicBetaB).Cmp(&b) != 0 || toBig(cubicBetaAMinusB).Cmp(r.Sub(&a, &b)) != 0 {
+		t.Fatal("β constants mismatch")
+	}
+}
+
+func TestElementCubicResidueSymbol(t *testing.T) {
+	t.Parallel()
+	n := 100000
+	if testing.Short() {
+		n = 5000
+	}
+	var x Element
+	check := func() {
+		t.Helper()
+		if got, want := x.CubicResidueSymbol(), cubicResidueSymbolRef(t, &x); got != want {
+			t.Fatalf("x=%s: CubicResidueSymbol %d, reference %d", x.String(), got, want)
+		}
+	}
+	for v := range uint64(2000) { // small inputs, and their negations (close to q)
+		x.SetUint64(v)
+		check()
+		x.Neg(&x)
+		check()
+	}
+	for i := range 1000 { // structured inputs
+		x.SetUint64(uint64(1) << (uint(i) % 64))
+		x.Mul(&x, new(Element).SetUint64(uint64(i)))
+		check()
+	}
+	// many factors λ = 1-ω (3 = -ω²λ²): z = ±3ʲ·v, and 3ʲ·random
+	var three, r Element
+	three.SetUint64(3)
+	for v := range uint64(30) {
+		x.SetUint64(v + 1)
+		r.MustSetRandom()
+		for range 2 * Bits / 3 {
+			check()
+			x.Neg(&x)
+			check()
+			x.Mul(&x, &three)
+			r.Mul(&r, &three)
+			x, r = r, x
+			check()
+			x, r = r, x
+		}
+	}
+	for range n {
+		x.MustSetRandom()
+		check()
+	}
+}
+
+func TestElementCubicResidueSymbolProperties(t *testing.T) {
+	t.Parallel()
+	var x, y, xy, x3 Element
+	for range 2000 {
+		x.MustSetRandom()
+		y.MustSetRandom()
+		if x.IsZero() || y.IsZero() {
+			continue // the exponents add only for nonzero inputs
+		}
+		xy.Mul(&x, &y)
+		if (x.CubicResidueSymbol()+y.CubicResidueSymbol())%3 != xy.CubicResidueSymbol() {
+			t.Fatal("χ(xy) ≠ χ(x)χ(y)")
+		}
+		x3.Cube(&x)
+		if x3.CubicResidueSymbol() != 0 {
+			t.Fatal("x³ is not a cube")
+		}
+		if x.cubicResidueSymbolExp() != x.CubicResidueSymbol() {
+			t.Fatal("cubicResidueSymbolExp ≠ CubicResidueSymbol")
+		}
+	}
+	x.SetZero()
+	if x.CubicResidueSymbol() != -1 || x.cubicResidueSymbolExp() != -1 {
+		t.Fatal("the symbol of 0 is not -1")
+	}
+}
+
+func BenchmarkElementCubicResidueSymbol(b *testing.B) {
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+	}
+	for _, bench := range []struct {
+		name   string
+		symbol func(*Element) int
+	}{
+		{"jump", (*Element).CubicResidueSymbol},
+		{"exp", (*Element).cubicResidueSymbolExp},
+	} {
+		b.Run(bench.name, func(b *testing.B) {
+			var r int
+			for i := range b.N {
+				r += bench.symbol(&x[i%len(x)])
+			}
+			benchResElement.SetInt64(int64(r))
+		})
 	}
 }

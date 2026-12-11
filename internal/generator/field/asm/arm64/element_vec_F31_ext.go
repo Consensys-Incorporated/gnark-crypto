@@ -64,8 +64,6 @@ const (
 	vMu = arm64.V1 // q⁻¹ mod 2³² broadcast
 )
 
-func vreg(i int) arm64.VectorRegister { return arm64.VectorRegister(fmt.Sprintf("V%d", i)) }
-
 func (g *e6Neon) resetRegs() {
 	for i := range g.free {
 		g.free[i] = i >= 2

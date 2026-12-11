@@ -306,3 +306,72 @@ type hashTestCase struct {
 
 var encodeTo{{$CurveTitle}}Vector encodeTestVector
 var hashTo{{$CurveTitle}}Vector hashTestVector
+{{if $isogenyNeeded}}
+func TestHashTo{{$CurveTitle}}Isogeny(t *testing.T) {
+	dst := []byte("HashTo{{$CurveTitle}} isogeny regression")
+	for _, msg := range [][]byte{nil, []byte("abc"), make([]byte, 512)} {
+		u, err := fp.Hash(msg, dst, 2 * {{$TowerDegree}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		u0, u1 := {{$CurveName}}CoordAt(u, 0), {{$CurveName}}CoordAt(u, 1)
+		p, q := MapToCurve{{$CurveIndex}}(&u0), MapToCurve{{$CurveIndex}}(&u1)
+		hash_to_curve.{{$CurveTitle}}Isogeny(&p.X, &p.Y)
+		hash_to_curve.{{$CurveTitle}}Isogeny(&q.X, &q.Y)
+		var want {{$CurveTitle}}Affine
+		want.Add(&p, &q)
+		{{- if .Point.CofactorCleaning}}
+		want.ClearCofactor(&want)
+		{{- end}}
+
+		got, err := HashTo{{$CurveTitle}}(msg, dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Equal(&want) {
+			t.Fatalf("HashTo{{$CurveTitle}} disagrees with mapping before addition for message length %d", len(msg))
+		}
+	}
+}
+
+func TestAddOnE{{$CurveIndex}}Prime(t *testing.T) {
+	var u {{$CoordType}}
+	u.SetOne()
+	p := MapToCurve{{$CurveIndex}}(&u)
+	u.Double(&u)
+	q := MapToCurve{{$CurveIndex}}(&u)
+	var neg, infinity {{$CurveTitle}}Affine
+	neg.Neg(&p)
+
+	image := func(p {{$CurveTitle}}Affine) {{$CurveTitle}}Affine {
+		if !p.IsInfinity() {
+			hash_to_curve.{{$CurveTitle}}Isogeny(&p.X, &p.Y)
+		}
+		return p
+	}
+	for _, pair := range [][2]{{$CurveTitle}}Affine{
+		{p, q}, {p, p}, {p, neg}, {p, infinity}, {infinity, p}, {infinity, infinity},
+	} {
+		sum := addOnE{{$CurveIndex}}Prime(&pair[0], &pair[1])
+		got := image(sum)
+		x, y := image(pair[0]), image(pair[1])
+		var want {{$CurveTitle}}Affine
+		want.Add(&x, &y)
+		if !got.Equal(&want) {
+			t.Fatalf("isogeny did not preserve sum of %v and %v", pair[0], pair[1])
+		}
+	}
+	{{- if eq (len .Isogeny.XMap.Den) 1}}
+
+	// The kernel of the 2-isogeny contains the point (-XDen[0], 0).
+	var torsion {{$CurveTitle}}Affine
+	torsion.X.Neg(&hash_to_curve.{{$CurveTitle}}IsogenyMap()[1][0])
+	if torsion.IsInfinity() || !isOnE{{$CurveIndex}}Prime(torsion) {
+		t.Fatal("invalid 2-torsion test point")
+	}
+	if sum := addOnE{{$CurveIndex}}Prime(&torsion, &torsion); !sum.IsInfinity() {
+		t.Fatal("doubling a 2-torsion point must give infinity")
+	}
+	{{- end}}
+}
+{{end}}

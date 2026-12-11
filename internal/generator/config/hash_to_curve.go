@@ -226,6 +226,7 @@ type RationalPolynomialInfo struct {
 }
 
 type HashSuiteInfo struct {
+	RFC9380 bool // Generate the additional, explicitly named suite.
 	//Isogeny to original curve
 	Isogeny *IsogenyInfo //pointer so it's nullable.
 

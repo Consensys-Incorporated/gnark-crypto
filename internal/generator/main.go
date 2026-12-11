@@ -207,6 +207,7 @@ func main() {
 			// generate G1, G2, multiExp, marshal, ...
 			if conf.GenerateECC() {
 				assertNoError(ecc.Generate(conf, curveDir, gen))
+				assertNoError(hash_to_curve.GenerateSwiftEC(conf, curveDir))
 			}
 
 			// field suite: mimc, polynomial, poseidon2, hash_to_field

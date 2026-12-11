@@ -6,6 +6,8 @@
 package bls12381
 
 import (
+	"errors"
+
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/hash_to_curve"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/internal/fptower"
@@ -23,9 +25,13 @@ func MapToG2(u fptower.E2) G2Affine {
 // EncodeToG2 hashes a message to a point on the G2 curve using the SSWU map.
 // It is faster than [HashToG2], but the result is not uniformly distributed. Unsuitable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func EncodeToG2(msg, dst []byte) (G2Affine, error) {
+	if len(dst) == 0 {
+		return G2Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 
 	var res G2Affine
 	u, err := fp.Hash(msg, dst, 2)
@@ -47,9 +53,13 @@ func EncodeToG2(msg, dst []byte) (G2Affine, error) {
 // HashToG2 hashes a message to a point on the G2 curve using the SSWU map.
 // Slower than [EncodeToG2], but usable as a random oracle.
 // dst stands for "domain separation tag", a string unique to the construction using the hash function.
+// dst must contain 1 to 255 bytes. For longer tags, apply RFC 9380 section 5.3.3 first.
 //
 // See https://www.rfc-editor.org/rfc/rfc9380.html#roadmap
 func HashToG2(msg, dst []byte) (G2Affine, error) {
+	if len(dst) == 0 {
+		return G2Affine{}, errors.New("empty hash-to-curve domain separation tag")
+	}
 	u, err := fp.Hash(msg, dst, 2*2)
 	if err != nil {
 		return G2Affine{}, err
@@ -64,17 +74,13 @@ func HashToG2(msg, dst []byte) (G2Affine, error) {
 		A1: u[2+1],
 	})
 
-	//TODO (perf): Add in E' first, then apply isogeny
-	hash_to_curve.G2Isogeny(&Q0.X, &Q0.Y)
+	Q1 = addOnE2Prime(&Q0, &Q1)
+	if Q1.IsInfinity() {
+		return Q1, nil
+	}
 	hash_to_curve.G2Isogeny(&Q1.X, &Q1.Y)
+	Q1.ClearCofactor(&Q1)
 
-	var _Q0, _Q1 G2Jac
-	_Q0.FromAffine(&Q0)
-	_Q1.FromAffine(&Q1).AddAssign(&_Q0)
-
-	_Q1.ClearCofactor(&_Q1)
-
-	Q1.FromJacobian(&_Q1)
 	return Q1, nil
 }
 
@@ -147,4 +153,36 @@ func MapToCurve2(u *fptower.E2) G2Affine {
 	x.Div(&x, &tv4) // 25.   x = x / tv4
 
 	return G2Affine{x, y}
+}
+
+// addOnE2Prime adds points before applying the isogeny (RFC 9380 §6.6.3).
+// Doubling uses the auxiliary curve's coefficient A'.
+func addOnE2Prime(p, q *G2Affine) G2Affine {
+	if p.IsInfinity() {
+		return *q
+	}
+	if q.IsInfinity() {
+		return *p
+	}
+
+	var num, den, slope fptower.E2
+	if p.X.Equal(&q.X) {
+		if !p.Y.Equal(&q.Y) || p.Y.IsZero() {
+			return G2Affine{}
+		}
+		a, _ := hash_to_curve.G2SSWUIsogenyCurveCoefficients()
+		num.Square(&p.X)
+		den.Double(&num)
+		num.Add(&num, &den).Add(&num, &a)
+		den.Double(&p.Y)
+	} else {
+		num.Sub(&q.Y, &p.Y)
+		den.Sub(&q.X, &p.X)
+	}
+	slope.Div(&num, &den)
+
+	var r G2Affine
+	r.X.Square(&slope).Sub(&r.X, &p.X).Sub(&r.X, &q.X)
+	r.Y.Sub(&p.X, &r.X).Mul(&r.Y, &slope).Sub(&r.Y, &p.Y)
+	return r
 }
