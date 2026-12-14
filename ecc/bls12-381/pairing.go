@@ -24,6 +24,12 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
+	// Amortize the 68 affine inversions only on large products.
+	if len(P) >= 10 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return FinalExponentiation(&f), nil
+		}
+	}
 	f, err := MillerLoop(P, Q)
 	if err != nil {
 		return GT{}, err
@@ -96,6 +102,80 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	result.Mul(&result, &t[1])
 
 	return result
+}
+
+// millerLoopAffine batches all slopes in a column. Its normalized result
+// agrees with MillerLoop only after final exponentiation. A zero denominator
+// (including infinity) requests the projective path for the whole product.
+func millerLoopAffine(P []G1Affine, Q []G2Affine) (GT, bool) {
+	n := len(P)
+	y := make([]fp.Element, n)
+	for k := range P {
+		if P[k].IsInfinity() || Q[k].IsInfinity() {
+			return GT{}, false
+		}
+		y[k].Double(&P[k].Y)
+	}
+	y = fp.BatchInvert(y)
+	x := make([]fp.Element, n)
+	for k := range x {
+		x[k].Mul(&P[k].X, &y[k]).Neg(&x[k])
+	}
+	r := append([]G2Affine(nil), Q...)
+	den := make([]E2, n)
+	prefix := make([]E2, n)
+	var f GT
+	f.SetOne()
+	for i := len(LoopCounter) - 2; i >= 0; i-- {
+		f.Square(&f)
+		for j := 0; j <= int(LoopCounter[i]); j++ {
+			// Montgomery's trick: one inversion for every doubling or addition column.
+			var acc E2
+			acc.SetOne()
+			for k := range r {
+				if j == 0 {
+					den[k].Double(&r[k].Y)
+				} else {
+					den[k].Sub(&r[k].X, &Q[k].X)
+				}
+				prefix[k] = acc
+				acc.Mul(&acc, &den[k])
+			}
+			if acc.IsZero() {
+				return GT{}, false
+			}
+			acc.Inverse(&acc)
+			for k := n - 1; k >= 0; k-- {
+				var inv, slope, intercept, c0, c1 E2
+				inv.Mul(&acc, &prefix[k])
+				acc.Mul(&acc, &den[k])
+				p := &r[k]
+				q := p
+				if j == 0 {
+					var xx E2
+					xx.Square(&p.X)
+					slope.Double(&xx).Add(&slope, &xx)
+				} else {
+					q = &Q[k]
+					slope.Sub(&p.Y, &q.Y)
+				}
+				slope.Mul(&slope, &inv)
+				intercept.Mul(&slope, &p.X).Sub(&intercept, &p.Y)
+				// Reuse the line intercept for y' = intercept - slope*x'.
+				if i != 0 {
+					var next E2
+					next.Square(&slope).Sub(&next, &p.X).Sub(&next, &q.X)
+					p.X = next
+					p.Y.Mul(&next, &slope).Sub(&intercept, &p.Y)
+				}
+				c0.MulByElement(&intercept, &y[k])
+				c1.MulByElement(&slope, &x[k])
+				f.MulBy01Half(&c0, &c1)
+			}
+		}
+	}
+	f.Conjugate(&f)
+	return f, true
 }
 
 // MillerLoop computes the multi-Miller loop
