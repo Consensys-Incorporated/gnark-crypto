@@ -308,14 +308,10 @@ func (x *E12) MulBy12(b1, b2 *E4) *E12 {
 	c0.Sub(&c0, &t1)
 	c0.Sub(&c0, &t2)
 	c0.MulByNonResidue(&c0)
-	c1.Add(&x.C0, &x.C1)
-	c1.Mul(&c1, b1)
-	c1.Sub(&c1, &t1)
+	c1.Mul(&x.C0, b1)
 	tmp.MulByNonResidue(&t2)
 	c1.Add(&c1, &tmp)
-	tmp.Add(&x.C0, &x.C2)
-	c2.Mul(b2, &tmp)
-	c2.Sub(&c2, &t2)
+	c2.Mul(b2, &x.C0)
 	c2.Add(&c2, &t1)
 
 	x.C0 = c0
@@ -333,15 +329,11 @@ func (z *E12) MulBy01(c0, c1 *E4) *E12 {
 	a.Mul(&z.C0, c0)
 	b.Mul(&z.C1, c1)
 
-	tmp.Add(&z.C1, &z.C2)
-	t0.Mul(c1, &tmp)
-	t0.Sub(&t0, &b)
+	t0.Mul(c1, &z.C2)
 	t0.MulByNonResidue(&t0)
 	t0.Add(&t0, &a)
 
-	tmp.Add(&z.C0, &z.C2)
-	t2.Mul(c0, &tmp)
-	t2.Sub(&t2, &a)
+	t2.Mul(c0, &z.C2)
 	t2.Add(&t2, &b)
 
 	t1.Add(c0, c1)
@@ -370,17 +362,13 @@ func (z *E12) MulByE2(x *E12, y *E4) *E12 {
 // MulBy1 multiplication of E12 by sparse element (0, c1, 0)
 func (z *E12) MulBy1(c1 *E4) *E12 {
 
-	var b, tmp, t0, t1 E4
+	var b, t0, t1 E4
 	b.Mul(&z.C1, c1)
 
-	tmp.Add(&z.C1, &z.C2)
-	t0.Mul(c1, &tmp)
-	t0.Sub(&t0, &b)
+	t0.Mul(c1, &z.C2)
 	t0.MulByNonResidue(&t0)
 
-	tmp.Add(&z.C0, &z.C1)
-	t1.Mul(c1, &tmp)
-	t1.Sub(&t1, &b)
+	t1.Mul(c1, &z.C0)
 
 	z.C0.Set(&t0)
 	z.C1.Set(&t1)
