@@ -12,6 +12,33 @@ func (z *E12) nSquareCompressed(n int) {
 	}
 }
 
+// decompressPair recovers two Karabina powers with one inversion.
+func decompressPair(x *[2]E12) {
+	if x[0].C1.B0.IsZero() || x[1].C1.B0.IsZero() {
+		// The alternate g2 denominator and identity are handled by the general routine.
+		BatchDecompressKarabina(x[:])
+		return
+	}
+	var inv E2
+	inv.Mul(&x[0].C1.B0, &x[1].C1.B0)
+	inv.Double(&inv).Double(&inv).Inverse(&inv)
+	for i := range x {
+		a := &x[i]
+		var num, tmp, den E2
+		den.Mul(&inv, &x[1-i].C1.B0)
+		tmp.Square(&a.C0.B1)
+		num.Sub(&tmp, &a.C0.B2).Double(&num).Add(&num, &tmp)
+		tmp.Square(&a.C1.B2).MulByNonResidue(&tmp)
+		a.C1.B1.Add(&num, &tmp).Mul(&a.C1.B1, &den)
+		// g0 = 1 + ξ(2g4² - 3g1g2 + g3g5).
+		tmp.Mul(&a.C0.B1, &a.C0.B2)
+		num.Square(&a.C1.B1).Sub(&num, &tmp).Double(&num).Sub(&num, &tmp)
+		tmp.Mul(&a.C1.B0, &a.C1.B2)
+		num.Add(&num, &tmp).MulByNonResidue(&num)
+		a.C0.B0.SetOne().Add(&a.C0.B0, &num)
+	}
+}
+
 // ExptHalf set z to x^(t/2) in E12 and return z
 // const t/2 uint64 = 7566188111470821376 // negative
 func (z *E12) ExptHalf(x *E12) *E12 {
@@ -22,16 +49,16 @@ func (z *E12) ExptHalf(x *E12) *E12 {
 	t[0].Set(&result)
 	result.nSquareCompressed(32)
 	t[1].Set(&result)
-	batch := BatchDecompressKarabina([]E12{t[0], t[1]})
-	result.Mul(&batch[0], &batch[1])
-	batch[1].nSquare(9)
-	result.Mul(&result, &batch[1])
-	batch[1].nSquare(3)
-	result.Mul(&result, &batch[1])
-	batch[1].nSquare(2)
-	result.Mul(&result, &batch[1])
-	batch[1].CyclotomicSquare(&batch[1])
-	result.Mul(&result, &batch[1])
+	decompressPair(&t)
+	result.Mul(&t[0], &t[1])
+	t[1].nSquare(9)
+	result.Mul(&result, &t[1])
+	t[1].nSquare(3)
+	result.Mul(&result, &t[1])
+	t[1].nSquare(2)
+	result.Mul(&result, &t[1])
+	t[1].CyclotomicSquare(&t[1])
+	result.Mul(&result, &t[1])
 	return z.Conjugate(&result) // because tAbsVal is negative
 }
 
