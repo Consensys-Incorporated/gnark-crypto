@@ -38,3 +38,18 @@ the downloaded integer list.
 | `1fffffffffff…` | `ecc/secp256k1/fr.ExpBySqrtExp` | 275 (246S+29M) | 285 | [secq256k1 Fp Tonelli-Shanks helper](https://www.additionchains.com/LargeChains/Butterfly/secq256k1-fp-sqrt-275-246S.txt) | Neill Clift with OpenAI Codex | `d844cfdba23f2fc1` |
 | `555555555555…` | `ecc/stark-curve/fp.ExpByCbrt2q1o3` | 261 (250S+11M) | 266 | [Stark252 Fp inverse cube-power map](https://www.additionchains.com/LargeChains/ParameterChains/stark252-fp-inv3-261.txt) | Neill Clift’s Crouton and Codex | `3474dfeba7e6024d` |
 | `54aaaaab…` | `field/koalabear.ExpByCbrt2q1o3` | 36 (30S+6M) | 37 | [KoalaBear cube root](https://www.additionchains.com/LargeChains/Sequences/koalabear-root3-36.txt) | Neill Clift (Crouton) | `bcdd075d5b1c2824` |
+
+## Derived chains
+
+The twisted Edwards subgroup checks raise to `(r-1)/4` or `(r-1)/8` where `r`
+is the scalar field modulus of the host pairing curve. With `r-1 = 2^s·t` and
+`h = (t-1)/2` (the Tonelli–Shanks helper exponent above), `(r-1)/2^k = (2h+1)·2^(s-k)`,
+so the chain is the imported helper chain followed by `2h`, `2h+1` and `s-k`
+doublings. Built from the entries above; no separate download.
+
+| exponent | used by | derived | previous | from |
+|---|---|---|---|---|
+| `4aad957a68b2…` | `ecc/bls12-377/twistededwards.expByQuarticExp` | 270 (249S+21M) | 288 | BLS12-377 Fr helper (223) + 2 + 45 |
+| `e7db4ea6533a…` | `ecc/bls12-381/twistededwards.expByOcticExp` | 274 (249S+25M) | 295 | BLS12-381 Fr helper (243) + 2 + 29 |
+| `60c89ce5c263…` | `ecc/bn254/twistededwards.expByOcticExp` | 284 (245S+39M) | 297 | BN254 Fr helper (257) + 2 + 25 |
+| `35c748c2f8a2…1180000000000` | `ecc/bw6-761/twistededwards.expByOcticExp` | 403 (372S+31M) | 431 | BLS12-377 Fp helper (358) + 2 + 43 |

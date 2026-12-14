@@ -30,17 +30,17 @@ func main() {
 		n := chain[len(chain)-1]
 		key := n.Text(16)
 		if strings.TrimSuffix(filepath.Base(f), ".txt") != key {
-			log.Fatalf("%s: last element %s does not match file name", f, key)
+			log.Fatalf("%s: last element %s does not match file name", f, key) // #nosec G706 -- developer tool, arguments come from the command line
 		}
 		p := toProgram(chain)
 		// library-side check
 		ev := p.Evaluate()
 		if ev[len(ev)-1].Cmp(n) != 0 {
-			log.Fatalf("%s: evaluate mismatch", f)
+			log.Fatalf("%s: evaluate mismatch", f) // #nosec G706 -- developer tool
 		}
 		d, a := p.Count()
 		out := filepath.Join(dstDir, key)
-		w, err := os.Create(out)
+		w, err := os.Create(out) // #nosec G703 -- developer tool, destination directory is a command-line argument
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -53,7 +53,7 @@ func main() {
 }
 
 func readChain(f string) []*big.Int {
-	fh, err := os.Open(f)
+	fh, err := os.Open(f) // #nosec G703 -- developer tool, source directory is a command-line argument
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -68,16 +68,16 @@ func readChain(f string) []*big.Int {
 		}
 		v, ok := new(big.Int).SetString(s, 10)
 		if !ok {
-			log.Fatalf("%s: bad line %q", f, s)
+			log.Fatalf("%s: bad line %q", f, s) // #nosec G706 -- developer tool
 		}
 		chain = append(chain, v)
 	}
 	if len(chain) == 0 || chain[0].Cmp(big.NewInt(1)) != 0 {
-		log.Fatalf("%s: chain must start at 1", f)
+		log.Fatalf("%s: chain must start at 1", f) // #nosec G706 -- developer tool
 	}
 	for k := 1; k < len(chain); k++ {
 		if chain[k].Cmp(chain[k-1]) <= 0 {
-			log.Fatalf("%s: not strictly increasing at %d", f, k)
+			log.Fatalf("%s: not strictly increasing at %d", f, k) // #nosec G706 -- developer tool
 		}
 	}
 	return chain
