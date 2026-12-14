@@ -5,6 +5,8 @@
 
 package fptower
 
+import "github.com/consensys/gnark-crypto/ecc/bls12-381/fp"
+
 // E6 is a degree three finite field extension of fp2
 type E6 struct {
 	B0, B1, B2 E2
@@ -198,30 +200,17 @@ func (z *E6) MulBy1(c1 *E2) *E6 {
 
 // Mul sets z to the E6 product of x,y, returns z
 func (z *E6) Mul(x, y *E6) *E6 {
-	// Algorithm 13 from https://eprint.iacr.org/2010/354.pdf
-	var t0, t1, t2, c0, c1, c2, tmp E2
-	t0.Mul(&x.B0, &y.B0)
-	t1.Mul(&x.B1, &y.B1)
-	t2.Mul(&x.B2, &y.B2)
+	var xp, xm, xi, zero, infinity E2
+	x.evalToom(&xp, &xm, &xi)
+	var yp, ym, yi E2
+	y.evalToom(&yp, &ym, &yi)
 
-	c0.Add(&x.B1, &x.B2)
-	tmp.Add(&y.B1, &y.B2)
-	c0.Mul(&c0, &tmp).Sub(&c0, &t1).Sub(&c0, &t2).MulByNonResidue(&c0).Add(&c0, &t0)
-
-	c1.Add(&x.B0, &x.B1)
-	tmp.Add(&y.B0, &y.B1)
-	c1.Mul(&c1, &tmp).Sub(&c1, &t0).Sub(&c1, &t1)
-	tmp.MulByNonResidue(&t2)
-	c1.Add(&c1, &tmp)
-
-	tmp.Add(&x.B0, &x.B2)
-	c2.Add(&y.B0, &y.B2).Mul(&c2, &tmp).Sub(&c2, &t0).Sub(&c2, &t2).Add(&c2, &t1)
-
-	z.B0.Set(&c0)
-	z.B1.Set(&c1)
-	z.B2.Set(&c2)
-
-	return z
+	xp.Mul(&xp, &yp)
+	xm.Mul(&xm, &ym)
+	xi.Mul(&xi, &yi)
+	zero.Mul(&x.B0, &y.B0)
+	infinity.Mul(&x.B2, &y.B2)
+	return z.interpolateToom(&zero, &xp, &xm, &xi, &infinity)
 }
 
 // Square sets z to the E6 product of x,x, returns z
@@ -327,4 +316,43 @@ func (z *E6) Div(x *E6, y *E6) *E6 {
 	var r E6
 	r.Inverse(y).Mul(x, &r)
 	return z.Set(&r)
+}
+
+// evalToom evaluates x at 1, -1 and i. The values at 0 and infinity
+// are already in x.B0 and x.B2 (ePrint 2026/2667, §6.1).
+func (x *E6) evalToom(plus, minus, atI *E2) {
+	*plus, *atI = x.B0, x.B2
+	butterflyE2(plus, atI)
+	addIE2(atI, atI, &x.B1)
+	*minus = x.B1
+	butterflyE2(plus, minus)
+}
+
+func butterflyE2(a, b *E2) {
+	fp.Butterfly(&a.A0, &b.A0)
+	fp.Butterfly(&a.A1, &b.A1)
+}
+
+// addIE2 sets z = x+i*y componentwise, where i² = -1. z must differ from y.
+func addIE2(z, x, y *E2) {
+	z.A0.Sub(&x.A0, &y.A1)
+	z.A1.Add(&x.A1, &y.A0)
+}
+
+// interpolateToom recovers the product coefficients and reduces modulo the cubic.
+func (z *E6) interpolateToom(zero, plus, minus, atI, infinity *E2) *E6 {
+	var odd, ends, c2, delta, c3 E2
+	// odd = c1+c3, ends = c0+c4, atI = ends-c2+i*(c1-c3).
+	odd.Sub(plus, minus)
+	odd.Halve()
+	ends.Add(zero, infinity)
+	c2.Sub(plus, &odd).Sub(&c2, &ends)
+	delta.Sub(atI, &ends).Add(&delta, &c2)
+	addIE2(&c3, &odd, &delta)
+	c3.Halve()
+
+	z.B0.MulByNonResidue(&c3).Add(&z.B0, zero)
+	z.B1.MulByNonResidue(infinity).Add(&z.B1, &odd).Sub(&z.B1, &c3)
+	z.B2 = c2
+	return z
 }
