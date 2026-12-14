@@ -66,15 +66,20 @@ func (z *E12) MulBy014(c0, c1, c4 *E2) *E12 {
 	return z
 }
 
-// MulBy01 multiplication by sparse element (c0, c1, 0, 0, 1)
-func (z *E12) MulBy01(c0, c1 *E2) *E12 {
+// MulBy01Half multiplies by (2c0, 2c1, 0, 0, 1, 0).
+func (z *E12) MulBy01Half(c0, c1 *E2) *E12 {
 
 	// (A + Bw)(C + vw) = AC + v²B + (BC + vA)w.
 	var a, b E6
 	a.MulByNonResidue(&z.C0)
 	b.MulByNonResidue(&z.C1).MulByNonResidue(&b)
-	z.C0.MulBy01(c0, c1).Add(&z.C0, &b)
-	z.C1.MulBy01(c0, c1).Add(&z.C1, &a)
+	var hp, hm E2
+	hp.Add(c0, c1)
+	hm.Sub(c0, c1)
+	z.C0.mulBy01Half(c0, c1, &hp, &hm)
+	z.C1.mulBy01Half(c0, c1, &hp, &hm)
+	z.C0.Add(&z.C0, &b)
+	z.C1.Add(&z.C1, &a)
 	return z
 }
 
@@ -146,4 +151,18 @@ func (z *E12) MulBy01245(x *[5]E2) *E12 {
 	z.C1 = z1
 
 	return z
+}
+
+// mulBy01Half multiplies x by 2(h0+h1*v), given hp=h0+h1 and hm=h0-h1.
+// Interpolate the cubic at 0, infinity, 1 and -1, folding v³ into B0.
+func (x *E6) mulBy01Half(h0, h1, hp, hm *E2) {
+	var p0, pi, plus, minus, sum E2
+	sum.Add(&x.B0, &x.B2)
+	plus.Add(&sum, &x.B1).Mul(&plus, hp)
+	minus.Sub(&sum, &x.B1).Mul(&minus, hm)
+	p0.Mul(&x.B0, h0).Double(&p0)
+	pi.Mul(&x.B2, h1).Double(&pi)
+	x.B0.MulByNonResidue(&pi).Add(&x.B0, &p0)
+	x.B1.Sub(&plus, &minus).Sub(&x.B1, &pi)
+	x.B2.Add(&plus, &minus).Sub(&x.B2, &p0)
 }
