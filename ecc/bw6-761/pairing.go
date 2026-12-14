@@ -592,8 +592,32 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 	// f_{a0+λ*a1,Q}(P)
 	var result GT
 	const top = len(LoopCounter) - 2
-	result.SetOne()
-	for i := top; i >= 0; i-- {
+	// Seed with the first tangent instead of squaring one.
+	result.B1.A1.SetOne()
+	{
+		l := &lines[0][0][top]
+		result.B0.A0.Mul(&l.R1, &yInv[0])
+		result.B0.A1.Mul(&l.R0, &xNegOverY[0])
+		result.B0.A0.Double(&result.B0.A0)
+		result.B0.A1.Double(&result.B0.A1)
+	}
+	for k := 1; k < n; k++ {
+		var c0, c1 fp.Element
+		l := &lines[k][0][top]
+		c0.Mul(&l.R1, &yInv[k])
+		c1.Mul(&l.R0, &xNegOverY[k])
+		result.MulBy01Half(&c0, &c1)
+	}
+	if LoopCounter[top] != 0 || LoopCounter1[top] != 0 {
+		for k := range n {
+			var c0, c1 fp.Element
+			l := &lines[k][1][top]
+			c0.Mul(&l.R1, &yInv[k])
+			c1.Mul(&l.R0, &xNegOverY[k])
+			result.MulBy01Half(&c0, &c1)
+		}
+	}
+	for i := top - 1; i >= 0; i-- {
 		result.Square(&result)
 		for k := range n {
 			var c0, c1 fp.Element
