@@ -16,6 +16,13 @@ func (z *E24) nSquareCompressed(n int) {
 // Operations: 1 square, 30 compressed squares, 1 batch decompression,
 // 3 multiplications, 1 conjugate.
 func (z *E24) Expt(x *E24) *E24 {
+	var r E24
+	r.ExptMinusOne(x)
+	return z.Mul(&r, x)
+}
+
+// ExptMinusOne raises x to t-1 = 3(2^20 - 2^30) in the cyclotomic subgroup.
+func (z *E24) ExptMinusOne(x *E24) *E24 {
 	var c, s20, r E24
 
 	c.CyclotomicSquare(x)
@@ -26,10 +33,7 @@ func (z *E24) Expt(x *E24) *E24 {
 	batch := [2]E24{s20, c}
 	decompressPair(&batch)
 	r.Conjugate(&batch[1]) // x^-(3*2^30)
-	r.Mul(&r, &batch[0])   // * x^(3*2^20)
-	z.Mul(&r, x)           // * x
-
-	return z
+	return z.Mul(&r, &batch[0])
 }
 
 // MulBy034 multiplication by sparse element (c0,0,0,c3,c4,0)
