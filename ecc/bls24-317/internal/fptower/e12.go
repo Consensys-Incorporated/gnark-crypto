@@ -3,6 +3,8 @@
 
 package fptower
 
+import "github.com/consensys/gnark-crypto/ecc/bls24-317/fp"
+
 import (
 	"math/big"
 )
@@ -126,29 +128,20 @@ func (z *E12) MulByNonResidue(x *E12) *E12 {
 
 // Mul sets z to the E12 product of x,y, returns z
 func (z *E12) Mul(x, y *E12) *E12 {
-	// Algorithm 13 from https://eprint.iacr.org/2010/354.pdf
-	var t0, t1, t2, c0, c1, c2, tmp E4
-	t0.Mul(&x.C0, &y.C0)
-	t1.Mul(&x.C1, &y.C1)
-	t2.Mul(&x.C2, &y.C2)
+	var xp, xm, xi, zero, infinity E4
+	x.evalToom(&xp, &xm, &xi)
+	var yp, ym, yi E4
+	y.evalToom(&yp, &ym, &yi)
 
-	c0.Add(&x.C1, &x.C2)
-	tmp.Add(&y.C1, &y.C2)
-	c0.Mul(&c0, &tmp).Sub(&c0, &t1).Sub(&c0, &t2).MulByNonResidue(&c0).Add(&c0, &t0)
-
-	c1.Add(&x.C0, &x.C1)
-	tmp.Add(&y.C0, &y.C1)
-	c1.Mul(&c1, &tmp).Sub(&c1, &t0).Sub(&c1, &t1)
-	tmp.MulByNonResidue(&t2)
-	c1.Add(&c1, &tmp)
-
-	tmp.Add(&x.C0, &x.C2)
-	c2.Add(&y.C0, &y.C2).Mul(&c2, &tmp).Sub(&c2, &t0).Sub(&c2, &t2).Add(&c2, &t1)
-
-	z.C0.Set(&c0)
-	z.C1.Set(&c1)
-	z.C2.Set(&c2)
-
+	xp.Mul(&xp, &yp)
+	xm.Mul(&xm, &ym)
+	xi.Mul(&xi, &yi)
+	zero.Mul(&x.C0, &y.C0)
+	infinity.Mul(&x.C2, &y.C2)
+	c1, c2, c3 := interpolateToom(&zero, &xp, &xm, &xi, &infinity)
+	z.C0.MulByNonResidue(&c3).Add(&z.C0, &zero)
+	z.C1.MulByNonResidue(&infinity).Add(&z.C1, &c1)
+	z.C2 = c2
 	return z
 }
 
@@ -171,6 +164,47 @@ func (z *E12) Square(x *E12) *E12 {
 	z.C1.Set(&c1)
 
 	return z
+}
+
+// evalToom evaluates x at 1, -1 and i. The values at 0 and infinity
+// are already in x.C0 and x.C2 (ePrint 2026/2667, §6.1).
+func (x *E12) evalToom(plus, minus, atI *E4) {
+	*plus, *atI = x.C0, x.C2
+	butterflyE4(plus, atI)
+	addIE4(atI, atI, &x.C1)
+	*minus = x.C1
+	butterflyE4(plus, minus)
+}
+
+func butterflyE4(a, b *E4) {
+	fp.Butterfly(&a.B0.A0, &b.B0.A0)
+	fp.Butterfly(&a.B0.A1, &b.B0.A1)
+	fp.Butterfly(&a.B1.A0, &b.B1.A0)
+	fp.Butterfly(&a.B1.A1, &b.B1.A1)
+}
+
+// addIE4 sets z = x+i*y componentwise, where i² = -1. z must differ from y.
+func addIE4(z, x, y *E4) {
+	z.B0.A0.Sub(&x.B0.A0, &y.B0.A1)
+	z.B0.A1.Add(&x.B0.A1, &y.B0.A0)
+	z.B1.A0.Sub(&x.B1.A0, &y.B1.A1)
+	z.B1.A1.Add(&x.B1.A1, &y.B1.A0)
+}
+
+// interpolateToom recovers the three middle coefficients of the degree-four product.
+func interpolateToom(zero, plus, minus, atI, infinity *E4) (c1, c2, c3 E4) {
+	var odd, ends, delta E4
+	// odd = c1+c3, ends = c0+c4, atI = ends-c2+i*(c1-c3).
+	odd.Sub(plus, minus)
+	odd.Halve()
+	ends.Add(zero, infinity)
+	c2.Sub(plus, &odd).Sub(&c2, &ends)
+	delta.Sub(atI, &ends).Add(&delta, &c2)
+	addIE4(&c3, &odd, &delta)
+	c3.Halve()
+
+	c1.Sub(&odd, &c3)
+	return
 }
 
 // Inverse an element in E12

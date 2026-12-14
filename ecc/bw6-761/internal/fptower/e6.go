@@ -114,15 +114,7 @@ func (z *E6) IsOne() bool {
 
 // Mul sets z=x*y in E6 and returns z
 func (z *E6) Mul(x, y *E6) *E6 {
-	var a, b, c E3
-	a.Add(&x.B0, &x.B1)
-	b.Add(&y.B0, &y.B1)
-	a.Mul(&a, &b)
-	b.Mul(&x.B0, &y.B0)
-	c.Mul(&x.B1, &y.B1)
-	z.B1.Sub(&a, &b).Sub(&z.B1, &c)
-	z.B0.MulByNonResidue(&c).Add(&z.B0, &b)
-	return z
+	return z.mulToom(x, y)
 }
 
 // Square sets z=x*x in E6 and returns z
