@@ -37,7 +37,9 @@ func (pr *OcticPrime) Symbol(x []uint64) (int, bool) {
 		}
 	}
 	b := Vector{{Lo: x[0], Hi: int64(x[1])}}
-	return descent(b.remainder(pr.Pi, q), pr.Pi)
+	var r Vector
+	r.remainder(&b, &pr.Pi, &q)
+	return descent(r, pr.Pi)
 }
 
 // Joye's I,K,L are the exponents for 1+t, t, and 1+sqrt(2).
@@ -45,8 +47,7 @@ func (pr *OcticPrime) Symbol(x []uint64) (int, bool) {
 // preserves enough low bits for the exact power-of-two divisions.
 type octicLaws struct{ I, K, L, d, f, n uint64 }
 
-func lawsOf(v [4]uint64) octicLaws {
-	x, y, z, t := v[0], v[1], v[2], v[3]
+func lawsOf(x, y, z, t uint64) octicLaws {
 	a := x*x - z*z + 2*y*t
 	b := t*t - y*y + 2*x*z
 	d := x*y + x*t - y*z + z*t
@@ -67,18 +68,14 @@ func (a octicLaws) reciprocity(b octicLaws) uint64 {
 // Vector holds coefficients in ascending powers of a primitive eighth root.
 type Vector [4]Word
 
-// b - a*q modulo (t^4+1, 2^128).
-func (b Vector) remainder(a, q Vector) Vector {
-	return Vector{
+// remainder sets r to b - a*q modulo (t^4+1, 2^128).
+func (r *Vector) remainder(b, a, q *Vector) {
+	*r = Vector{
 		b[0].sub(a[0].mul(q[0])).add(a[1].mul(q[3])).add(a[2].mul(q[2])).add(a[3].mul(q[1])),
 		b[1].sub(a[0].mul(q[1])).sub(a[1].mul(q[0])).add(a[2].mul(q[3])).add(a[3].mul(q[2])),
 		b[2].sub(a[0].mul(q[2])).sub(a[1].mul(q[1])).sub(a[2].mul(q[0])).add(a[3].mul(q[3])),
 		b[3].sub(a[0].mul(q[3])).sub(a[1].mul(q[2])).sub(a[2].mul(q[1])).sub(a[3].mul(q[0])),
 	}
-}
-
-func (a Vector) approx() [4]float64 {
-	return [4]float64{a[0].approx(), a[1].approx(), a[2].approx(), a[3].approx()}
 }
 
 func (a Vector) narrow() (r [4]int64, ok bool) {
@@ -100,12 +97,11 @@ func (a Vector) width() int {
 	return max(a[0].width(), a[1].width(), a[2].width(), a[3].width())
 }
 
-func (a Vector) divRamified() Vector {
+func (a *Vector) divRamified() {
 	a[0] = a[0].add(a[1]).sub(a[2]).add(a[3]).half()
 	for i := 1; i < 4; i++ {
 		a[i] = a[i].sub(a[i-1])
 	}
-	return a
 }
 
 // Multiplying by epsilon^-1 gives a shorter vector than multiplying by
@@ -133,8 +129,12 @@ func octicBalance(x, y, z, w float64) int {
 	if c+d <= 0 || c-d <= 0 {
 		return 0
 	}
-	// 8·ln(1+√2)
-	return int(math.Round((math.Log(c-d) - math.Log(c+d)) / 7.0510388))
+	// m = round(log2((c-d)/(c+d)) / (8·log2 ε)); a piecewise-linear log2
+	// (error below 0.09) is accurate enough since any m keeps the algebra
+	// exact and only the balance of the result depends on it.
+	b := math.Float64bits((c - d) / (c + d))
+	l := float64(int64(b>>52)-1023) + math.Float64frombits(b&(1<<52-1)|1023<<52) - 1
+	return int(math.Round(l / 10.173413))
 }
 
 func (a *Vector) makePrimary() (k, l uint64) {
@@ -193,26 +193,21 @@ func sign(m int) int {
 // Approximate b/a in the power basis via the relative Gaussian norm.
 // Rounding only selects an integral multiple to subtract. Reciprocity uses
 // the exact integer remainder even if rounding picks a neighboring quotient.
-func octicQuotient(b, a [4]float64, limit float64) (q [4]int64, ok bool) {
-	x, y, z, w := a[0], a[1], a[2], a[3]
+func octicQuotient(bx, by, bz, bw, x, y, z, w, limit float64) (q0, q1, q2, q3 int64, ok bool) {
 	A, B := x*x-z*z+2*y*w, w*w-y*y+2*x*z
 	inv := 1 / (A*A + B*B)
 	u, v, s, t := (x*A+z*B)*inv, (-y*A-w*B)*inv, (z*A-x*B)*inv, (y*B-w*A)*inv
-	x, y, z, w = b[0], b[1], b[2], b[3]
-	values := [4]float64{
-		x*u - y*t - z*s - w*v,
-		x*v + y*u - z*t - w*s,
-		x*s + y*v + z*u - w*t,
-		x*t + y*s + z*v + w*u,
+	x, y, z, w = bx, by, bz, bw
+	f0 := x*u - y*t - z*s - w*v
+	f1 := x*v + y*u - z*t - w*s
+	f2 := x*s + y*v + z*u - w*t
+	f3 := x*t + y*s + z*v + w*u
+	if !(math.Abs(f0) < limit && math.Abs(f1) < limit && math.Abs(f2) < limit && math.Abs(f3) < limit) {
+		return 0, 0, 0, 0, false
 	}
-	for i, v := range values {
-		n := math.Round(v)
-		if !(math.Abs(n) < limit) {
-			return q, false
-		}
-		q[i] = int64(n)
-	}
-	return q, true
+	// Round half away from zero with truncating conversions, exact below the limit.
+	return int64(f0 + math.Copysign(0.5, f0)), int64(f1 + math.Copysign(0.5, f1)),
+		int64(f2 + math.Copysign(0.5, f2)), int64(f3 + math.Copysign(0.5, f3)), true
 }
 
 const octicStepLimit = 1024
@@ -227,14 +222,14 @@ const octicMaxWidth = 100
 // Steps run on int64 coordinates once both operands fit 54 bits and return
 // to 128-bit words when a quotient would overflow there.
 func descent(a, b Vector) (int, bool) {
-	den := lawsOf(b.low())
+	den := lawsOf(b[0].Lo, b[1].Lo, b[2].Lo, b[3].Lo)
 	var j uint64
 	for step := 0; step < octicStepLimit; step++ {
 		if max(a.width(), b.width()) > octicMaxWidth {
 			return 0, false
 		}
 		if (a[0].Lo^a[1].Lo^a[2].Lo^a[3].Lo)&1 == 0 {
-			a = a.divRamified()
+			a.divRamified()
 			j += den.I
 			continue
 		}
@@ -248,21 +243,20 @@ func descent(a, b Vector) (int, bool) {
 		// remainder b - a*q, a sum of b and four products, fits a signed
 		// 128-bit word. Beyond 2^48 the float quotient is no longer rounded
 		// to the nearest integer and the remainder may stop shrinking.
-		small, ok := octicQuotient(b.approx(), a.approx(), float64(uint64(1)<<min(48, 123-a.width())))
+		q0, q1, q2, q3, ok := octicQuotient(b[0].approx(), b[1].approx(), b[2].approx(), b[3].approx(),
+			a[0].approx(), a[1].approx(), a[2].approx(), a[3].approx(), float64(uint64(1)<<min(48, 123-a.width())))
 		if !ok {
 			return 0, false
 		}
-		var q Vector
-		for i, n := range small {
-			q[i] = Word{uint64(n), n >> 63}
-		}
-		r := b.remainder(a, q)
+		q := Vector{{uint64(q0), q0 >> 63}, {uint64(q1), q1 >> 63}, {uint64(q2), q2 >> 63}, {uint64(q3), q3 >> 63}}
+		var r Vector
+		r.remainder(&b, &a, &q)
 		// Adjacent operands remain coprime. A zero remainder certifies a
 		// primary unit; its residual exponents are a0-1 and a3 modulo 8.
 		if r == (Vector{}) {
 			return int((j + (v[0]-1)*den.K + v[3]*den.L) & 7), true
 		}
-		num := lawsOf(v)
+		num := lawsOf(v[0], v[1], v[2], v[3])
 		j += num.reciprocity(den)
 		den = num
 		if rr, ok := r.narrow(); ok {
@@ -288,6 +282,19 @@ func fromNarrow(a [4]int64) Vector {
 
 // octicWidth bounds the largest absolute coordinate by 2^width. A negative
 // coordinate contributes the bits of its complement, including -1 with width 0.
+// octicRotations maps the parity pattern x|y<<1|z<<2|w<<3 of an element of
+// odd norm (one or three odd coordinates) to the number of rotations by t,
+// (x,y,z,w) ↦ (y,z,w,-x), that make x odd and z even.
+var octicRotations = [16]uint8{
+	0b0001: 0, 0b0010: 1, 0b0100: 2, 0b1000: 3,
+	0b1110: 2, 0b1101: 3, 0b1011: 0, 0b0111: 1,
+}
+
+// sel returns a when mask is all ones and b when it is zero.
+func sel(mask, a, b int64) int64 {
+	return b ^ ((a ^ b) & mask)
+}
+
 func octicWidth(x, y, z, w int64) int {
 	return bits.Len64(uint64((x ^ (x >> 63)) | (y ^ (y >> 63)) | (z ^ (z >> 63)) | (w ^ (w >> 63))))
 }
@@ -298,9 +305,12 @@ func octicWidth(x, y, z, w int64) int {
 // When a quotient exceeds that limit it hands the current primary operands
 // back to the caller with widen set; a and b then hold them.
 func octicDescent64(a, b *[4]int64, den *octicLaws, j *uint64, step int) (result int, ok, widen bool, _ int) {
+	x, y, z, w := a[0], a[1], a[2], a[3]
+	u, v, s, t := b[0], b[1], b[2], b[3]
+	d, e := *den, *j
 	for ; step < octicStepLimit; step++ {
-		x, y, z, w := a[0], a[1], a[2], a[3]
 		if octicWidth(x, y, z, w) > 56 {
+			*a, *b, *den, *j = [4]int64{x, y, z, w}, [4]int64{u, v, s, t}, d, e
 			return 0, false, true, step
 		}
 		if (x^y^z^w)&1 == 0 {
@@ -308,62 +318,59 @@ func octicDescent64(a, b *[4]int64, den *octicLaws, j *uint64, step int) (result
 			y -= x
 			z -= y
 			w -= z
-			*a = [4]int64{x, y, z, w}
-			*j += den.I
+			e += d.I
 			continue
 		}
-		for x&1 == 0 || z&1 != 0 {
-			x, y, z, w = y, z, w, -x
-			*j += den.K
+		// Rotate by t^k until x is odd and z even: k is a function of the
+		// parity pattern. Masks replace the data-dependent branches, which
+		// the predictor cannot learn on this chain of dependent steps.
+		k := int64(octicRotations[x&1|(y&1)<<1|(z&1)<<2|(w&1)<<3])
+		m2 := -(k >> 1)
+		x, y, z, w = sel(m2, z, x), sel(m2, w, y), sel(m2, -x, z), sel(m2, -y, w)
+		m1 := -(k & 1)
+		x, y, z, w = sel(m1, y, x), sel(m1, z, y), sel(m1, w, z), sel(m1, -x, w)
+		e += uint64(k) * d.K
+		// ε^(-1) or ε when y is odd, whichever is shorter.
+		me := -(y & 1)
+		var sgn int64 = 1
+		if !octicPreferInverse(float64(x), float64(y), float64(z), float64(w)) {
+			sgn = -1
 		}
-		if y&1 != 0 {
-			if octicPreferInverse(float64(x), float64(y), float64(z), float64(w)) {
-				x, y, z, w = y-w-x, x+z-y, y+w-z, z-x-w
-				*j += den.L
-			} else {
-				x, y, z, w = y-w+x, x+z+y, y+w+z, z-x+w
-				*j -= den.L
-			}
-		}
+		x, y, z, w = sel(me, y-w-sgn*x, x), sel(me, x+z-sgn*y, y), sel(me, y+w-sgn*z, z), sel(me, z-x-sgn*w, w)
+		e += uint64(sgn) * d.L & uint64(me)
 		m := octicBalance(float64(x), float64(y), float64(z), float64(w))
-		*j -= uint64(2*m) * den.L
+		e -= uint64(2*m) * d.L
 		for ; m > 0; m-- {
 			x, y, z, w = 3*x+2*(y-w), 3*y+2*(x+z), 3*z+2*(y+w), 3*w+2*(z-x)
 		}
 		for ; m < 0; m++ {
 			x, y, z, w = 3*x-2*(y-w), 3*y-2*(x+z), 3*z-2*(y+w), 3*w-2*(z-x)
 		}
-		if (x+y+z+w)&2 != 0 {
-			x, y, z, w = -x, -y, -z, -w
-			*j += 4 * den.K
-		}
+		ms := -(((x + y + z + w) >> 1) & 1)
+		x, y, z, w = (x^ms)-ms, (y^ms)-ms, (z^ms)-ms, (w^ms)-ms
+		e += 4 * d.K & uint64(ms)
 		if x == 1 && y == 0 && z == 0 && w == 0 {
-			return int(*j & 7), true, false, step
+			return int(e & 7), true, false, step
 		}
 		width := octicWidth(x, y, z, w)
 		limit := int64(1) << min(30, 60-width)
-		u, v, s, t := b[0], b[1], b[2], b[3]
-		q, ok := octicQuotient(
-			[4]float64{float64(u), float64(v), float64(s), float64(t)},
-			[4]float64{float64(x), float64(y), float64(z), float64(w)}, float64(limit))
+		h, i, k, l, ok := octicQuotient(float64(u), float64(v), float64(s), float64(t),
+			float64(x), float64(y), float64(z), float64(w), float64(limit))
 		if !ok {
-			*a = [4]int64{x, y, z, w}
+			*a, *b, *den, *j = [4]int64{x, y, z, w}, [4]int64{u, v, s, t}, d, e
 			return 0, false, true, step
 		}
-		h, i, k, l := q[0], q[1], q[2], q[3]
-		*a = [4]int64{
-			u - x*h + y*l + z*k + w*i,
-			v - x*i - y*h + z*l + w*k,
-			s - x*k - y*i - z*h + w*l,
-			t - x*l - y*k - z*i - w*h,
+		u, v, s, t, x, y, z, w = x, y, z, w,
+			u-x*h+y*l+z*k+w*i,
+			v-x*i-y*h+z*l+w*k,
+			s-x*k-y*i-z*h+w*l,
+			t-x*l-y*k-z*i-w*h
+		if x == 0 && y == 0 && z == 0 && w == 0 {
+			return int((e + (uint64(u)-1)*d.K + uint64(t)*d.L) & 7), true, false, step
 		}
-		if *a == ([4]int64{}) {
-			return int((*j + (uint64(x)-1)*den.K + uint64(w)*den.L) & 7), true, false, step
-		}
-		*b = [4]int64{x, y, z, w}
-		num := lawsOf([4]uint64{uint64(x), uint64(y), uint64(z), uint64(w)})
-		*j += num.reciprocity(*den)
-		*den = num
+		num := lawsOf(uint64(u), uint64(v), uint64(s), uint64(t))
+		e += num.reciprocity(d)
+		d = num
 	}
 	return 0, false, false, step
 }
