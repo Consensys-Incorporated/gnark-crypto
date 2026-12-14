@@ -175,3 +175,25 @@ func (x *E6) mulBy01Half(h0, h1, hp, hm *E2) {
 	x.B1.Sub(&minus, &pi)
 	x.B2.Sub(&plus, &p0)
 }
+
+// SquareLine multiplies the square by a normalized line, sharing the cross product.
+func (z *E12) SquareLine(c0, c1 *E2) {
+	var a, b, t, ab E6
+	a.Sub(&z.C0, &z.C1)
+	t.MulByNonResidue(&z.C1)
+	b.Sub(&z.C0, &t)
+	ab.Mul(&z.C0, &z.C1)
+	a.Mul(&a, &b).Add(&a, &ab)
+	t.MulByNonResidue(&ab)
+	a.Add(&a, &t)
+	// (a+2ab*w)(C+vw)
+	b.MulByNonResidue(&a)
+	t.MulByNonResidue(&t).Double(&t)
+	var hp, hm E2
+	hp.Add(c0, c1)
+	hm.Sub(c0, c1)
+	a.mulBy01Half(c0, c1, &hp, &hm)
+	ab.mulBy01Half(c0, c1, &hp, &hm)
+	z.C0.Add(&a, &t)
+	z.C1.Double(&ab).Add(&z.C1, &b)
+}

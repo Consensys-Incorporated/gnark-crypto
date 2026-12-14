@@ -862,8 +862,6 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		start := 0
 		if i == top {
 			start = 1
-		} else {
-			result.Square(&result)
 		}
 		for k := start; k < n; k++ {
 			for j := 0; j <= int(LoopCounter[i]); j++ {
@@ -871,7 +869,11 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 				var c0, c1 E2
 				c0.MulByElement(&l.R1, &yInv[k])
 				c1.MulByElement(&l.R0, &xNegOverY[k])
-				result.MulBy01Half(&c0, &c1)
+				if k == 0 && j == 0 {
+					result.SquareLine(&c0, &c1)
+				} else {
+					result.MulBy01Half(&c0, &c1)
+				}
 			}
 		}
 	}
