@@ -98,9 +98,6 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	t.Conjugate(&mp)
 	b.ExptPlus1(&a).
 		Mul(&b, &t)
-	t.CyclotomicSquare(&a).
-		Mul(&t, &a)
-	a.Conjugate(&t)
 	c.ExptMinus1Div3(&b)
 	d.ExptMinus1(&c)
 	d.ExptSquarePlus1(&d)
@@ -121,14 +118,15 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	i.Expc1(&f).
 		Mul(&i, &e)
 	// c2 = (ht^2+3*hy^2)/4 = 13
+	// Combine i³/a³ before cubing, saving one square and one product.
+	a.Conjugate(&a)
+	i.Mul(&i, &a)
 	t.CyclotomicSquare(&i).
 		Mul(&t, &i).
 		Mul(&t, &b)
 	i.Expc2(&h).
 		Mul(&i, &t)
-	result.Mul(&a, &i)
-
-	return result
+	return i
 }
 
 // millerLoopAffine shares one inversion per slope column. Its normalized
