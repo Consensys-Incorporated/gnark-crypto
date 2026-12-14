@@ -244,7 +244,7 @@ func descent(a, b Vector) (int, bool) {
 		// 128-bit word. Beyond 2^48 the float quotient is no longer rounded
 		// to the nearest integer and the remainder may stop shrinking.
 		q0, q1, q2, q3, ok := octicQuotient(b[0].approx(), b[1].approx(), b[2].approx(), b[3].approx(),
-			a[0].approx(), a[1].approx(), a[2].approx(), a[3].approx(), float64(uint64(1)<<min(48, 123-a.width())))
+			a[0].approx(), a[1].approx(), a[2].approx(), a[3].approx(), float64(uint64(1)<<max(0, min(48, 123-a.width()))))
 		if !ok {
 			return 0, false
 		}
@@ -352,7 +352,14 @@ func octicDescent64(a, b *[4]int64, den *octicLaws, j *uint64, step int) (result
 		if x == 1 && y == 0 && z == 0 && w == 0 {
 			return int(e & 7), true, false, step
 		}
+		// The ε factors of the normalization may have grown the coordinates
+		// past the entry bound; the quotient limit below needs width ≤ 56
+		// (products below 2^60, their sum with b below 2^63).
 		width := octicWidth(x, y, z, w)
+		if width > 56 {
+			*a, *b, *den, *j = [4]int64{x, y, z, w}, [4]int64{u, v, s, t}, d, e
+			return 0, false, true, step
+		}
 		limit := int64(1) << min(30, 60-width)
 		h, i, k, l, ok := octicQuotient(float64(u), float64(v), float64(s), float64(t),
 			float64(x), float64(y), float64(z), float64(w), float64(limit))
