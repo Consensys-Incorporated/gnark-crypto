@@ -23,7 +23,8 @@ func (z *E24) Expt(x *E24) *E24 {
 	c.nSquareCompressed(20)
 	s20.Set(&c)
 	c.nSquareCompressed(10)
-	batch := BatchDecompressKarabina([]E24{s20, c})
+	batch := [2]E24{s20, c}
+	decompressPair(&batch)
 	r.Conjugate(&batch[1]) // x^-(3*2^30)
 	r.Mul(&r, &batch[0])   // * x^(3*2^20)
 	z.Mul(&r, x)           // * x
@@ -158,4 +159,31 @@ func (z *E24) MulBy34Half(h0, h1 *E4) *E24 {
 	z.D0.Add(&z.D0, &b)
 	z.D1.Add(&z.D1, &a)
 	return z
+}
+
+// decompressPair recovers two Karabina powers with one inversion.
+func decompressPair(x *[2]E24) {
+	if x[0].D1.C0.IsZero() || x[1].D1.C0.IsZero() {
+		// The alternate g2 denominator and identity are handled by the general routine.
+		BatchDecompressKarabina(x[:])
+		return
+	}
+	var inv E4
+	inv.Mul(&x[0].D1.C0, &x[1].D1.C0)
+	inv.Double(&inv).Double(&inv).Inverse(&inv)
+	for i := range x {
+		a := &x[i]
+		var num, tmp, den E4
+		den.Mul(&inv, &x[1-i].D1.C0)
+		tmp.Square(&a.D0.C1)
+		num.Sub(&tmp, &a.D0.C2).Double(&num).Add(&num, &tmp)
+		tmp.Square(&a.D1.C2).MulByNonResidue(&tmp)
+		a.D1.C1.Add(&num, &tmp).Mul(&a.D1.C1, &den)
+		// g0 = 1 + ξ(2g4² - 3g1g2 + g3g5).
+		tmp.Mul(&a.D0.C1, &a.D0.C2)
+		num.Square(&a.D1.C1).Sub(&num, &tmp).Double(&num).Sub(&num, &tmp)
+		tmp.Mul(&a.D1.C0, &a.D1.C2)
+		num.Add(&num, &tmp).MulByNonResidue(&num)
+		a.D0.C0.SetOne().Add(&a.D0.C0, &num)
+	}
 }
