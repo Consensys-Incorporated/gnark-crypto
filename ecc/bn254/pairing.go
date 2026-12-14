@@ -62,9 +62,16 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 
 	// Easy part
 	// (p⁶-1)(p²+1)
-	t[0].Conjugate(&result)
-	result.Inverse(&result)
-	t[0].Mul(&t[0], &result)
+	// For f=a+bw, conjugate(f)/f = (a²+vb²-2abw)/(a²-vb²).
+	var aa, bb, vbb, inv fptower.E6
+	aa.Square(&result.C0)
+	bb.Square(&result.C1)
+	vbb.MulByNonResidue(&bb)
+	inv.Sub(&aa, &vbb).Inverse(&inv)
+	t[0].C0.Add(&aa, &vbb).Mul(&t[0].C0, &inv)
+	cross := &t[0].C1
+	cross.Add(&result.C0, &result.C1).Square(cross)
+	cross.Sub(&aa, cross).Add(cross, &bb).Mul(cross, &inv)
 	result.FrobeniusSquare(&t[0]).Mul(&result, &t[0])
 
 	var one GT
