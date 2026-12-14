@@ -24,6 +24,12 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
+	// Only large products amortize the per-column inversions.
+	if len(P) >= 10 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return FinalExponentiation(&f), nil
+		}
+	}
 	f, err := MillerLoop(P, Q)
 	if err != nil {
 		return GT{}, err
@@ -123,6 +129,106 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	result.Mul(&a, &i)
 
 	return result
+}
+
+// millerLoopAffine shares one inversion per slope column. Its normalized
+// representative is only interchangeable with MillerLoop after reduction.
+func millerLoopAffine(P []G1Affine, Q []G2Affine) (GT, bool) {
+	n := len(P)
+	y := make([]fp.Element, n)
+	for k := range P {
+		if P[k].IsInfinity() || Q[k].IsInfinity() {
+			return GT{}, false
+		}
+		y[k].Double(&P[k].Y)
+	}
+	y = fp.BatchInvert(y)
+	x := make([]fp.Element, n)
+	for k := range P {
+		x[k].Mul(&P[k].X, &y[k]).Neg(&x[k])
+	}
+	image := make([]G2Affine, n)
+	for k := range Q {
+		image[k].X.Mul(&Q[k].X, &thirdRootOneG2)
+		image[k].Y.Neg(&Q[k].Y)
+	}
+	r := append([]G2Affine(nil), Q...)
+	den := make([]fp.Element, n)
+	prefix := make([]fp.Element, n)
+	var f GT
+	f.SetOne()
+	// A nil addend denotes doubling. A zero denominator requires the projective path.
+	step := func(addend []G2Affine, subtract bool) bool {
+		var acc fp.Element
+		acc.SetOne()
+		for k := range r {
+			if addend == nil {
+				den[k].Double(&r[k].Y)
+			} else {
+				den[k].Sub(&r[k].X, &addend[k].X)
+			}
+			prefix[k] = acc
+			acc.Mul(&acc, &den[k])
+		}
+		if acc.IsZero() {
+			return false
+		}
+		acc.Inverse(&acc)
+		for k := n - 1; k >= 0; k-- {
+			var inv, slope, intercept, next, c0, c1 fp.Element
+			inv.Mul(&acc, &prefix[k])
+			acc.Mul(&acc, &den[k])
+			p := &r[k]
+			q := p
+			if addend == nil {
+				next.Square(&p.X)
+				slope.Double(&next).Add(&slope, &next)
+			} else {
+				q = &addend[k]
+				if subtract {
+					slope.Add(&p.Y, &q.Y)
+				} else {
+					slope.Sub(&p.Y, &q.Y)
+				}
+			}
+			slope.Mul(&slope, &inv)
+			intercept.Mul(&slope, &p.X).Sub(&intercept, &p.Y)
+			next.Square(&slope).Sub(&next, &p.X).Sub(&next, &q.X)
+			p.X = next
+			p.Y.Mul(&next, &slope).Sub(&intercept, &p.Y)
+			c0.Mul(&slope, &x[k])
+			c1.Mul(&intercept, &y[k])
+			f.MulBy01Half(&c1, &c0)
+		}
+		return true
+	}
+	for i := len(LoopCounter) - 2; i >= 0; i-- {
+		f.Square(&f)
+		if !step(nil, false) {
+			return GT{}, false
+		}
+		// The subgroup relation closes with a vertical line. Its evaluation is
+		// in the proper subfield, so the reduced product needs only the tangent.
+		if i == 0 {
+			for k := range r {
+				var neg fp.Element
+				neg.Neg(&Q[k].Y)
+				if !r[k].X.Equal(&Q[k].X) || !r[k].Y.Equal(&neg) {
+					return GT{}, false
+				}
+			}
+			break
+		}
+		if d := LoopCounter1[i]; d != 0 && !step(Q, d < 0) {
+			return GT{}, false
+		}
+		if d := LoopCounter[i]; d != 0 && !step(image, d < 0) {
+			return GT{}, false
+		}
+	}
+
+	f.Conjugate(&f)
+	return f, true
 }
 
 // MillerLoop computes the multi-Miller loop

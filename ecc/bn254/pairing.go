@@ -24,6 +24,12 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
+	// Only large products amortize the per-column inversions.
+	if len(P) >= 5 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return FinalExponentiation(&f), nil
+		}
+	}
 	f, err := MillerLoop(P, Q)
 	if err != nil {
 		return GT{}, err
@@ -110,6 +116,101 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	t[0].Mul(&t[2], &t[0])
 
 	return t[0]
+}
+
+// millerLoopAffine shares one inversion per slope column. Its normalized
+// representative is only interchangeable with MillerLoop after reduction.
+func millerLoopAffine(P []G1Affine, Q []G2Affine) (GT, bool) {
+	n := len(P)
+	y := make([]fp.Element, n)
+	for k := range P {
+		if P[k].IsInfinity() || Q[k].IsInfinity() {
+			return GT{}, false
+		}
+		y[k].Double(&P[k].Y)
+	}
+	y = fp.BatchInvert(y)
+	x := make([]fp.Element, n)
+	for k := range P {
+		x[k].Mul(&P[k].X, &y[k]).Neg(&x[k])
+	}
+	r := append([]G2Affine(nil), Q...)
+	den := make([]fptower.E2, n)
+	prefix := make([]fptower.E2, n)
+	var f GT
+	f.SetOne()
+	// A nil addend denotes doubling. A zero denominator requires the projective path.
+	step := func(addend []G2Affine, subtract bool) bool {
+		var acc fptower.E2
+		acc.SetOne()
+		for k := range r {
+			if addend == nil {
+				den[k].Double(&r[k].Y)
+			} else {
+				den[k].Sub(&r[k].X, &addend[k].X)
+			}
+			prefix[k] = acc
+			acc.Mul(&acc, &den[k])
+		}
+		if acc.IsZero() {
+			return false
+		}
+		acc.Inverse(&acc)
+		for k := n - 1; k >= 0; k-- {
+			var inv, slope, intercept, next, c0, c1 fptower.E2
+			inv.Mul(&acc, &prefix[k])
+			acc.Mul(&acc, &den[k])
+			p := &r[k]
+			q := p
+			if addend == nil {
+				next.Square(&p.X)
+				slope.Double(&next).Add(&slope, &next)
+			} else {
+				q = &addend[k]
+				if subtract {
+					slope.Add(&p.Y, &q.Y)
+				} else {
+					slope.Sub(&p.Y, &q.Y)
+				}
+			}
+			slope.Mul(&slope, &inv)
+			intercept.Mul(&slope, &p.X).Sub(&intercept, &p.Y)
+			next.Square(&slope).Sub(&next, &p.X).Sub(&next, &q.X)
+			p.X = next
+			p.Y.Mul(&next, &slope).Sub(&intercept, &p.Y)
+			c0.MulByElement(&slope, &x[k])
+			c1.MulByElement(&intercept, &y[k])
+			f.MulBy34Half(&c0, &c1)
+		}
+		return true
+	}
+	for i := len(LoopCounter) - 2; i >= 0; i-- {
+		f.Square(&f)
+		if !step(nil, false) {
+			return GT{}, false
+		}
+		if d := LoopCounter[i]; d != 0 && !step(Q, d < 0) {
+			return GT{}, false
+		}
+	}
+	// The BN loop ends with π(Q) and -π²(Q), without another square.
+	extra := make([]G2Affine, n)
+	for k := range Q {
+		extra[k].X.Conjugate(&Q[k].X).MulByNonResidue1Power2(&extra[k].X)
+		extra[k].Y.Conjugate(&Q[k].Y).MulByNonResidue1Power3(&extra[k].Y)
+	}
+	if !step(extra, false) {
+		return GT{}, false
+	}
+	for k := range Q {
+		extra[k].X.MulByNonResidue2Power2(&Q[k].X)
+		extra[k].Y.MulByNonResidue2Power3(&Q[k].Y).Neg(&extra[k].Y)
+	}
+	if !step(extra, false) {
+		return GT{}, false
+	}
+
+	return f, true
 }
 
 // MillerLoop computes the multi-Miller loop
