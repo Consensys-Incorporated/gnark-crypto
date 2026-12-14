@@ -751,13 +751,17 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		result.MulBy34Half(&c0, &c1)
 	}
 	for i := top - 1; i >= 0; i-- {
-		result.Square(&result)
+
 		for k := range n {
 			var c0, c1 E2
 			l := &lines[k][0][i]
 			c0.MulByElement(&l.R0, &xNegOverY[k])
 			c1.MulByElement(&l.R1, &yInv[k])
-			result.MulBy34Half(&c0, &c1)
+			if k == 0 {
+				result.SquareLine(&c0, &c1)
+			} else {
+				result.MulBy34Half(&c0, &c1)
+			}
 
 			if LoopCounter[i] != 0 {
 				var c0, c1 E2

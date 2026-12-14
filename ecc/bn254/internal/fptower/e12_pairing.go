@@ -215,3 +215,25 @@ func (z *E12) MulBy34Half(h0, h1 *E2) *E12 {
 	z.C1.Add(&z.C1, &a)
 	return z
 }
+
+// SquareLine shares the square's cross product with the first pre-halved line.
+func (z *E12) SquareLine(h0, h1 *E2) {
+	var a, b, t, ab E6
+	a.Sub(&z.C0, &z.C1)
+	t.MulByNonResidue(&z.C1)
+	b.Sub(&z.C0, &t)
+	ab.Mul(&z.C0, &z.C1)
+	a.Mul(&a, &b).Add(&a, &ab)
+	t.MulByNonResidue(&ab)
+	a.Add(&a, &t)
+	var hp, hm E2
+	hp.Add(h0, h1)
+	hm.Sub(h0, h1)
+	z.C0 = a
+	z.C1.Double(&ab)
+	a.mulBy01Half(h0, h1, &hp, &hm)
+	t.mulBy01Half(h0, h1, &hp, &hm)
+	t.Double(&t)
+	z.C0.Add(&z.C0, &t)
+	z.C1.Add(&z.C1, &a)
+}
