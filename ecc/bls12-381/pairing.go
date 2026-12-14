@@ -754,15 +754,31 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 			Neg(&xNegOverY[k])
 	}
 
+	// At bit 62 both lines are present. Seed with their sparse product.
+	const top = len(LoopCounter) - 2
+	var a, b, c, d E2
+	a.MulByElement(&lines[0][0][top].R1, &yInv[0]).Double(&a)
+	b.MulByElement(&lines[0][0][top].R0, &xNegOverY[0]).Double(&b)
+	c.MulByElement(&lines[0][1][top].R1, &yInv[0]).Double(&c)
+	d.MulByElement(&lines[0][1][top].R0, &xNegOverY[0]).Double(&d)
 	var result GT
-	result.SetOne()
-	// Compute ∏ᵢ { fᵢ_{x₀,Q}(P) }
-	for i := len(LoopCounter) - 2; i >= 0; i-- {
-		// mutualize the square among n Miller loops
-		// (∏ᵢfᵢ)²
-		result.Square(&result)
-
-		for k := range n {
+	result.C1.B1.Add(&a, &c)
+	result.C1.B2.Add(&b, &d)
+	result.C0.B0.Mul(&a, &c)
+	result.C0.B2.Mul(&b, &d)
+	a.Add(&a, &b)
+	c.Add(&c, &d)
+	result.C0.B1.Mul(&a, &c).Sub(&result.C0.B1, &result.C0.B0).Sub(&result.C0.B1, &result.C0.B2)
+	a.SetOne().MulByNonResidue(&a)
+	result.C0.B0.Add(&result.C0.B0, &a)
+	for i := top; i >= 0; i-- {
+		start := 0
+		if i == top {
+			start = 1
+		} else {
+			result.Square(&result)
+		}
+		for k := start; k < n; k++ {
 			for j := 0; j <= int(LoopCounter[i]); j++ {
 				l := &lines[k][j][i]
 				var c0, c1 E2
