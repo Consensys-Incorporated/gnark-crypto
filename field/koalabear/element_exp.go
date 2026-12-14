@@ -56,75 +56,65 @@ func (z *Element) ExpBySqrtExp(x Element) *Element {
 func (z *Element) ExpByCbrt2q1o3(x Element) *Element {
 	// addition chain:
 	//
-	//	_10       = 2*1
-	//	_1000     = _10 << 2
-	//	_1001     = 1 + _1000
-	//	_100000   = _1000 << 2
-	//	_101001   = _1001 + _100000
-	//	_101011   = _10 + _101001
-	//	_1010100  = _101001 + _101011
-	//	_1010101  = 1 + _1010100
-	//	_10101001 = _1010100 + _1010101
-	//	i36       = ((_10101001 << 8 + _1010101) << 8 + _1010101) << 7
-	//	return      _101011 + i36
+	//	_100    = 1 << 2
+	//	_101    = _100 + 1
+	//	_10100  = _101 << 2
+	//	_10101  = _10100 + 1
+	//	_101010 = 2*_10101
+	//	i13     = _101010 << 6
+	//	i14     = i13 + _101010
+	//	i15     = i14 + 1
+	//	return    (i13 << 7 + i14) << 12 + i15
 	//
-	// Operations: 28 squares 9 multiplies
+	// Operations: 30 squares 6 multiplies
 	var t0, t1 Element
 
-	// Step 1: z = x^0x2
+	// Step 2: z = x^0x4
 	z.Square(&x)
-
-	// Step 3: t1 = x^0x8
-	t1.Square(z)
 	for s := 1; s < 2; s++ {
-		t1.Square(&t1)
+		z.Square(z)
 	}
 
-	// Step 4: t0 = x^0x9
-	t0.Mul(&x, &t1)
+	// Step 3: z = x^0x5
+	z.Mul(&x, z)
 
-	// Step 6: t1 = x^0x20
+	// Step 5: z = x^0x14
 	for range 2 {
+		z.Square(z)
+	}
+
+	// Step 6: z = x^0x15
+	z.Mul(&x, z)
+
+	// Step 7: z = x^0x2a
+	z.Square(z)
+
+	// Step 13: t1 = x^0xa80
+	t1.Square(z)
+	for s := 1; s < 6; s++ {
 		t1.Square(&t1)
 	}
 
-	// Step 7: t0 = x^0x29
-	t0.Mul(&t0, &t1)
+	// Step 14: t0 = x^0xaaa
+	t0.Mul(z, &t1)
 
-	// Step 8: z = x^0x2b
-	z.Mul(z, &t0)
+	// Step 15: z = x^0xaab
+	z.Mul(&x, &t0)
 
-	// Step 9: t1 = x^0x54
-	t1.Mul(&t0, z)
-
-	// Step 10: t0 = x^0x55
-	t0.Mul(&x, &t1)
-
-	// Step 11: t1 = x^0xa9
-	t1.Mul(&t1, &t0)
-
-	// Step 19: t1 = x^0xa900
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 20: t1 = x^0xa955
-	t1.Mul(&t0, &t1)
-
-	// Step 28: t1 = x^0xa95500
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 29: t0 = x^0xa95555
-	t0.Mul(&t0, &t1)
-
-	// Step 36: t0 = x^0x54aaaa80
+	// Step 22: t1 = x^0x54000
 	for range 7 {
+		t1.Square(&t1)
+	}
+
+	// Step 23: t0 = x^0x54aaa
+	t0.Mul(&t0, &t1)
+
+	// Step 35: t0 = x^0x54aaa000
+	for range 12 {
 		t0.Square(&t0)
 	}
 
-	// Step 37: z = x^0x54aaaaab
+	// Step 36: z = x^0x54aaaaab
 	z.Mul(z, &t0)
 
 	return z
