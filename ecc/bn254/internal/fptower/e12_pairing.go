@@ -23,7 +23,7 @@ func (z *E12) Expt(x *E12) *E12 {
 	//	_11      = 1 + _10
 	//	_101     = _10 + _11
 	//	_111     = _10 + _101
-	//	_1000    = 1 + _111
+	//	_1000    = _10 << 2
 	//	_1000000 = _1000 << 3
 	//	_1000101 = _101 + _1000000
 	//	i25      = ((_1000101 << 5 - _11) << 4 + _11) << 5
@@ -32,7 +32,7 @@ func (z *E12) Expt(x *E12) *E12 {
 	//	i66      = ((_111 + i52) << 4 - _111) << 7 + _101
 	//	return     (i66 << 5 - 1) << 4 + 1
 	//
-	// Operations: 60 squares, 17 multiplies, 5 conjugates.
+	// Operations: 62 squares, 16 multiplies, 5 conjugates.
 
 	var result, t0, x3, x5, x7 E12
 
@@ -41,8 +41,8 @@ func (z *E12) Expt(x *E12) *E12 {
 	x3.Mul(x, &t0)
 	x5.Mul(&t0, &x3)
 	x7.Mul(&t0, &x5)
-	result.Mul(x, &x7) // x^8
-	result.nSquare(3)  // x^64
+	result.Set(&t0)
+	result.nSquare(5) // x^64
 	result.Mul(&x5, &result)
 
 	// i25 = ((x^69 << 5 - x^3) << 4 + x^3) << 5
