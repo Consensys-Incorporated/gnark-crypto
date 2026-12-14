@@ -788,26 +788,12 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		return GT{}, errors.New("invalid inputs sizes")
 	}
 
-	// no need to filter infinity points:
-	// 		1. if Pᵢ=(0,0) then -x/y=1/y=0 by gnark-crypto convention and so
-	// 		lines R0 and R1 are 0. It happens that result will stay, through
-	// 		the Miller loop, in 𝔽p⁶ because MulBy01(0,0,1),
-	// 		Mul01By01(0,0,1,0,0,1) and MulBy01245 set result.C0 to 0. At the
-	// 		end result will be in a proper subgroup of Fp¹² so it be reduced to
-	// 		1 in FinalExponentiation.
-	//
-	//      and/or
-	//
-	// 		2. if Qᵢ=(0,0) then PrecomputeLines(Qᵢ) will return lines R0 and R1
-	// 		that are 0 because of gnark-convention (*/0==0) in doubleStep and
-	// 		addStep. Similarly to Pᵢ=(0,0) it happens that result be 1
-	// 		after the FinalExponentiation.
-
-	// precomputations
+	// Infinity contributes a proper subfield factor killed by the final exponentiation.
+	// Absorb the interpolation factor 1/2 once per G1 point.
 	yInv := make([]fp.Element, n)
 	xNegOverY := make([]fp.Element, n)
 	for k := range n {
-		yInv[k].Set(&P[k].Y)
+		yInv[k].Double(&P[k].Y)
 	}
 	yInv = fp.BatchInvert(yInv)
 	for k := range n {
@@ -817,54 +803,45 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 
 	// f_{a0+λ*a1,Q}(P)
 	var result GT
+	const top = len(LoopCounter) - 2
 	result.SetOne()
-	var prodLines [5]fp.Element
-
-	for i := len(LoopCounter) - 2; i >= 0; i-- {
+	for i := top; i >= 0; i-- {
 		result.Square(&result)
-
-		j := LoopCounter[i]*3 + LoopCounter1[i]
 		for k := range n {
-			lines[k][0][i].R1.
-				Mul(
-					&lines[k][0][i].R1,
-					&yInv[k],
-				)
-			lines[k][0][i].R0.
-				Mul(&lines[k][0][i].R0,
-					&xNegOverY[k],
-				)
-			if j == 0 {
-				result.MulBy01(
-					&lines[k][0][i].R1,
-					&lines[k][0][i].R0,
-				)
-
+			if LoopCounter[i] != 0 || LoopCounter1[i] != 0 {
+				var a, b, c, d fp.Element
+				{
+					l := &lines[k][0][i]
+					a.Mul(&l.R1, &yInv[k])
+					b.Mul(&l.R0, &xNegOverY[k])
+					a.Double(&a)
+					b.Double(&b)
+				}
+				{
+					l := &lines[k][1][i]
+					c.Mul(&l.R1, &yInv[k])
+					d.Mul(&l.R0, &xNegOverY[k])
+					c.Double(&c)
+					d.Double(&d)
+				}
+				prod := fptower.Mul01By01(&a, &b, &c, &d)
+				result.MulBy01245(&prod)
 			} else {
-				lines[k][1][i].R1.
-					Mul(
-						&lines[k][1][i].R1,
-						&yInv[k],
-					)
-				lines[k][1][i].R0.
-					Mul(
-						&lines[k][1][i].R0,
-						&xNegOverY[k],
-					)
-				prodLines = fptower.Mul01By01(
-					&lines[k][0][i].R1, &lines[k][0][i].R0,
-					&lines[k][1][i].R1, &lines[k][1][i].R0,
-				)
-				result.MulBy01245(&prodLines)
+				{
+					var c0, c1 fp.Element
+					{
+						l := &lines[k][0][i]
+						c0.Mul(&l.R1, &yInv[k])
+						c1.Mul(&l.R0, &xNegOverY[k])
+					}
+					result.MulBy01Half(&c0, &c1)
+				}
 			}
 		}
 	}
 
-	// negative x₀
 	result.Conjugate(&result)
-
 	return result, nil
-
 }
 
 func (p *G2Affine) doubleStep(evaluations *LineEvaluationAff) {

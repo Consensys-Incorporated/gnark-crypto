@@ -132,3 +132,30 @@ func (z *E24) MulBy01234(x *[5]E4) *E24 {
 
 	return z
 }
+
+// mulBy01Half multiplies by 2(h0+h1*v) using evaluations at 0, ∞, 1 and -1.
+func (x *E12) mulBy01Half(h0, h1, hp, hm *E4) {
+	var p0, pi, plus, minus, sum E4
+	sum.Add(&x.C0, &x.C2)
+	plus.Add(&sum, &x.C1).Mul(&plus, hp)
+	minus.Sub(&sum, &x.C1).Mul(&minus, hm)
+	p0.Mul(&x.C0, h0).Double(&p0)
+	pi.Mul(&x.C2, h1).Double(&pi)
+	x.C0.MulByNonResidue(&pi).Add(&x.C0, &p0)
+	x.C1.Sub(&plus, &minus).Sub(&x.C1, &pi)
+	x.C2.Add(&plus, &minus).Sub(&x.C2, &p0)
+}
+
+// MulBy34Half multiplies by (1,0,0,2h0,2h1,0).
+func (z *E24) MulBy34Half(h0, h1 *E4) *E24 {
+	var hp, hm E4
+	hp.Add(h0, h1)
+	hm.Sub(h0, h1)
+	a, b := z.D0, z.D1
+	a.mulBy01Half(h0, h1, &hp, &hm)
+	b.mulBy01Half(h0, h1, &hp, &hm)
+	b.MulByNonResidue(&b)
+	z.D0.Add(&z.D0, &b)
+	z.D1.Add(&z.D1, &a)
+	return z
+}
