@@ -33,22 +33,22 @@ func (z *E24) Expt(x *E24) *E24 {
 
 // MulBy034 multiplication by sparse element (c0,0,0,c3,c4,0)
 func (z *E24) MulBy034(c0, c3, c4 *E4) *E24 {
-
-	var a, b, d E12
-
+	var a, b E12
+	var h0, h1, hp, hm E4
 	a.MulByE2(&z.D0, c0)
-
-	b.Set(&z.D1)
-	b.MulBy01(c3, c4)
-
-	var d0 E4
-	d0.Add(c0, c3)
-	d.Add(&z.D0, &z.D1)
-	d.MulBy01(&d0, c4)
-
-	z.D1.Add(&a, &b).Neg(&z.D1).Add(&z.D1, &d)
+	b = z.D1
+	h0.Set(c3).Halve()
+	h1.Set(c4).Halve()
+	hp.Add(&h0, &h1)
+	hm.Sub(&h0, &h1)
+	b.mulBy01Half(&h0, &h1, &hp, &hm)
+	h0.Add(c0, c3).Halve()
+	hp.Add(&h0, &h1)
+	hm.Sub(&h0, &h1)
+	z.D1.Add(&z.D0, &z.D1)
+	z.D1.mulBy01Half(&h0, &h1, &hp, &hm)
+	z.D1.Sub(&z.D1, &a).Sub(&z.D1, &b)
 	z.D0.MulByNonResidue(&b).Add(&z.D0, &a)
-
 	return z
 }
 
