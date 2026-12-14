@@ -102,10 +102,10 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	result.Mul(&result, &t[0])
 	t[0].Expt(&t[1])
 	t[2].Expt(&t[0])
+	// In the cyclotomic subgroup p² - 1 ≡ p⁴ mod Φ₁₂(p).
 	t[0].FrobeniusSquare(&t[1])
-	t[1].InverseUnitary(&t[1])
+	t[1].FrobeniusSquare(&t[0])
 	t[1].Mul(&t[1], &t[2])
-	t[1].Mul(&t[1], &t[0])
 	result.Mul(&result, &t[1])
 
 	return result
