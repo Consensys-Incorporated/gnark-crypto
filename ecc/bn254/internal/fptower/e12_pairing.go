@@ -110,22 +110,12 @@ func (z *E12) MulBy034(c0, c3, c4 *E2) *E12 {
 
 // MulBy34 multiplication by sparse element (1,0,0,c3,c4,0)
 func (z *E12) MulBy34(c3, c4 *E2) *E12 {
-
-	var a, b, d E6
-
-	a.Set(&z.C0)
-
-	b.Set(&z.C1)
-	b.MulBy01(c3, c4)
-
-	var d0 E2
-	d0.SetOne().Add(&d0, c3)
-	d.Add(&z.C0, &z.C1)
-	d.MulBy01(&d0, c4)
-
-	z.C1.Add(&a, &b).Neg(&z.C1).Add(&z.C1, &d)
-	z.C0.MulByNonResidue(&b).Add(&z.C0, &a)
-
+	// (A+Bw)(1+Cw) = A+vBC + (B+AC)w.
+	a, b := z.C0, z.C1
+	a.MulBy01(c3, c4)
+	b.MulBy01(c3, c4).MulByNonResidue(&b)
+	z.C0.Add(&z.C0, &b)
+	z.C1.Add(&z.C1, &a)
 	return z
 }
 
