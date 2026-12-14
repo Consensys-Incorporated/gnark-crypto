@@ -444,34 +444,18 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 	for i := top; i >= 0; i-- {
 		result.Square(&result)
 		for k := range n {
+			var c0, c1 fptower.E4
+			l := &lines[k][0][i]
+			c0.MulByElement(&l.R0, &xNegOverY[k])
+			c1.MulByElement(&l.R1, &yInv[k])
+			result.MulBy34Half(&c0, &c1)
+
 			if LoopCounter[i] != 0 {
-				var a, b, c, d E4
-				{
-					l := &lines[k][0][i]
-					a.MulByElement(&l.R0, &xNegOverY[k])
-					b.MulByElement(&l.R1, &yInv[k])
-					a.Double(&a)
-					b.Double(&b)
-				}
-				{
-					l := &lines[k][1][i]
-					c.MulByElement(&l.R0, &xNegOverY[k])
-					d.MulByElement(&l.R1, &yInv[k])
-					c.Double(&c)
-					d.Double(&d)
-				}
-				prod := fptower.Mul34By34(&a, &b, &c, &d)
-				result.MulBy01234(&prod)
-			} else {
-				{
-					var c0, c1 E4
-					{
-						l := &lines[k][0][i]
-						c0.MulByElement(&l.R0, &xNegOverY[k])
-						c1.MulByElement(&l.R1, &yInv[k])
-					}
-					result.MulBy34Half(&c0, &c1)
-				}
+				var c0, c1 fptower.E4
+				l := &lines[k][1][i]
+				c0.MulByElement(&l.R0, &xNegOverY[k])
+				c1.MulByElement(&l.R1, &yInv[k])
+				result.MulBy34Half(&c0, &c1)
 			}
 		}
 	}
