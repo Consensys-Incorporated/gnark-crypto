@@ -739,20 +739,8 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		return GT{}, errors.New("invalid inputs sizes")
 	}
 
-	// no need to filter infinity points:
-	// 		1. if Pᵢ=(0,0) then -x/y=1/y=0 by gnark-crypto convention and so
-	// 		lines R0 and R1 are 0. It happens that result will stay, through
-	// 		the Miller loop, in 𝔽p⁶ because MulBy01Half(0,0,1),
-	// 		Mul01By01(0,0,1,0,0,1) and MulBy01245 set result.C0 to 0. At the
-	// 		end result will be in a proper subgroup of Fp¹² so it be reduced to
-	// 		1 in FinalExponentiation.
-	//
-	//      and/or
-	//
-	// 		2. if Qᵢ=(0,0) then PrecomputeLines(Qᵢ) will return lines R0 and R1
-	// 		that are 0 because of gnark-convention (*/0==0) in doubleStep and
-	// 		addStep. Similarly to Pᵢ=(0,0) it happens that result be 1
-	// 		after the FinalExponentiation.
+	// Infinity on either side leaves just vw in each affected line.
+	// This nonzero subfield factor disappears in the final exponentiation.
 
 	// precomputations
 	yInv := make([]fp.Element, n)
@@ -768,8 +756,6 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 
 	var result GT
 	result.SetOne()
-	var prodLines [5]E2
-
 	// Compute ∏ᵢ { fᵢ_{x₀,Q}(P) }
 	for i := len(LoopCounter) - 2; i >= 0; i-- {
 		// mutualize the square among n Miller loops
@@ -777,44 +763,12 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		result.Square(&result)
 
 		for k := range n {
-			// line evaluation at P[k]
-			lines[k][0][i].R1.
-				MulByElement(
-					&lines[k][0][i].R1,
-					&yInv[k],
-				)
-			lines[k][0][i].R0.
-				MulByElement(&lines[k][0][i].R0,
-					&xNegOverY[k],
-				)
-			if LoopCounter[i] == 0 {
-				// ℓ × res
-				result.MulBy01Half(
-					&lines[k][0][i].R1,
-					&lines[k][0][i].R0,
-				)
-
-			} else {
-				lines[k][1][i].R1.
-					MulByElement(
-						&lines[k][1][i].R1,
-						&yInv[k],
-					)
-				lines[k][1][i].R0.
-					MulByElement(
-						&lines[k][1][i].R0,
-						&xNegOverY[k],
-					)
-				for j := range 2 {
-					l := &lines[k][j][i]
-					l.R0.Double(&l.R0)
-					l.R1.Double(&l.R1)
-				}
-				prodLines = fptower.Mul01By01(
-					&lines[k][0][i].R1, &lines[k][0][i].R0,
-					&lines[k][1][i].R1, &lines[k][1][i].R0,
-				)
-				result.MulBy01245(&prodLines)
+			for j := 0; j <= int(LoopCounter[i]); j++ {
+				l := &lines[k][j][i]
+				var c0, c1 E2
+				c0.MulByElement(&l.R1, &yInv[k])
+				c1.MulByElement(&l.R0, &xNegOverY[k])
+				result.MulBy01Half(&c0, &c1)
 			}
 		}
 	}

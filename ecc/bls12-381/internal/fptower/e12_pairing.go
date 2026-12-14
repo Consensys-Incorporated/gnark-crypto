@@ -111,26 +111,6 @@ func Mul014By014(d0, d1, d4, c0, c1, c4 *E2) [5]E2 {
 	return [5]E2{z00, x01, x1, x04, x14}
 }
 
-// Mul01By01 multiplication of sparse element (c0,c1,0,0,1,0) by sparse element (d0,d1,0,0,1,0)
-func Mul01By01(d0, d1, c0, c1 *E2) [5]E2 {
-	var z00, tmp, x0, x1, x4, x04, x01, x14 E2
-	x0.Mul(c0, d0)
-	x1.Mul(c1, d1)
-	x4.SetOne()
-	x04.Add(d0, c0)
-	tmp.Add(c0, c1)
-	x01.Add(d0, d1).
-		Mul(&x01, &tmp).
-		Sub(&x01, &x0).
-		Sub(&x01, &x1)
-	x14.Add(d1, c1)
-
-	z00.MulByNonResidue(&x4).
-		Add(&z00, &x0)
-
-	return [5]E2{z00, x01, x1, x04, x14}
-}
-
 // MulBy01245 multiplies z by an E12 sparse element of the form (x0, x1, x2, 0, x4, x5)
 func (z *E12) MulBy01245(x *[5]E2) *E12 {
 	var c1, a, b, c, z0, z1 E6
