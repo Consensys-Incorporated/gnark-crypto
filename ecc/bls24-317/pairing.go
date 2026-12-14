@@ -115,10 +115,10 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 		t[1].CyclotomicSquareCompressed(&t[1])
 	}
 	t[1].DecompressKarabina(&t[1])
+	// In the cyclotomic subgroup p⁴ - 1 ≡ p⁸ mod Φ₂₄(p).
 	t[0].FrobeniusQuad(&t[2])
+	t[0].FrobeniusQuad(&t[0])
 	t[0].Mul(&t[0], &t[1])
-	t[2].InverseUnitary(&t[2])
-	t[0].Mul(&t[0], &t[2])
 	result.Mul(&result, &t[0])
 
 	return result
