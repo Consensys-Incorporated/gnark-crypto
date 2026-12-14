@@ -162,13 +162,16 @@ func (z *E12) MulBy01245(x *[5]E2) *E12 {
 // mulBy01Half multiplies x by 2(h0+h1*v), given hp=h0+h1 and hm=h0-h1.
 // Interpolate the cubic at 0, infinity, 1 and -1, folding v³ into B0.
 func (x *E6) mulBy01Half(h0, h1, hp, hm *E2) {
-	var p0, pi, plus, minus, sum E2
-	sum.Add(&x.B0, &x.B2)
-	plus.Add(&sum, &x.B1).Mul(&plus, hp)
-	minus.Sub(&sum, &x.B1).Mul(&minus, hm)
+	var p0, pi, plus, minus E2
+	plus.Add(&x.B0, &x.B2)
+	minus = x.B1
+	butterflyE2(&plus, &minus)
+	plus.Mul(&plus, hp)
+	minus.Mul(&minus, hm)
 	p0.Mul(&x.B0, h0).Double(&p0)
 	pi.Mul(&x.B2, h1).Double(&pi)
 	x.B0.MulByNonResidue(&pi).Add(&x.B0, &p0)
-	x.B1.Sub(&plus, &minus).Sub(&x.B1, &pi)
-	x.B2.Add(&plus, &minus).Sub(&x.B2, &p0)
+	butterflyE2(&plus, &minus)
+	x.B1.Sub(&minus, &pi)
+	x.B2.Sub(&plus, &p0)
 }
