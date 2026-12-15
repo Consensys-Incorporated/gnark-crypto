@@ -68,6 +68,7 @@ type Field struct {
 	One, Eleven, Thirteen      []uint64
 	LegendreExponent           string // big.Int to base16 string
 	NoCarry                    bool
+	MaskedHalve                bool // Use masked modulus addition in pairing towers.
 	NoCarrySquare              bool // used if NoCarry is set, but some op may overflow in square optimization
 	SqrtQ3Mod4                 bool
 	SqrtAtkin                  bool

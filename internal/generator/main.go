@@ -155,6 +155,8 @@ func main() {
 			curveDir := filepath.Join(baseDir, "ecc", conf.Name)
 
 			conf.FpUnusedBits = (64 - (conf.Fp.NbBits % 64)) % 64
+			// Masking the modulus costs more than the branch on the 12-limb field.
+			conf.Fp.MaskedHalve = conf.GeneratePairingPackages() && conf.Fp.NoCarry && conf.Fp.NbWords <= 10
 
 			// Torus cbrt: compute betaInvNeg now that Fp config is available
 			if conf.E2CbrtTorusEnabled && conf.E2CbrtTorusBeta != -1 {
