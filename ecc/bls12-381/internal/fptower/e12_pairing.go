@@ -12,24 +12,29 @@ func (z *E12) nSquareCompressed(n int) {
 	}
 }
 
-// decompressPair recovers two Karabina powers with one inversion.
-func decompressPair(x *[2]E12) {
-	if x[0].C1.B0.IsZero() || x[1].C1.B0.IsZero() {
+// decompressTriple recovers three Karabina powers with one inversion.
+func decompressTriple(x *[3]E12) {
+	if x[2].C1.B0.IsZero() || x[0].C1.B0.IsZero() || x[1].C1.B0.IsZero() {
 		// The alternate g2 denominator and identity are handled by the general routine.
 		BatchDecompressKarabina(x[:])
 		return
 	}
-	var inv E2
-	inv.Mul(&x[0].C1.B0, &x[1].C1.B0)
-	inv.Double(&inv).Double(&inv).Inverse(&inv)
+	// Invert the three denominators 4g3 with one inversion and six products.
+	var pair, inv E2
+	pair.Mul(&x[0].C1.B0, &x[1].C1.B0)
+	inv.Mul(&pair, &x[2].C1.B0).Double(&inv).Double(&inv).Inverse(&inv)
+	var den [3]E2
+	den[2].Mul(&pair, &inv)
+	inv.Mul(&inv, &x[2].C1.B0)
+	den[0].Mul(&inv, &x[1].C1.B0)
+	den[1].Mul(&inv, &x[0].C1.B0)
 	for i := range x {
 		a := &x[i]
-		var num, tmp, den E2
-		den.Mul(&inv, &x[1-i].C1.B0)
+		var num, tmp E2
 		tmp.Square(&a.C0.B1)
 		num.Sub(&tmp, &a.C0.B2).Double(&num).Add(&num, &tmp)
 		tmp.Square(&a.C1.B2).MulByNonResidue(&tmp)
-		a.C1.B1.Add(&num, &tmp).Mul(&a.C1.B1, &den)
+		a.C1.B1.Add(&num, &tmp).Mul(&a.C1.B1, &den[i])
 		// g0 = 1 + ξ(2g4² - 3g1g2 + g3g5).
 		tmp.Mul(&a.C0.B1, &a.C0.B2)
 		num.Square(&a.C1.B1).Sub(&num, &tmp).Double(&num).Sub(&num, &tmp)
@@ -39,27 +44,59 @@ func decompressPair(x *[2]E12) {
 	}
 }
 
-// ExptHalf set z to x^(t/2) in E12 and return z
-// const t/2 uint64 = 7566188111470821376 // negative
+// cyclotomicPow5 evaluates T₅(A) and B U₄(A) with t = 4A².
+func (z *E12) cyclotomicPow5(x *E12) *E12 {
+	var t, h E6
+	var one E2
+	one.SetOne()
+	t.Square(&x.C0).Double(&t).Double(&t)
+	// h = t² - 3t + 1; the other factor is h - 2(t-2).
+	h.Square(&t).Sub(&h, &t).Sub(&h, &t).Sub(&h, &t)
+	h.B0.Add(&h.B0, &one)
+	z.C1.Mul(&x.C1, &h)
+	one.Double(&one)
+	t.B0.Sub(&t.B0, &one)
+	t.Double(&t)
+	h.Sub(&h, &t)
+	z.C0.Mul(&x.C0, &h)
+	return z
+}
+
+// cyclotomicPow7 evaluates T₇(A) and B U₆(A) with t = 4A².
+func (z *E12) cyclotomicPow7(x *E12) *E12 {
+	var t, h, d E6
+	var one E2
+	one.SetOne()
+	t.Square(&x.C0).Double(&t).Double(&t)
+	// d = t² - 4t + 3; h = (t-1)d - t + 2.
+	h.Double(&t).Double(&h)
+	d.Square(&t).Sub(&d, &h)
+	d.B0.Add(&d.B0, &one).Add(&d.B0, &one).Add(&d.B0, &one)
+	t.B0.Sub(&t.B0, &one)
+	h.Mul(&d, &t).Sub(&h, &t)
+	h.B0.Add(&h.B0, &one)
+	z.C1.Mul(&x.C1, &h)
+	d.Double(&d)
+	h.Sub(&h, &d)
+	z.C0.Mul(&x.C0, &h)
+	return z
+}
+
+// ExptHalf raises a cyclotomic element to s/2. The BLS12-381 seed is
+// negative and |s|/2 = 2¹⁵ + 2⁴⁷ + 105·2⁵⁶, with 105 = 3·5·7.
 func (z *E12) ExptHalf(x *E12) *E12 {
-	var result E12
-	var t [2]E12
-	result.Set(x)
-	result.nSquareCompressed(15)
-	t[0].Set(&result)
-	result.nSquareCompressed(32)
-	t[1].Set(&result)
-	decompressPair(&t)
-	result.Mul(&t[0], &t[1])
-	t[1].nSquare(9)
-	result.Mul(&result, &t[1])
-	t[1].nSquare(3)
-	result.Mul(&result, &t[1])
-	t[1].nSquare(2)
-	result.Mul(&result, &t[1])
-	t[1].CyclotomicSquare(&t[1])
-	result.Mul(&result, &t[1])
-	return z.Conjugate(&result) // because tAbsVal is negative
+	var t [3]E12
+	t[0] = *x
+	t[0].nSquareCompressed(15)
+	t[1] = t[0]
+	t[1].nSquareCompressed(32)
+	t[2] = t[1]
+	t[2].nSquareCompressed(9)
+	decompressTriple(&t)
+	a := &t[2]
+	a.CyclotomicCube(a).cyclotomicPow5(a).cyclotomicPow7(a)
+	z.Mul(&t[0], &t[1]).Mul(z, a)
+	return z.Conjugate(z)
 }
 
 // Expt set z to xᵗ in E12 and return z
