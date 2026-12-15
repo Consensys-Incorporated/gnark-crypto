@@ -794,10 +794,10 @@ func (vector VectorE4) ScalarMulAccBase(a fr.Vector, c *E4) {
 			vector, a = vector[nr:], a[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorScalarMulAccBase_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
-		vector, a = vector[nr:], a[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorScalarMulAccBase_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
+			vector, a = vector[nr:], a[nr:]
+		}
 	{{- end}}
 	vectorMulAccByElementGeneric(vector, a, &cc)
 }
@@ -824,10 +824,10 @@ func (vector VectorE4) ScalarMulAcc(a VectorE4, c *E4) {
 			vector, a = vector[nr:], a[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorScalarMulAcc_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
-		vector, a = vector[nr:], a[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorScalarMulAcc_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
+			vector, a = vector[nr:], a[nr:]
+		}
 	{{- end}}
 	var t E4
 	for i := range vector {
@@ -854,10 +854,10 @@ func (vector VectorE4) MulAcc(a, b VectorE4) {
 			vector, a, b = vector[nr:], a[nr:], b[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorMulAcc_E4_neon(&vector[0], &a[0], &b[0], uint64(nr))
-		vector, a, b = vector[nr:], a[nr:], b[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorMulAcc_E4_neon(&vector[0], &a[0], &b[0], uint64(nr))
+			vector, a, b = vector[nr:], a[nr:], b[nr:]
+		}
 	{{- end}}
 	var t E4
 	for i := range vector {
@@ -888,10 +888,10 @@ func (vector VectorE4) ScalarMulBase(a fr.Vector, c *E4) {
 			vector, a = vector[nr:], a[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorScalarMulBase_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
-		vector, a = vector[nr:], a[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorScalarMulBase_E4_neon(&vector[0], &a[0], &cc, uint64(nr))
+			vector, a = vector[nr:], a[nr:]
+		}
 	{{- end}}
 	for i := range vector {
 		vector[i].MulByElement(&cc, &a[i])
@@ -921,10 +921,10 @@ func (vector VectorE4) ScalarMulAdd(b VectorE4, c *E4) {
 			vector, b = vector[nr:], b[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorScalarMulAdd_E4_neon(&vector[0], &b[0], &cc, uint64(nr))
-		vector, b = vector[nr:], b[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorScalarMulAdd_E4_neon(&vector[0], &b[0], &cc, uint64(nr))
+			vector, b = vector[nr:], b[nr:]
+		}
 	{{- end}}
 	// compute into t first: b may alias vector.
 	var t E4
@@ -962,10 +962,10 @@ func (vector VectorE4) ScalarMulAddBase(b fr.Vector, c *E4) {
 			vector, b = vector[nr:], b[nr:]
 		}
 		if cpu.SupportNEON && len(vector) >= 4 {
-		nr := len(vector) - len(vector)%4
-		vectorScalarMulAddBase_E4_neon(&vector[0], &b[0], &cc, uint64(nr))
-		vector, b = vector[nr:], b[nr:]
-	}
+			nr := len(vector) - len(vector)%4
+			vectorScalarMulAddBase_E4_neon(&vector[0], &b[0], &cc, uint64(nr))
+			vector, b = vector[nr:], b[nr:]
+		}
 	{{- end}}
 	for i := range vector {
 		vector[i].Mul(&vector[i], &cc)

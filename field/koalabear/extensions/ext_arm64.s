@@ -4906,7 +4906,7 @@ done50:
 	VST1.P [V7.D2], 16(R0)
 	RET
 
-// vectorMul_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorMul_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorMul_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -4914,10 +4914,10 @@ TEXT ·vectorMul_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
 
 loop51:
 	CBZ    R3, done52
@@ -5092,7 +5092,7 @@ loop51:
 done52:
 	RET
 
-// vectorMulAcc_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorMulAcc_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorMulAcc_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -5100,10 +5100,10 @@ TEXT ·vectorMulAcc_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
 
 loop53:
 	CBZ    R3, done54
@@ -5291,7 +5291,7 @@ loop53:
 done54:
 	RET
 
-// vectorInnerProduct_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorInnerProduct_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorInnerProduct_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -5299,10 +5299,10 @@ TEXT ·vectorInnerProduct_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
 	VEOR V2.B16, V2.B16, V2.B16
 	VEOR V3.B16, V3.B16, V3.B16
 
@@ -5484,7 +5484,7 @@ done56:
 	VST1.P [V3.D2], 16(R0)
 	RET
 
-// vectorScalarMul_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorScalarMul_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorScalarMul_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  res+0(FP), R0
@@ -5492,18 +5492,18 @@ TEXT ·vectorScalarMul_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  b+16(FP), R2
 	MOVD  N+24(FP), R3
 	LSR   $2, R3, R3
-	MOVD  $2130706433, R4
-	VDUP  R4, V0.S4
-	MOVD  $2164260865, R4
-	VDUP  R4, V1.S4
-	MOVWU 0(R2), R4
-	VDUP  R4, V2.S4
-	MOVWU 4(R2), R4
-	VDUP  R4, V3.S4
-	MOVWU 8(R2), R4
-	VDUP  R4, V5.S4
-	MOVWU 12(R2), R4
-	VDUP  R4, V6.S4
+	MOVD  $2130706433, R10
+	VDUP  R10, V0.S4
+	MOVD  $2164260865, R10
+	VDUP  R10, V1.S4
+	MOVWU 0(R2), R10
+	VDUP  R10, V2.S4
+	MOVWU 4(R2), R10
+	VDUP  R10, V3.S4
+	MOVWU 8(R2), R10
+	VDUP  R10, V5.S4
+	MOVWU 12(R2), R10
+	VDUP  R10, V6.S4
 	VADD  V3.S4, V2.S4, V4.S4
 	VSUB  V0.S4, V4.S4, V11.S4
 	VUMIN V11.S4, V4.S4, V4.S4
@@ -5677,7 +5677,7 @@ loop57:
 done58:
 	RET
 
-// vectorScalarMulAcc_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorScalarMulAcc_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorScalarMulAcc_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  res+0(FP), R0
@@ -5685,18 +5685,18 @@ TEXT ·vectorScalarMulAcc_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  b+16(FP), R2
 	MOVD  N+24(FP), R3
 	LSR   $2, R3, R3
-	MOVD  $2130706433, R4
-	VDUP  R4, V0.S4
-	MOVD  $2164260865, R4
-	VDUP  R4, V1.S4
-	MOVWU 0(R2), R4
-	VDUP  R4, V2.S4
-	MOVWU 4(R2), R4
-	VDUP  R4, V3.S4
-	MOVWU 8(R2), R4
-	VDUP  R4, V5.S4
-	MOVWU 12(R2), R4
-	VDUP  R4, V6.S4
+	MOVD  $2130706433, R10
+	VDUP  R10, V0.S4
+	MOVD  $2164260865, R10
+	VDUP  R10, V1.S4
+	MOVWU 0(R2), R10
+	VDUP  R10, V2.S4
+	MOVWU 4(R2), R10
+	VDUP  R10, V3.S4
+	MOVWU 8(R2), R10
+	VDUP  R10, V5.S4
+	MOVWU 12(R2), R10
+	VDUP  R10, V6.S4
 	VADD  V3.S4, V2.S4, V4.S4
 	VSUB  V0.S4, V4.S4, V11.S4
 	VUMIN V11.S4, V4.S4, V4.S4
@@ -5883,7 +5883,7 @@ loop59:
 done60:
 	RET
 
-// vectorScalarMulAdd_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorScalarMulAdd_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorScalarMulAdd_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  res+0(FP), R0
@@ -5891,18 +5891,18 @@ TEXT ·vectorScalarMulAdd_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  b+16(FP), R2
 	MOVD  N+24(FP), R3
 	LSR   $2, R3, R3
-	MOVD  $2130706433, R4
-	VDUP  R4, V0.S4
-	MOVD  $2164260865, R4
-	VDUP  R4, V1.S4
-	MOVWU 0(R2), R4
-	VDUP  R4, V2.S4
-	MOVWU 4(R2), R4
-	VDUP  R4, V3.S4
-	MOVWU 8(R2), R4
-	VDUP  R4, V5.S4
-	MOVWU 12(R2), R4
-	VDUP  R4, V6.S4
+	MOVD  $2130706433, R10
+	VDUP  R10, V0.S4
+	MOVD  $2164260865, R10
+	VDUP  R10, V1.S4
+	MOVWU 0(R2), R10
+	VDUP  R10, V2.S4
+	MOVWU 4(R2), R10
+	VDUP  R10, V3.S4
+	MOVWU 8(R2), R10
+	VDUP  R10, V5.S4
+	MOVWU 12(R2), R10
+	VDUP  R10, V6.S4
 	VADD  V3.S4, V2.S4, V4.S4
 	VSUB  V0.S4, V4.S4, V11.S4
 	VUMIN V11.S4, V4.S4, V4.S4
@@ -6089,7 +6089,7 @@ loop61:
 done62:
 	RET
 
-// vectorScalarMulAddBase_E4_neon(res, a, b, N): see generateMulE4 in the generator
+// vectorScalarMulAddBase_E4_neon: see generateMulE4 in the generator
 
 TEXT ·vectorScalarMulAddBase_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  res+0(FP), R0
@@ -6097,18 +6097,18 @@ TEXT ·vectorScalarMulAddBase_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD  b+16(FP), R2
 	MOVD  N+24(FP), R3
 	LSR   $2, R3, R3
-	MOVD  $2130706433, R4
-	VDUP  R4, V0.S4
-	MOVD  $2164260865, R4
-	VDUP  R4, V1.S4
-	MOVWU 0(R2), R4
-	VDUP  R4, V2.S4
-	MOVWU 4(R2), R4
-	VDUP  R4, V3.S4
-	MOVWU 8(R2), R4
-	VDUP  R4, V5.S4
-	MOVWU 12(R2), R4
-	VDUP  R4, V6.S4
+	MOVD  $2130706433, R10
+	VDUP  R10, V0.S4
+	MOVD  $2164260865, R10
+	VDUP  R10, V1.S4
+	MOVWU 0(R2), R10
+	VDUP  R10, V2.S4
+	MOVWU 4(R2), R10
+	VDUP  R10, V3.S4
+	MOVWU 8(R2), R10
+	VDUP  R10, V5.S4
+	MOVWU 12(R2), R10
+	VDUP  R10, V6.S4
 	VADD  V3.S4, V2.S4, V4.S4
 	VSUB  V0.S4, V4.S4, V11.S4
 	VUMIN V11.S4, V4.S4, V4.S4
@@ -6286,7 +6286,7 @@ loop63:
 done64:
 	RET
 
-// vectorMulByElement_E4_neon(res, a, b, N): see generateMulBaseE4 in the generator
+// vectorMulByElement_E4_neon: see generateMulBaseE4 in the generator
 
 TEXT ·vectorMulByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -6294,10 +6294,10 @@ TEXT ·vectorMulByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
 
 loop65:
 	CBZ    R3, done66
@@ -6348,7 +6348,7 @@ loop65:
 done66:
 	RET
 
-// vectorMulAccByElement_E4_neon(res, a, b, N): see generateMulBaseE4 in the generator
+// vectorMulAccByElement_E4_neon: see generateMulBaseE4 in the generator
 
 TEXT ·vectorMulAccByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -6356,11 +6356,11 @@ TEXT ·vectorMulAccByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
-	MOVD R0, R5
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
+	MOVD R0, R4
 
 loop67:
 	CBZ    R3, done68
@@ -6375,7 +6375,7 @@ loop67:
 	WORD   $0x4ea624a4         // SHSUB V4.4S, V5.4S, V6.4S - d = (c − m) / 2
 	VADD   V0.S4, V4.S4, V5.S4
 	VUMIN  V5.S4, V4.S4, V4.S4
-	VLD1.P 16(R5), [V5.S4]
+	VLD1.P 16(R4), [V5.S4]
 	VADD   V5.S4, V4.S4, V4.S4
 	VSUB   V0.S4, V4.S4, V6.S4
 	VUMIN  V6.S4, V4.S4, V4.S4
@@ -6389,7 +6389,7 @@ loop67:
 	WORD   $0x4ea624a4         // SHSUB V4.4S, V5.4S, V6.4S - d = (c − m) / 2
 	VADD   V0.S4, V4.S4, V5.S4
 	VUMIN  V5.S4, V4.S4, V4.S4
-	VLD1.P 16(R5), [V5.S4]
+	VLD1.P 16(R4), [V5.S4]
 	VADD   V5.S4, V4.S4, V4.S4
 	VSUB   V0.S4, V4.S4, V6.S4
 	VUMIN  V6.S4, V4.S4, V4.S4
@@ -6403,7 +6403,7 @@ loop67:
 	WORD   $0x4ea624a4         // SHSUB V4.4S, V5.4S, V6.4S - d = (c − m) / 2
 	VADD   V0.S4, V4.S4, V5.S4
 	VUMIN  V5.S4, V4.S4, V4.S4
-	VLD1.P 16(R5), [V5.S4]
+	VLD1.P 16(R4), [V5.S4]
 	VADD   V5.S4, V4.S4, V4.S4
 	VSUB   V0.S4, V4.S4, V6.S4
 	VUMIN  V6.S4, V4.S4, V4.S4
@@ -6417,7 +6417,7 @@ loop67:
 	WORD   $0x4ea624a4         // SHSUB V4.4S, V5.4S, V6.4S - d = (c − m) / 2
 	VADD   V0.S4, V4.S4, V5.S4
 	VUMIN  V5.S4, V4.S4, V4.S4
-	VLD1.P 16(R5), [V5.S4]
+	VLD1.P 16(R4), [V5.S4]
 	VADD   V5.S4, V4.S4, V4.S4
 	VSUB   V0.S4, V4.S4, V6.S4
 	VUMIN  V6.S4, V4.S4, V4.S4
@@ -6427,25 +6427,25 @@ loop67:
 done68:
 	RET
 
-// vectorScalarMulBase_E4_neon(res, a, b, N): see generateMulBaseE4 in the generator
+// vectorScalarMulBase_E4_neon: see generateMulBaseE4 in the generator
 
 TEXT ·vectorScalarMulBase_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
-	MOVD a+8(FP), R2
-	MOVD b+16(FP), R1
+	MOVD a+8(FP), R1
+	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
-	VLD1 (R1), [V2.S4]
-	WORD $0x4ea19c43     // MUL V3.4S, V2.4S, V1.4S - b·μ
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
+	VLD1 (R2), [V2.S4]
+	WORD $0x4ea19c43      // MUL V3.4S, V2.4S, V1.4S - b·μ
 
 loop69:
 	CBZ    R3, done70
 	SUB    $1, R3, R3
-	VLD1.P 16(R2), [V4.S4]
+	VLD1.P 16(R1), [V4.S4]
 	VDUP   V4.S[0], V5.S4
 	WORD   $0x4ea2b4a7         // SQDMULH V7.4S, V5.4S, V2.4S - c = (2ab) >> 32
 	WORD   $0x4ea39ca8         // MUL V8.4S, V5.4S, V3.4S - m = ab·μ
@@ -6483,26 +6483,26 @@ loop69:
 done70:
 	RET
 
-// vectorScalarMulAccBase_E4_neon(res, a, b, N): see generateMulBaseE4 in the generator
+// vectorScalarMulAccBase_E4_neon: see generateMulBaseE4 in the generator
 
 TEXT ·vectorScalarMulAccBase_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
-	MOVD a+8(FP), R2
-	MOVD b+16(FP), R1
+	MOVD a+8(FP), R1
+	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
-	MOVD R0, R5
-	VLD1 (R1), [V2.S4]
-	WORD $0x4ea19c43     // MUL V3.4S, V2.4S, V1.4S - b·μ
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
+	MOVD R0, R4
+	VLD1 (R2), [V2.S4]
+	WORD $0x4ea19c43      // MUL V3.4S, V2.4S, V1.4S - b·μ
 
 loop71:
 	CBZ    R3, done72
 	SUB    $1, R3, R3
-	VLD1.P 16(R2), [V4.S4]
+	VLD1.P 16(R1), [V4.S4]
 	VDUP   V4.S[0], V5.S4
 	WORD   $0x4ea2b4a7         // SQDMULH V7.4S, V5.4S, V2.4S - c = (2ab) >> 32
 	WORD   $0x4ea39ca8         // MUL V8.4S, V5.4S, V3.4S - m = ab·μ
@@ -6510,7 +6510,7 @@ loop71:
 	WORD   $0x4ea824e6         // SHSUB V6.4S, V7.4S, V8.4S - d = (c − m) / 2
 	VADD   V0.S4, V6.S4, V7.S4
 	VUMIN  V7.S4, V6.S4, V6.S4
-	VLD1.P 16(R5), [V7.S4]
+	VLD1.P 16(R4), [V7.S4]
 	VADD   V7.S4, V6.S4, V6.S4
 	VSUB   V0.S4, V6.S4, V8.S4
 	VUMIN  V8.S4, V6.S4, V6.S4
@@ -6522,7 +6522,7 @@ loop71:
 	WORD   $0x4ea824e6         // SHSUB V6.4S, V7.4S, V8.4S - d = (c − m) / 2
 	VADD   V0.S4, V6.S4, V7.S4
 	VUMIN  V7.S4, V6.S4, V6.S4
-	VLD1.P 16(R5), [V7.S4]
+	VLD1.P 16(R4), [V7.S4]
 	VADD   V7.S4, V6.S4, V6.S4
 	VSUB   V0.S4, V6.S4, V8.S4
 	VUMIN  V8.S4, V6.S4, V6.S4
@@ -6534,7 +6534,7 @@ loop71:
 	WORD   $0x4ea824e6         // SHSUB V6.4S, V7.4S, V8.4S - d = (c − m) / 2
 	VADD   V0.S4, V6.S4, V7.S4
 	VUMIN  V7.S4, V6.S4, V6.S4
-	VLD1.P 16(R5), [V7.S4]
+	VLD1.P 16(R4), [V7.S4]
 	VADD   V7.S4, V6.S4, V6.S4
 	VSUB   V0.S4, V6.S4, V8.S4
 	VUMIN  V8.S4, V6.S4, V6.S4
@@ -6546,7 +6546,7 @@ loop71:
 	WORD   $0x4ea824e6         // SHSUB V6.4S, V7.4S, V8.4S - d = (c − m) / 2
 	VADD   V0.S4, V6.S4, V7.S4
 	VUMIN  V7.S4, V6.S4, V6.S4
-	VLD1.P 16(R5), [V7.S4]
+	VLD1.P 16(R4), [V7.S4]
 	VADD   V7.S4, V6.S4, V6.S4
 	VSUB   V0.S4, V6.S4, V8.S4
 	VUMIN  V8.S4, V6.S4, V6.S4
@@ -6556,7 +6556,7 @@ loop71:
 done72:
 	RET
 
-// vectorInnerProductByElement_E4_neon(res, a, b, N): see generateMulBaseE4 in the generator
+// vectorInnerProductByElement_E4_neon: see generateMulBaseE4 in the generator
 
 TEXT ·vectorInnerProductByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD res+0(FP), R0
@@ -6564,10 +6564,10 @@ TEXT ·vectorInnerProductByElement_E4_neon(SB), NOFRAME|NOSPLIT, $0-32
 	MOVD b+16(FP), R2
 	MOVD N+24(FP), R3
 	LSR  $2, R3, R3
-	MOVD $2130706433, R4
-	VDUP R4, V0.S4
-	MOVD $2164260865, R4
-	VDUP R4, V1.S4
+	MOVD $2130706433, R10
+	VDUP R10, V0.S4
+	MOVD $2164260865, R10
+	VDUP R10, V1.S4
 	VEOR V2.B16, V2.B16, V2.B16
 	VEOR V3.B16, V3.B16, V3.B16
 
@@ -6632,7 +6632,7 @@ done74:
 	VST1  [V2.S4], (R0)
 	RET
 
-// vectorFoldPairs_E4_neon(res, layer, tw, alpha, N): see generateFoldPairsE4 in the generator
+// vectorFoldPairs_E4_neon: see generateFoldPairsE4 in the generator
 
 TEXT ·vectorFoldPairs_E4_neon(SB), NOFRAME|NOSPLIT, $0-40
 	MOVD  res+0(FP), R0
@@ -6641,22 +6641,22 @@ TEXT ·vectorFoldPairs_E4_neon(SB), NOFRAME|NOSPLIT, $0-40
 	MOVD  alpha+24(FP), R3
 	MOVD  N+32(FP), R4
 	LSR   $2, R4, R4
-	MOVD  $2130706433, R5
-	VDUP  R5, V0.S4
-	MOVD  $2164260865, R5
-	VDUP  R5, V1.S4
-	MOVD  $1, R5
-	VDUP  R5, V2.S4
-	MOVD  $1065353217, R5
-	VDUP  R5, V3.S4
-	MOVWU 0(R3), R5
-	VDUP  R5, V4.S4
-	MOVWU 4(R3), R5
-	VDUP  R5, V5.S4
-	MOVWU 8(R3), R5
-	VDUP  R5, V7.S4
-	MOVWU 12(R3), R5
-	VDUP  R5, V8.S4
+	MOVD  $2130706433, R10
+	VDUP  R10, V0.S4
+	MOVD  $2164260865, R10
+	VDUP  R10, V1.S4
+	MOVD  $1, R10
+	VDUP  R10, V2.S4
+	MOVD  $1065353217, R10
+	VDUP  R10, V3.S4
+	MOVWU 0(R3), R10
+	VDUP  R10, V4.S4
+	MOVWU 4(R3), R10
+	VDUP  R10, V5.S4
+	MOVWU 8(R3), R10
+	VDUP  R10, V7.S4
+	MOVWU 12(R3), R10
+	VDUP  R10, V8.S4
 	VADD  V5.S4, V4.S4, V6.S4
 	VSUB  V0.S4, V6.S4, V13.S4
 	VUMIN V13.S4, V6.S4, V6.S4

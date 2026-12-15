@@ -81,25 +81,25 @@ func (g *e6Neon) generateF31ExtE4() {
 }
 
 // popQuad returns four consecutive registers, as required by LD4/ST4.
-func (g *e6Neon) popQuad() [4]arm64.VectorRegister {
+func (g *e6Neon) popQuad() [4]vReg {
 	for i := 2; i+3 < 32; i++ {
 		if g.free[i] && g.free[i+1] && g.free[i+2] && g.free[i+3] {
 			for j := range 4 {
 				g.free[i+j] = false
 			}
-			return [4]arm64.VectorRegister{vreg(i), vreg(i + 1), vreg(i + 2), vreg(i + 3)}
+			return [4]vReg{vreg(i), vreg(i + 1), vreg(i + 2), vreg(i + 3)}
 		}
 	}
 	panic("e6Neon: no four consecutive vector registers available")
 }
 
-func quadList(r [4]arm64.VectorRegister) string {
+func quadList(r [4]vReg) string {
 	return fmt.Sprintf("[%s.S4, %s.S4, %s.S4, %s.S4]", r[0], r[1], r[2], r[3])
 }
 
 // e4Scalar holds the 9 operands of the E4 product taken on the scalar side
 // (see mulE4), broadcast once outside the loop.
-type e4Scalar [9]arm64.VectorRegister
+type e4Scalar [9]vReg
 
 // loadE4Scalar broadcasts the coordinates of the E4 at ptr and precomputes the
 // sums used by mulE4.
@@ -126,7 +126,7 @@ func (g *e6Neon) loadE4Scalar(ptr, tmp arm64.Register) e4Scalar {
 //
 // If ys is empty, yr and yi are consumed: ys = yr + yi is computed in place
 // and both are released.
-func (g *e6Neon) e2MulE4(xr, xi, yr, yi, ys arm64.VectorRegister) (re arm64.VectorRegister) {
+func (g *e6Neon) e2MulE4(xr, xi, yr, yi, ys vReg) (re vReg) {
 	re = g.pop()
 	t := g.pop()
 	g.mul(xr, yr, re) // m0
@@ -162,12 +162,12 @@ func (g *e6Neon) e2MulE4(xr, xi, yr, yi, ys arm64.VectorRegister) (re arm64.Vect
 //	Z.B1 = a − d − c
 //
 // 9 base-field products; every intermediate is canonical.
-func (g *e6Neon) mulE4(x, y []arm64.VectorRegister, s *e4Scalar, dst [4]arm64.VectorRegister) {
+func (g *e6Neon) mulE4(x, y []vReg, s *e4Scalar, dst [4]vReg) {
 	sx0, sx1 := g.pop(), g.pop()
 	g.add(x[0], x[2], sx0)
 	g.add(x[1], x[3], sx1)
 
-	var d0, c0, p0 arm64.VectorRegister
+	var d0, c0, p0 vReg
 	if s != nil {
 		d0 = g.e2MulE4(x[0], x[1], s[0], s[1], s[2])
 		c0 = g.e2MulE4(x[2], x[3], s[3], s[4], s[5])
@@ -218,20 +218,10 @@ func (g *e6Neon) generateMulE4(op e4NeonOp) {
 	scalar := op == e4NeonScalarMul || op == e4NeonScalarMulAcc || op == e4NeonScalarMulAdd || op == e4NeonScalarMulAddBase
 	horner := op == e4NeonScalarMulAdd || op == e4NeonScalarMulAddBase
 
-	g.Comment(fmt.Sprintf("%s(res, a, b, N): see generateMulE4 in the generator", op.name()))
-	g.ins("")
-	g.WriteLn(fmt.Sprintf("TEXT ·%s(SB), NOFRAME|NOSPLIT, $0-32", op.name()))
-	g.resetRegs()
+	ptrs, n := g.header(op.name(), "see generateMulE4 in the generator", "res", "a", "b")
+	resPtr, aPtr, bPtr := ptrs[0], ptrs[1], ptrs[2]
 
-	resPtr, aPtr, bPtr, n, tmp := arm64.R0, arm64.R1, arm64.R2, arm64.R3, arm64.R4
-	g.ins("MOVD res+0(FP), %s", resPtr)
-	g.ins("MOVD a+8(FP), %s", aPtr)
-	g.ins("MOVD b+16(FP), %s", bPtr)
-	g.ins("MOVD N+24(FP), %s", n)
-	g.ins("LSR $2, %s, %s", n, n)
-	g.loadConstants(tmp)
-
-	var accs []arm64.VectorRegister
+	var accs []vReg
 	if op == e4NeonInnerProd {
 		accs = g.popN(2)
 		for _, r := range accs {
@@ -241,7 +231,7 @@ func (g *e6Neon) generateMulE4(op e4NeonOp) {
 
 	var s *e4Scalar
 	if scalar {
-		sc := g.loadE4Scalar(bPtr, tmp)
+		sc := g.loadE4Scalar(bPtr, gpTmp)
 		s = &sc
 	}
 
@@ -253,7 +243,7 @@ func (g *e6Neon) generateMulE4(op e4NeonOp) {
 		} else {
 			g.ins("VLD4.P 64(%s), %s", aPtr, quadList(x))
 		}
-		var y []arm64.VectorRegister
+		var y []vReg
 		if !scalar {
 			yq := g.popQuad()
 			g.ins("VLD4.P 64(%s), %s", bPtr, quadList(yq))
@@ -303,9 +293,7 @@ func (g *e6Neon) generateMulE4(op e4NeonOp) {
 	if scalar {
 		g.push(s[:]...)
 	}
-	g.assertCleanRegs()
-	g.RET()
-	g.WriteLn("")
+	g.footer()
 }
 
 // generateMulBaseE4 emits the E4 × base-field kernels, which never transpose
@@ -329,35 +317,24 @@ func (g *e6Neon) generateMulBaseE4(op e4NeonOp) {
 	acc := op == e4NeonMulAccByElement || op == e4NeonScalarMulAccBase
 	inner := op == e4NeonInnerProdByElement
 
-	g.Comment(fmt.Sprintf("%s(res, a, b, N): see generateMulBaseE4 in the generator", op.name()))
-	g.ins("")
-	g.WriteLn(fmt.Sprintf("TEXT ·%s(SB), NOFRAME|NOSPLIT, $0-32", op.name()))
-	g.resetRegs()
-
-	resPtr, ePtr, xPtr, n, tmp, rdPtr := arm64.R0, arm64.R1, arm64.R2, arm64.R3, arm64.R4, arm64.R5
-	g.ins("MOVD res+0(FP), %s", resPtr)
+	ptrs, n := g.header(op.name(), "see generateMulBaseE4 in the generator", "res", "a", "b")
+	resPtr, ePtr, xPtr := ptrs[0], ptrs[1], ptrs[2]
 	if scalar {
 		// a is the base-field vector, b the E4 scalar
-		g.ins("MOVD a+8(FP), %s", xPtr)
-		g.ins("MOVD b+16(FP), %s", ePtr)
-	} else {
-		g.ins("MOVD a+8(FP), %s", ePtr)
-		g.ins("MOVD b+16(FP), %s", xPtr)
+		ePtr, xPtr = xPtr, ePtr
 	}
-	g.ins("MOVD N+24(FP), %s", n)
-	g.ins("LSR $2, %s, %s", n, n)
-	g.loadConstants(tmp)
+	rdPtr := arm64.R4
 	if acc {
 		g.ins("MOVD %s, %s", resPtr, rdPtr)
 	}
 
-	var tile, tileMu arm64.VectorRegister
+	var tile, tileMu vReg
 	if scalar {
 		tile, tileMu = g.pop(), g.pop()
 		g.ins("VLD1 (%s), [%s.S4]", ePtr, tile)
 		g.VMUL_S4(tile, vMu, tileMu, "b·μ")
 	}
-	var accs []arm64.VectorRegister
+	var accs []vReg
 	if inner {
 		accs = g.popN(2)
 		for _, r := range accs {
@@ -401,9 +378,7 @@ func (g *e6Neon) generateMulBaseE4(op e4NeonOp) {
 	if scalar {
 		g.push(tile, tileMu)
 	}
-	g.assertCleanRegs()
-	g.RET()
-	g.WriteLn("")
+	g.footer()
 }
 
 // generateFoldPairsE4 emits
@@ -419,34 +394,21 @@ func (g *e6Neon) generateMulBaseE4(op e4NeonOp) {
 // Precondition: N % 4 == 0.
 func (g *e6Neon) generateFoldPairsE4() {
 	const name = "vectorFoldPairs_E4_neon"
-	g.Comment(fmt.Sprintf("%s(res, layer, tw, alpha, N): see generateFoldPairsE4 in the generator", name))
-	g.ins("")
-	g.WriteLn(fmt.Sprintf("TEXT ·%s(SB), NOFRAME|NOSPLIT, $0-40", name))
-	g.resetRegs()
-
-	resPtr, lPtr, twPtr, alphaPtr, n, tmp := arm64.R0, arm64.R1, arm64.R2, arm64.R3, arm64.R4, arm64.R5
-	g.ins("MOVD res+0(FP), %s", resPtr)
-	g.ins("MOVD layer+8(FP), %s", lPtr)
-	g.ins("MOVD tw+16(FP), %s", twPtr)
-	g.ins("MOVD alpha+24(FP), %s", alphaPtr)
-	g.ins("MOVD N+32(FP), %s", n)
-	g.ins("LSR $2, %s, %s", n, n)
-	g.loadConstants(tmp)
+	ptrs, n := g.header(name, "see generateFoldPairsE4 in the generator", "res", "layer", "tw", "alpha")
+	resPtr, lPtr, twPtr, alphaPtr := ptrs[0], ptrs[1], ptrs[2], ptrs[3]
 
 	one, halfQ := g.pop(), g.pop()
-	g.ins("MOVD $1, %s", tmp)
-	g.ins("VDUP %s, %s.S4", tmp, one)
-	g.ins("MOVD $%d, %s", (g.q+1)/2, tmp)
-	g.ins("VDUP %s, %s.S4", tmp, halfQ)
+	g.broadcast(1, one, gpTmp)
+	g.broadcast((g.q+1)/2, halfQ, gpTmp)
 
-	alpha := g.loadE4Scalar(alphaPtr, tmp)
+	alpha := g.loadE4Scalar(alphaPtr, gpTmp)
 
 	g.Loop(n, func() {
 		lo, hi := g.popQuad(), g.popQuad()
 		g.ins("VLD4.P 64(%s), %s", lPtr, quadList(lo))
 		g.ins("VLD4.P 64(%s), %s", lPtr, quadList(hi))
 		// s[k] = p + q (halved below), d[k] = p − q
-		var sum, diff [4]arm64.VectorRegister
+		var sum, diff [4]vReg
 		for k := range 4 {
 			p := g.pop()
 			g.VUZP1(lo[k], hi[k], p)
@@ -486,7 +448,5 @@ func (g *e6Neon) generateFoldPairsE4() {
 
 	g.push(alpha[:]...)
 	g.push(one, halfQ)
-	g.assertCleanRegs()
-	g.RET()
-	g.WriteLn("")
+	g.footer()
 }
