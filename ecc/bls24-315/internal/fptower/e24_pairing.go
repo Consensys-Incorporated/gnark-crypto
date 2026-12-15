@@ -13,8 +13,8 @@ func (z *E24) nSquareCompressed(n int) {
 // x^3 with snapshots at 20 and 30, decompressed in one batch so both runs
 // share a single inversion. On this curve compressed squares pay for a
 // decompression after about 5 squares, so the runs stay compressed.
-// Operations: 1 square, 30 compressed squares, 1 batch decompression,
-// 3 multiplications, 1 conjugate.
+// Operations: 1 cube, 30 compressed squares, 1 batch decompression,
+// 2 multiplications, 1 conjugate.
 func (z *E24) Expt(x *E24) *E24 {
 	var r E24
 	r.ExptMinusOne(x)
@@ -25,8 +25,7 @@ func (z *E24) Expt(x *E24) *E24 {
 func (z *E24) ExptMinusOne(x *E24) *E24 {
 	var c, s20, r E24
 
-	c.CyclotomicSquare(x)
-	c.Mul(&c, x) // x^3
+	c.CyclotomicCube(x)
 	c.nSquareCompressed(20)
 	s20.Set(&c)
 	c.nSquareCompressed(10)
@@ -190,4 +189,19 @@ func decompressPair(x *[2]E24) {
 		num.Add(&num, &tmp).MulByNonResidue(&num)
 		a.D0.C0.SetOne().Add(&a.D0.C0, &num)
 	}
+}
+
+// CyclotomicCube cubes a unitary element A+Bw using A²-vB²=1.
+// Its coefficients are A(4A²-3) and B(4A²-1).
+func (z *E24) CyclotomicCube(x *E24) *E24 {
+	var t E12
+	var one E4
+	one.SetOne()
+	t.Square(&x.D0).Double(&t).Double(&t)
+	t.C0.Sub(&t.C0, &one)
+	z.D1.Mul(&x.D1, &t)
+	one.Double(&one)
+	t.C0.Sub(&t.C0, &one)
+	z.D0.Mul(&x.D0, &t)
+	return z
 }

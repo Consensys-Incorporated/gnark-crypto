@@ -121,8 +121,7 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	// Combine i³/a³ before cubing, saving one square and one product.
 	a.Conjugate(&a)
 	i.Mul(&i, &a)
-	t.CyclotomicSquare(&i).
-		Mul(&t, &i).
+	t.CyclotomicCube(&i).
 		Mul(&t, &b)
 	i.Expc2(&h).
 		Mul(&i, &t)

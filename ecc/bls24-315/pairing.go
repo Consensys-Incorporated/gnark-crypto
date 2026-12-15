@@ -92,13 +92,12 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	// and Tadanori Teruya
 	// https://eprint.iacr.org/2020/875.pdf
 	// 3(p⁸ - p⁴ +1)/r = (x₀-1)² * (x₀+p) * (x₀²+p²) * (x₀⁴+p⁴-1) + 3
-	t[0].CyclotomicSquare(&result)
 	t[1].ExptMinusOne(&result)
 	t[1].ExptMinusOne(&t[1])
 	t[2].Expt(&t[1])
 	t[1].Frobenius(&t[1])
 	t[1].Mul(&t[1], &t[2])
-	result.Mul(&result, &t[0])
+	result.CyclotomicCube(&result)
 	t[0].Expt(&t[1])
 	t[2].Expt(&t[0])
 	t[0].FrobeniusSquare(&t[1])

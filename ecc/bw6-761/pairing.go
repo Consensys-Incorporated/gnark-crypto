@@ -123,8 +123,7 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	// Fold a³ into the cube of j.
 	j.Expc1(&h)
 	j.Mul(&j, &e).Mul(&j, &a)
-	k.CyclotomicSquare(&j)
-	k.Mul(&k, &j)
+	k.CyclotomicCube(&j)
 	k.Mul(&k, &b)
 	t.Expc2(&i)
 	k.Mul(&k, &t)

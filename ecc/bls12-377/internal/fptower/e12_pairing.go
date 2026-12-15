@@ -192,3 +192,18 @@ func (z *E12) SquareLine(h0, h1 *E2) {
 	z.C0.Add(&z.C0, &t)
 	z.C1.Add(&z.C1, &a)
 }
+
+// CyclotomicCube cubes a unitary element A+Bw using A²-vB²=1.
+// Its coefficients are A(4A²-3) and B(4A²-1).
+func (z *E12) CyclotomicCube(x *E12) *E12 {
+	var t E6
+	var one E2
+	one.SetOne()
+	t.Square(&x.C0).Double(&t).Double(&t)
+	t.B0.Sub(&t.B0, &one)
+	z.C1.Mul(&x.C1, &t)
+	one.Double(&one)
+	t.B0.Sub(&t.B0, &one)
+	z.C0.Mul(&x.C0, &t)
+	return z
+}

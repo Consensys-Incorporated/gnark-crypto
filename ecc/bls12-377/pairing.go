@@ -90,7 +90,6 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	// Hard part (up to permutation)
 	// Daiki Hayashida, Kenichiro Hayasaka and Tadanori Teruya
 	// https://eprint.iacr.org/2020/875.pdf
-	t[0].CyclotomicSquare(&result)
 	t[1].Expt(&result)
 	t[2].InverseUnitary(&result)
 	t[1].Mul(&t[1], &t[2])
@@ -100,7 +99,7 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	t[2].Expt(&t[1])
 	t[1].Frobenius(&t[1])
 	t[1].Mul(&t[1], &t[2])
-	result.Mul(&result, &t[0])
+	result.CyclotomicCube(&result)
 	t[0].Expt(&t[1])
 	t[2].Expt(&t[0])
 	// In the cyclotomic subgroup p² - 1 ≡ p⁴ mod Φ₁₂(p).
