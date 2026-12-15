@@ -12,79 +12,41 @@ func (z *E12) nSquareCompressed(n int) {
 	}
 }
 
-// Expt set z to xᵗ (mod q¹²) and return z (t is the generator of the curve)
-// t = 4965661367192848881 = 0x44e992b44a6909f1
+// Expt raises a cyclotomic element to the BN254 seed 4965661367192848881.
+// Reuse 497 = 2⁹ - (2⁴ - 1) with both signs: 62 squares, 12 products.
 func (z *E12) Expt(x *E12) *E12 {
-	// Expt computation is derived from the addition-subtraction chain
-	// (subtraction is a multiplication by the conjugate in the cyclotomic
-	// subgroup):
-	//
-	//	_10      = 2*1
-	//	_11      = 1 + _10
-	//	_101     = _10 + _11
-	//	_111     = _10 + _101
-	//	_1000    = _10 << 2
-	//	_1000000 = _1000 << 3
-	//	_1000101 = _101 + _1000000
-	//	i25      = ((_1000101 << 5 - _11) << 4 + _11) << 5
-	//	i36      = ((_101 + i25) << 4 - _101) << 4 - _11
-	//	i52      = ((i36 << 4 + 1) << 5 + _101) << 5
-	//	i66      = ((_111 + i52) << 4 - _111) << 7 + _101
-	//	return     (i66 << 5 - 1) << 4 + 1
-	//
-	// Operations: 62 squares, 16 multiplies, 5 conjugates.
+	var p15, n15, p497, n497, acc E12
+	acc.Set(x)
+	acc.nSquare(4)
+	n15.Conjugate(x)
+	p15.Mul(&acc, &n15)
+	n15.Conjugate(&p15)
+	acc.nSquare(5)
+	p497.Mul(&acc, &n15)
+	n497.Conjugate(&p497)
 
-	var result, t0, x3, x5, x7 E12
-
-	// Dictionary: x^3, x^5, x^7, then x^69 in result.
-	t0.CyclotomicSquare(x)
-	x3.Mul(x, &t0)
-	x5.Mul(&t0, &x3)
-	x7.Mul(&t0, &x5)
-	result.Set(&t0)
-	result.nSquare(5) // x^64
-	result.Mul(&x5, &result)
-
-	// i25 = ((x^69 << 5 - x^3) << 4 + x^3) << 5
-	result.nSquare(5)
-	t0.Conjugate(&x3)
-	result.Mul(&result, &t0)
-	result.nSquare(4)
-	result.Mul(&result, &x3)
-	result.nSquare(5)
-
-	// i36 = ((x^5 * i25) << 4 - x^5) << 4 - x^3
-	result.Mul(&result, &x5)
-	result.nSquare(4)
-	t0.Conjugate(&x5)
-	result.Mul(&result, &t0)
-	result.nSquare(4)
-	t0.Conjugate(&x3)
-	result.Mul(&result, &t0)
-
-	// i52 = ((i36 << 4 * x) << 5 * x^5) << 5
-	result.nSquare(4)
-	result.Mul(&result, x)
-	result.nSquare(5)
-	result.Mul(&result, &x5)
-	result.nSquare(5)
-
-	// i66 = ((x^7 * i52) << 4 - x^7) << 7 * x^5
-	result.Mul(&result, &x7)
-	result.nSquare(4)
-	t0.Conjugate(&x7)
-	result.Mul(&result, &t0)
-	result.nSquare(7)
-	result.Mul(&result, &x5)
-
-	// return (i66 << 5 - x) << 4 * x
-	result.nSquare(5)
-	t0.Conjugate(x)
-	result.Mul(&result, &t0)
-	result.nSquare(4)
-	z.Mul(&result, x)
-
-	return z
+	acc = p497
+	acc.nSquare(3)
+	acc.Mul(&acc, &p497)
+	acc.nSquare(3)
+	acc.Mul(&acc, &n497)
+	acc.nSquare(7)
+	acc.Mul(&acc, &n497)
+	acc.nSquare(2)
+	acc.Mul(&acc, &p15)
+	acc.nSquare(11)
+	acc.Mul(&acc, &n497)
+	acc.nSquare(2)
+	acc.Mul(&acc, &p497)
+	acc.nSquare(6)
+	acc.Mul(&acc, &n497)
+	acc.nSquare(3)
+	acc.Mul(&acc, &n15)
+	acc.nSquare(5)
+	acc.Mul(&acc, x)
+	acc.nSquare(11)
+	acc.Mul(&acc, &p497)
+	return z.Set(&acc)
 }
 
 // MulBy034 multiplication by sparse element (c0,0,0,c3,c4,0)
