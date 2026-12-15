@@ -29,19 +29,22 @@ func decompressTriple(x *[3]E12) {
 	den[0].Mul(&inv, &x[1].C1.B0)
 	den[1].Mul(&inv, &x[0].C1.B0)
 	for i := range x {
-		a := &x[i]
-		var num, tmp E2
-		tmp.Square(&a.C0.B1)
-		num.Sub(&tmp, &a.C0.B2).Double(&num).Add(&num, &tmp)
-		tmp.Square(&a.C1.B2).MulByNonResidue(&tmp)
-		a.C1.B1.Add(&num, &tmp).Mul(&a.C1.B1, &den[i])
-		// g0 = 1 + ξ(2g4² - 3g1g2 + g3g5).
-		tmp.Mul(&a.C0.B1, &a.C0.B2)
-		num.Square(&a.C1.B1).Sub(&num, &tmp).Double(&num).Sub(&num, &tmp)
-		tmp.Mul(&a.C1.B0, &a.C1.B2)
-		num.Add(&num, &tmp).MulByNonResidue(&num)
-		a.C0.B0.SetOne().Add(&a.C0.B0, &num)
+		recoverPower(&x[i], &den[i])
 	}
+}
+
+func recoverPower(a *E12, inv *E2) {
+	var num, tmp E2
+	tmp.Square(&a.C0.B1)
+	num.Sub(&tmp, &a.C0.B2).Double(&num).Add(&num, &tmp)
+	tmp.Square(&a.C1.B2).MulByNonResidue(&tmp)
+	a.C1.B1.Add(&num, &tmp).Mul(&a.C1.B1, inv)
+	// g0 = 1 + ξ(2g4² - 3g1g2 + g3g5).
+	tmp.Mul(&a.C0.B1, &a.C0.B2)
+	num.Square(&a.C1.B1).Sub(&num, &tmp).Double(&num).Sub(&num, &tmp)
+	tmp.Mul(&a.C1.B0, &a.C1.B2)
+	num.Add(&num, &tmp).MulByNonResidue(&num)
+	a.C0.B0.SetOne().Add(&a.C0.B0, &num)
 }
 
 // cyclotomicPow5 evaluates T₅(A) and B U₄(A) with t = 4A².
@@ -260,4 +263,27 @@ func (z *E12) CyclotomicCube(x *E12) *E12 {
 	t.B0.Sub(&t.B0, &one)
 	z.C0.Mul(&x.C0, &t)
 	return z
+}
+
+// ExptOddAbs raises x to |s|/2¹⁶ = 1 + 2³² + 105·2⁴¹.
+func (z *E12) ExptOddAbs(x *E12) *E12 {
+	var t [2]E12
+	t[0] = *x
+	t[0].nSquareCompressed(32)
+	t[1] = t[0]
+	t[1].nSquareCompressed(9)
+	if t[0].C1.B0.IsZero() || t[1].C1.B0.IsZero() {
+		BatchDecompressKarabina(t[:])
+	} else {
+		var inv, u, v E2
+		inv.Mul(&t[0].C1.B0, &t[1].C1.B0).Double(&inv).Double(&inv).Inverse(&inv)
+		u.Mul(&inv, &t[1].C1.B0)
+		v.Mul(&inv, &t[0].C1.B0)
+		recoverPower(&t[0], &u)
+		recoverPower(&t[1], &v)
+	}
+	a := &t[1]
+	a.CyclotomicCube(a).cyclotomicPow5(a).cyclotomicPow7(a)
+	z.Mul(x, &t[0])
+	return z.Mul(z, a)
 }

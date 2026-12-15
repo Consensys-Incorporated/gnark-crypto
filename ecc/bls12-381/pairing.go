@@ -24,17 +24,20 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
-	// Amortize the 68 affine inversions only on large products.
-	if len(P) >= 10 && len(P) == len(Q) {
-		if f, ok := millerLoopAffine(P, Q); ok {
-			return FinalExponentiation(&f), nil
-		}
-	}
-	f, err := MillerLoop(P, Q)
+	f, err := millerProduct(P, Q)
 	if err != nil {
 		return GT{}, err
 	}
 	return FinalExponentiation(&f), nil
+}
+
+func millerProduct(P []G1Affine, Q []G2Affine) (GT, error) {
+	if len(P) >= 10 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return f, nil
+		}
+	}
+	return MillerLoop(P, Q)
 }
 
 // PairingCheck calculates the reduced pairing for a set of points and returns True if the result is One
@@ -42,13 +45,11 @@ func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func PairingCheck(P []G1Affine, Q []G2Affine) (bool, error) {
-	f, err := Pair(P, Q)
+	f, err := millerProduct(P, Q)
 	if err != nil {
 		return false, err
 	}
-	var one GT
-	one.SetOne()
-	return f.Equal(&one), nil
+	return finalExpCheck(&f), nil
 }
 
 // FinalExponentiation computes the exponentiation (∏ᵢ zᵢ)ᵈ
@@ -63,51 +64,75 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 		result.Mul(&result, e)
 	}
 
-	var t [3]GT
+	var a, t GT
+	if !finalExpPrefix(&result, &a) {
+		return result
+	}
+	t.Expt(&a).Expt(&t)
+	// In the cyclotomic subgroup p² - 1 ≡ p⁴ mod Φ₁₂(p).
+	a.FrobeniusSquare(&a).FrobeniusSquare(&a)
+	t.Mul(&t, &a)
+	result.Mul(&result, &t)
+	return result
+}
+
+// finalExpPrefix replaces z by the cube of its easy part and sets a to
+// the easy part raised to A=(s-1)²(s+p). Returns false for the identity.
+func finalExpPrefix(z, a *GT) bool {
+	var t GT
 
 	// Easy part
 	// (p⁶-1)(p²+1)
 	// For f=a+bw, conjugate(f)/f = (a²+vb²-2abw)/(a²-vb²).
 	var aa, bb, vbb, inv fptower.E6
-	aa.Square(&result.C0)
-	bb.Square(&result.C1)
+	aa.Square(&z.C0)
+	bb.Square(&z.C1)
 	vbb.MulByNonResidue(&bb)
 	inv.Sub(&aa, &vbb).Inverse(&inv)
-	t[0].C0.Add(&aa, &vbb).Mul(&t[0].C0, &inv)
-	cross := &t[0].C1
-	cross.Add(&result.C0, &result.C1).Square(cross)
+	t.C0.Add(&aa, &vbb).Mul(&t.C0, &inv)
+	cross := &t.C1
+	cross.Add(&z.C0, &z.C1).Square(cross)
 	cross.Sub(&aa, cross).Add(cross, &bb).Mul(cross, &inv)
-	result.FrobeniusSquare(&t[0]).
-		Mul(&result, &t[0])
+	z.FrobeniusSquare(&t).
+		Mul(z, &t)
 
-	var one GT
-	one.SetOne()
-	if result.Equal(&one) {
-		return result
+	if z.IsOne() {
+		return false
 	}
 
 	// Hard part (up to permutation)
 	// Daiki Hayashida, Kenichiro Hayasaka and Tadanori Teruya
 	// https://eprint.iacr.org/2020/875.pdf
-	t[1].Expt(&result)
-	t[2].InverseUnitary(&result)
-	t[1].Mul(&t[1], &t[2])
-	t[2].Expt(&t[1])
-	t[1].InverseUnitary(&t[1])
-	t[1].Mul(&t[1], &t[2])
-	t[2].Expt(&t[1])
-	t[1].Frobenius(&t[1])
-	t[1].Mul(&t[1], &t[2])
-	result.CyclotomicCube(&result)
-	t[0].Expt(&t[1])
-	t[2].Expt(&t[0])
-	// In the cyclotomic subgroup p² - 1 ≡ p⁴ mod Φ₁₂(p).
-	t[0].FrobeniusSquare(&t[1])
-	t[1].FrobeniusSquare(&t[0])
-	t[1].Mul(&t[1], &t[2])
-	result.Mul(&result, &t[1])
+	a.Expt(z)
+	t.InverseUnitary(z)
+	a.Mul(a, &t)
+	t.Expt(a)
+	a.InverseUnitary(a)
+	a.Mul(a, &t)
+	t.Expt(a)
+	a.Frobenius(a)
+	a.Mul(a, &t)
+	z.CyclotomicCube(z)
 
-	return result
+	return true
+}
+
+// finalExpCheck checks z^(A*s²) = z^(-3-A*p⁴), with z the easy part.
+// traceEqual32 allows the RHS to be replaced by a p^(2j)-conjugate.
+// For j=1..5 the resulting exponents are coprime to Φ₁₂(p), hence the
+// only extra candidate is z=1, which already passes. See TestTraceExponents.
+func finalExpCheck(f *GT) bool {
+	if f.IsZero() {
+		return false
+	}
+	var a, h GT
+	if !finalExpPrefix(f, &a) {
+		return true
+	}
+	h.ExptOddAbs(&a).ExptOddAbs(&h)
+	a.FrobeniusSquare(&a).FrobeniusSquare(&a)
+	f.Mul(f, &a)
+	return traceEqual32(&h, f)
 }
 
 // millerLoopAffine batches all slopes in a column. Its normalized result
@@ -448,13 +473,11 @@ func PairFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluationAff
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func PairingCheckFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluationAff) (bool, error) {
-	f, err := PairFixedQ(P, lines)
+	f, err := MillerLoopFixedQ(P, lines)
 	if err != nil {
 		return false, err
 	}
-	var one GT
-	one.SetOne()
-	return f.Equal(&one), nil
+	return finalExpCheck(&f), nil
 }
 
 // manyDoublesAndAdd performs k consecutive doublings followed by a doubleAndAdd operation,
@@ -1011,4 +1034,37 @@ func (p *G2Affine) doubleAndAddStep(evaluations1, evaluations2 *LineEvaluationAf
 
 	p.X.Set(&x4)
 	p.Y.Set(&y4)
+}
+
+// traceCoordinates returns X=1+3a and B=9ξb². The relative trace to Fp4
+// is T=3(a+bw³), determined up to Fp4 conjugation. The three p⁴-conjugates
+// of h have product one, and inversion agrees with p⁶, so they are the
+// roots of Y³-TY²+conj(T)Y-1. Equal coordinates therefore identify exactly
+// one p²-orbit (including inverses).
+func traceCoordinates(h *GT) (x, b E2) {
+	x.Double(&h.C0.B0).Add(&x, &h.C0.B0)
+	var one E2
+	one.SetOne()
+	x.Add(&x, &one)
+	b.Double(&h.C1.B1).Add(&b, &h.C1.B1)
+	b.Square(&b).MulByNonResidue(&b)
+	return
+}
+
+// traceEqual32 tests h^(2^32) against the Frobenius orbit of r. It is
+// NOT an equality test for arbitrary cyclotomic elements.
+func traceEqual32(h, r *GT) bool {
+	x, b := traceCoordinates(h)
+	y, c := traceCoordinates(r)
+	var one, t E2
+	one.SetOne()
+	for range 32 {
+		// Cyclotomic squaring gives X'=(X-2)²+B and B'=4BX².
+		t.Sub(&x, &one).Double(&t).Double(&t)
+		x.Square(&x)
+		t.Sub(&x, &t).Add(&t, &b)
+		b.Mul(&b, &x).Double(&b).Double(&b)
+		x = t
+	}
+	return x.Equal(&y) && b.Equal(&c)
 }
