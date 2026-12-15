@@ -1301,88 +1301,60 @@ func (p *{{ $TJacobian }}) mulBySeed(q *{{ $TJacobian }}) *{{ $TJacobian }} {
 	z.AddAssign(q)
 	p.Set(z)
 {{- else if eq .Name "bn254"}}
-	// Addition-subtraction chain for the seed 4965661367192848881 = 0x44e992b44a6909f1
-	// (point negation is free, so subtractions cost the same as additions):
-	//
-	//	_10      = 2*1
-	//	_11      = 1 + _10
-	//	_101     = _10 + _11
-	//	_111     = _10 + _101
-	//	_1000    = 1 + _111
-	//	_1000000 = _1000 << 3
-	//	_1000101 = _101 + _1000000
-	//	i25      = ((_1000101 << 5 - _11) << 4 + _11) << 5
-	//	i36      = ((_101 + i25) << 4 - _101) << 4 - _11
-	//	i52      = ((i36 << 4 + 1) << 5 + _101) << 5
-	//	i66      = ((_111 + i52) << 4 - _111) << 7 + _101
-	//	return     (i66 << 5 - 1) << 4 + 1
-	//
-	// Operations: 60 doublings, 12 additions, 5 subtractions.
-
-	var res, t0, x3, x5, x7 {{ $TJacobian }}
-
-	t0.Double(q)
-	x3.Set(&t0)
-	x3.AddAssign(q)
-	x5.Set(&t0)
-	x5.AddAssign(&x3)
-	x7.Set(&t0)
-	x7.AddAssign(&x5)
-	res.Set(&x7)
-	res.AddAssign(q)
+	// Signed chain for 4965661367192848881: 62 doublings and 12 additions.
+	// Reuse 15 = 16-1 and 497 = 512-15, as in the target-group exponent.
+	var a, q15, q497 {{ $TJacobian }}
+	a.Set(q)
+	for range 4 {
+		a.DoubleAssign()
+	}
+	q15.Set(&a).SubAssign(q)
+	for range 5 {
+		a.DoubleAssign()
+	}
+	a.SubAssign(&q15)
+	q497.Set(&a)
 	for range 3 {
-		res.Double(&res)
+		a.DoubleAssign()
 	}
-	res.AddAssign(&x5)
-	for range 5 {
-		res.Double(&res)
+	a.AddAssign(&q497)
+	for range 3 {
+		a.DoubleAssign()
 	}
-	res.SubAssign(&x3)
-	for range 4 {
-		res.Double(&res)
-	}
-	res.AddAssign(&x3)
-	for range 5 {
-		res.Double(&res)
-	}
-	res.AddAssign(&x5)
-	for range 4 {
-		res.Double(&res)
-	}
-	res.SubAssign(&x5)
-	for range 4 {
-		res.Double(&res)
-	}
-	res.SubAssign(&x3)
-	for range 4 {
-		res.Double(&res)
-	}
-	res.AddAssign(q)
-	for range 5 {
-		res.Double(&res)
-	}
-	res.AddAssign(&x5)
-	for range 5 {
-		res.Double(&res)
-	}
-	res.AddAssign(&x7)
-	for range 4 {
-		res.Double(&res)
-	}
-	res.SubAssign(&x7)
+	a.SubAssign(&q497)
 	for range 7 {
-		res.Double(&res)
+		a.DoubleAssign()
 	}
-	res.AddAssign(&x5)
+	a.SubAssign(&q497)
+	for range 2 {
+		a.DoubleAssign()
+	}
+	a.AddAssign(&q15)
+	for range 11 {
+		a.DoubleAssign()
+	}
+	a.SubAssign(&q497)
+	for range 2 {
+		a.DoubleAssign()
+	}
+	a.AddAssign(&q497)
+	for range 6 {
+		a.DoubleAssign()
+	}
+	a.SubAssign(&q497)
+	for range 3 {
+		a.DoubleAssign()
+	}
+	a.SubAssign(&q15)
 	for range 5 {
-		res.Double(&res)
+		a.DoubleAssign()
 	}
-	res.SubAssign(q)
-	for range 4 {
-		res.Double(&res)
+	a.AddAssign(q)
+	for range 11 {
+		a.DoubleAssign()
 	}
-	res.AddAssign(q)
-	p.Set(&res)
+	a.AddAssign(&q497)
+	p.Set(&a)
 {{- else if or (eq .Name "bls24-315") (eq .Name "bw6-633")}}
 {{- if eq .CoordType "fptower.E4"}}
 	// Over E4 the mixed additions of the windowed NAF method beat an unrolled
