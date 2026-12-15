@@ -3011,34 +3011,34 @@ loop15:
 	SUB    $1, R4, R4
 	VLD3.P 48(R1), [V8.D2, V9.D2, V10.D2]
 	VLD3.P 48(R1), [V11.D2, V12.D2, V13.D2]
-	WORD   $0x4e8b190e                      // UZP1 V14.4S, V8.4S, V11.4S
-	WORD   $0x4e8b590f                      // UZP2 V15.4S, V8.4S, V11.4S
-	WORD   $0x4e8c1930                      // UZP1 V16.4S, V9.4S, V12.4S
-	WORD   $0x4e8c5931                      // UZP2 V17.4S, V9.4S, V12.4S
-	WORD   $0x4e8d1952                      // UZP1 V18.4S, V10.4S, V13.4S
-	WORD   $0x4e8d5953                      // UZP2 V19.4S, V10.4S, V13.4S
+	WORD   $0x4e8b190e                       // UZP1 V14.4S, V8.4S, V11.4S
+	WORD   $0x4e8b590f                       // UZP2 V15.4S, V8.4S, V11.4S
+	WORD   $0x4e8c1930                       // UZP1 V16.4S, V9.4S, V12.4S
+	WORD   $0x4e8c5931                       // UZP2 V17.4S, V9.4S, V12.4S
+	WORD   $0x4e8d1952                       // UZP1 V18.4S, V10.4S, V13.4S
+	WORD   $0x4e8d5953                       // UZP2 V19.4S, V10.4S, V13.4S
 	VLD3.P 48(R1), [V8.D2, V9.D2, V10.D2]
 	VLD3.P 48(R1), [V11.D2, V12.D2, V13.D2]
-	WORD   $0x4e8b1914                      // UZP1 V20.4S, V8.4S, V11.4S
-	WORD   $0x4e8b5915                      // UZP2 V21.4S, V8.4S, V11.4S
-	WORD   $0x4e8c1936                      // UZP1 V22.4S, V9.4S, V12.4S
-	WORD   $0x4e8c5937                      // UZP2 V23.4S, V9.4S, V12.4S
-	WORD   $0x4e8d1958                      // UZP1 V24.4S, V10.4S, V13.4S
-	WORD   $0x4e8d5959                      // UZP2 V25.4S, V10.4S, V13.4S
-	WORD   $0x4e9419c8                      // UZP1 V8.4S, V14.4S, V20.4S
-	WORD   $0x4e9459c9                      // UZP2 V9.4S, V14.4S, V20.4S
-	WORD   $0x4e9519ea                      // UZP1 V10.4S, V15.4S, V21.4S
-	WORD   $0x4e9559eb                      // UZP2 V11.4S, V15.4S, V21.4S
-	WORD   $0x4e961a0c                      // UZP1 V12.4S, V16.4S, V22.4S
-	WORD   $0x4e965a0d                      // UZP2 V13.4S, V16.4S, V22.4S
-	WORD   $0x4e971a2e                      // UZP1 V14.4S, V17.4S, V23.4S
-	WORD   $0x4e975a2f                      // UZP2 V15.4S, V17.4S, V23.4S
-	WORD   $0x4e981a50                      // UZP1 V16.4S, V18.4S, V24.4S
-	WORD   $0x4e985a51                      // UZP2 V17.4S, V18.4S, V24.4S
-	WORD   $0x4e991a72                      // UZP1 V18.4S, V19.4S, V25.4S
-	WORD   $0x4e995a74                      // UZP2 V20.4S, V19.4S, V25.4S
+	WORD   $0x4e8b1914                       // UZP1 V20.4S, V8.4S, V11.4S
+	WORD   $0x4e8b5915                       // UZP2 V21.4S, V8.4S, V11.4S
+	WORD   $0x4e8c1936                       // UZP1 V22.4S, V9.4S, V12.4S
+	WORD   $0x4e8c5937                       // UZP2 V23.4S, V9.4S, V12.4S
+	WORD   $0x4e8d1958                       // UZP1 V24.4S, V10.4S, V13.4S
+	WORD   $0x4e8d5959                       // UZP2 V25.4S, V10.4S, V13.4S
+	WORD   $0x4e9419c8                       // UZP1 V8.4S, V14.4S, V20.4S
+	WORD   $0x4e9459c9                       // UZP2 V9.4S, V14.4S, V20.4S
+	WORD   $0x4e9519ea                       // UZP1 V10.4S, V15.4S, V21.4S
+	WORD   $0x4e9559eb                       // UZP2 V11.4S, V15.4S, V21.4S
+	WORD   $0x4e961a0c                       // UZP1 V12.4S, V16.4S, V22.4S
+	WORD   $0x4e965a0d                       // UZP2 V13.4S, V16.4S, V22.4S
+	WORD   $0x4e971a2e                       // UZP1 V14.4S, V17.4S, V23.4S
+	WORD   $0x4e975a2f                       // UZP2 V15.4S, V17.4S, V23.4S
+	WORD   $0x4e981a50                       // UZP1 V16.4S, V18.4S, V24.4S
+	WORD   $0x4e985a51                       // UZP2 V17.4S, V18.4S, V24.4S
+	WORD   $0x4e991a72                       // UZP1 V18.4S, V19.4S, V25.4S
+	WORD   $0x4e995a74                       // UZP2 V20.4S, V19.4S, V25.4S
 	VLD1.P 16(R2), [V19.S4]
-	WORD   $0x4ea19e75                      // MUL V21.4S, V19.4S, V1.4S - tw·μ
+	WORD   $0x4ea19e75                       // MUL V21.4S, V19.4S, V1.4S - tw·μ
 	MOVD   $1, R10
 	VDUP   R10, V22.S4
 	MOVD   $1065353217, R10
@@ -3049,216 +3049,210 @@ loop15:
 	VADD   V9.S4, V8.S4, V8.S4
 	VSUB   V0.S4, V8.S4, V25.S4
 	VUMIN  V25.S4, V8.S4, V8.S4
-	VUSHR  $1, V8.S4, V9.S4
-	VAND   V22.B16, V8.B16, V8.B16
-	WORD   $0x4eb79d08                      // MUL V8.4S, V8.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V9.S4, V8.S4, V8.S4
-	WORD   $0x4eb3b709                      // SQDMULH V9.4S, V24.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59f19                      // MUL V25.4S, V24.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb92538                      // SHSUB V24.4S, V9.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V24.S4, V9.S4
-	VUMIN  V9.S4, V24.S4, V24.S4
-	VSUB   V11.S4, V10.S4, V9.S4
-	VADD   V0.S4, V9.S4, V25.S4
-	VUMIN  V25.S4, V9.S4, V9.S4
+	VAND   V22.B16, V8.B16, V9.B16
+	WORD   $0x4eb79d29                       // MUL V9.4S, V9.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V8.S4, V9.S4
+	WORD   $0x4eb3b708                       // SQDMULH V8.4S, V24.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59f19                       // MUL V25.4S, V24.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb92518                       // SHSUB V24.4S, V8.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V24.S4, V8.S4
+	VUMIN  V8.S4, V24.S4, V24.S4
+	VSUB   V11.S4, V10.S4, V8.S4
+	VADD   V0.S4, V8.S4, V25.S4
+	VUMIN  V25.S4, V8.S4, V8.S4
 	VADD   V11.S4, V10.S4, V10.S4
 	VSUB   V0.S4, V10.S4, V25.S4
 	VUMIN  V25.S4, V10.S4, V10.S4
-	VUSHR  $1, V10.S4, V11.S4
-	VAND   V22.B16, V10.B16, V10.B16
-	WORD   $0x4eb79d4a                      // MUL V10.4S, V10.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V11.S4, V10.S4, V10.S4
-	WORD   $0x4eb3b52b                      // SQDMULH V11.4S, V9.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59d39                      // MUL V25.4S, V9.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb92569                      // SHSUB V9.4S, V11.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V9.S4, V11.S4
-	VUMIN  V11.S4, V9.S4, V9.S4
-	VSUB   V13.S4, V12.S4, V11.S4
-	VADD   V0.S4, V11.S4, V25.S4
-	VUMIN  V25.S4, V11.S4, V11.S4
+	VAND   V22.B16, V10.B16, V11.B16
+	WORD   $0x4eb79d6b                       // MUL V11.4S, V11.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V10.S4, V11.S4
+	WORD   $0x4eb3b50a                       // SQDMULH V10.4S, V8.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59d19                       // MUL V25.4S, V8.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb92548                       // SHSUB V8.4S, V10.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V8.S4, V10.S4
+	VUMIN  V10.S4, V8.S4, V8.S4
+	VSUB   V13.S4, V12.S4, V10.S4
+	VADD   V0.S4, V10.S4, V25.S4
+	VUMIN  V25.S4, V10.S4, V10.S4
 	VADD   V13.S4, V12.S4, V12.S4
 	VSUB   V0.S4, V12.S4, V25.S4
 	VUMIN  V25.S4, V12.S4, V12.S4
-	VUSHR  $1, V12.S4, V13.S4
-	VAND   V22.B16, V12.B16, V12.B16
-	WORD   $0x4eb79d8c                      // MUL V12.4S, V12.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V13.S4, V12.S4, V12.S4
-	WORD   $0x4eb3b56d                      // SQDMULH V13.4S, V11.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59d79                      // MUL V25.4S, V11.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb925ab                      // SHSUB V11.4S, V13.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V11.S4, V13.S4
-	VUMIN  V13.S4, V11.S4, V11.S4
-	VSUB   V15.S4, V14.S4, V13.S4
-	VADD   V0.S4, V13.S4, V25.S4
-	VUMIN  V25.S4, V13.S4, V13.S4
+	VAND   V22.B16, V12.B16, V13.B16
+	WORD   $0x4eb79dad                       // MUL V13.4S, V13.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V12.S4, V13.S4
+	WORD   $0x4eb3b54c                       // SQDMULH V12.4S, V10.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59d59                       // MUL V25.4S, V10.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb9258a                       // SHSUB V10.4S, V12.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V10.S4, V12.S4
+	VUMIN  V12.S4, V10.S4, V10.S4
+	VSUB   V15.S4, V14.S4, V12.S4
+	VADD   V0.S4, V12.S4, V25.S4
+	VUMIN  V25.S4, V12.S4, V12.S4
 	VADD   V15.S4, V14.S4, V14.S4
 	VSUB   V0.S4, V14.S4, V25.S4
 	VUMIN  V25.S4, V14.S4, V14.S4
-	VUSHR  $1, V14.S4, V15.S4
-	VAND   V22.B16, V14.B16, V14.B16
-	WORD   $0x4eb79dce                      // MUL V14.4S, V14.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V15.S4, V14.S4, V14.S4
-	WORD   $0x4eb3b5af                      // SQDMULH V15.4S, V13.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59db9                      // MUL V25.4S, V13.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb925ed                      // SHSUB V13.4S, V15.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V13.S4, V15.S4
-	VUMIN  V15.S4, V13.S4, V13.S4
-	VSUB   V17.S4, V16.S4, V15.S4
-	VADD   V0.S4, V15.S4, V25.S4
-	VUMIN  V25.S4, V15.S4, V15.S4
+	VAND   V22.B16, V14.B16, V15.B16
+	WORD   $0x4eb79def                       // MUL V15.4S, V15.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V14.S4, V15.S4
+	WORD   $0x4eb3b58e                       // SQDMULH V14.4S, V12.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59d99                       // MUL V25.4S, V12.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb925cc                       // SHSUB V12.4S, V14.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V12.S4, V14.S4
+	VUMIN  V14.S4, V12.S4, V12.S4
+	VSUB   V17.S4, V16.S4, V14.S4
+	VADD   V0.S4, V14.S4, V25.S4
+	VUMIN  V25.S4, V14.S4, V14.S4
 	VADD   V17.S4, V16.S4, V16.S4
 	VSUB   V0.S4, V16.S4, V25.S4
 	VUMIN  V25.S4, V16.S4, V16.S4
-	VUSHR  $1, V16.S4, V17.S4
-	VAND   V22.B16, V16.B16, V16.B16
-	WORD   $0x4eb79e10                      // MUL V16.4S, V16.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V17.S4, V16.S4, V16.S4
-	WORD   $0x4eb3b5f1                      // SQDMULH V17.4S, V15.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59df9                      // MUL V25.4S, V15.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb9262f                      // SHSUB V15.4S, V17.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V15.S4, V17.S4
-	VUMIN  V17.S4, V15.S4, V15.S4
-	VSUB   V20.S4, V18.S4, V17.S4
-	VADD   V0.S4, V17.S4, V25.S4
-	VUMIN  V25.S4, V17.S4, V17.S4
+	VAND   V22.B16, V16.B16, V17.B16
+	WORD   $0x4eb79e31                       // MUL V17.4S, V17.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V16.S4, V17.S4
+	WORD   $0x4eb3b5d0                       // SQDMULH V16.4S, V14.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59dd9                       // MUL V25.4S, V14.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb9260e                       // SHSUB V14.4S, V16.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V14.S4, V16.S4
+	VUMIN  V16.S4, V14.S4, V14.S4
+	VSUB   V20.S4, V18.S4, V16.S4
+	VADD   V0.S4, V16.S4, V25.S4
+	VUMIN  V25.S4, V16.S4, V16.S4
 	VADD   V20.S4, V18.S4, V18.S4
 	VSUB   V0.S4, V18.S4, V25.S4
 	VUMIN  V25.S4, V18.S4, V18.S4
-	VUSHR  $1, V18.S4, V20.S4
-	VAND   V22.B16, V18.B16, V18.B16
-	WORD   $0x4eb79e52                      // MUL V18.4S, V18.4S, V23.4S - (x & 1)·(q+1)/2
-	VADD   V20.S4, V18.S4, V18.S4
-	WORD   $0x4eb3b634                      // SQDMULH V20.4S, V17.4S, V19.4S - c = (2ab) >> 32
-	WORD   $0x4eb59e39                      // MUL V25.4S, V17.4S, V21.4S - m = ab·μ
-	WORD   $0x4ea0b739                      // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb92691                      // SHSUB V17.4S, V20.4S, V25.4S - d = (c − m) / 2
-	VADD   V0.S4, V17.S4, V20.S4
-	VUMIN  V20.S4, V17.S4, V17.S4
-	VZIP1  V10.S4, V8.S4, V19.S4
-	VZIP1  V14.S4, V12.S4, V20.S4
-	VZIP1  V18.S4, V16.S4, V21.S4
-	VST3.P [V19.D2, V20.D2, V21.D2], 48(R0)
-	VZIP2  V10.S4, V8.S4, V19.S4
-	VZIP2  V14.S4, V12.S4, V20.S4
-	VZIP2  V18.S4, V16.S4, V21.S4
-	VST3.P [V19.D2, V20.D2, V21.D2], 48(R0)
-	WORD   $0x4ea2b715                      // SQDMULH V21.4S, V24.4S, V2.4S - c = (2ab) >> 32
-	WORD   $0x4ea29f16                      // MUL V22.4S, V24.4S, V2.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626a8                      // SHSUB V8.4S, V21.4S, V22.4S - d = (c − m) / 2
-	VADD   V0.S4, V8.S4, V21.S4
-	VUMIN  V21.S4, V8.S4, V8.S4
-	WORD   $0x4ea3b535                      // SQDMULH V21.4S, V9.4S, V3.4S - c = (2ab) >> 32
-	WORD   $0x4ea39d36                      // MUL V22.4S, V9.4S, V3.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626b3                      // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VAND   V22.B16, V18.B16, V20.B16
+	WORD   $0x4eb79e94                       // MUL V20.4S, V20.4S, V23.4S - (x & 1)·(q+1)/2
+	VUSRA  $1, V18.S4, V20.S4
+	WORD   $0x4eb3b612                       // SQDMULH V18.4S, V16.4S, V19.4S - c = (2ab) >> 32
+	WORD   $0x4eb59e19                       // MUL V25.4S, V16.4S, V21.4S - m = ab·μ
+	WORD   $0x4ea0b739                       // SQDMULH V25.4S, V25.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb92650                       // SHSUB V16.4S, V18.4S, V25.4S - d = (c − m) / 2
+	VADD   V0.S4, V16.S4, V18.S4
+	VUMIN  V18.S4, V16.S4, V16.S4
+	VZIP1  V11.S4, V9.S4, V21.S4
+	VZIP1  V15.S4, V13.S4, V22.S4
+	VZIP1  V20.S4, V17.S4, V23.S4
+	VST3.P [V21.D2, V22.D2, V23.D2], 48(R0)
+	VZIP2  V11.S4, V9.S4, V21.S4
+	VZIP2  V15.S4, V13.S4, V22.S4
+	VZIP2  V20.S4, V17.S4, V23.S4
+	VST3.P [V21.D2, V22.D2, V23.D2], 48(R0)
+	WORD   $0x4ea2b715                       // SQDMULH V21.4S, V24.4S, V2.4S - c = (2ab) >> 32
+	WORD   $0x4ea29f16                       // MUL V22.4S, V24.4S, V2.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626a9                       // SHSUB V9.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V0.S4, V9.S4, V21.S4
+	VUMIN  V21.S4, V9.S4, V9.S4
+	WORD   $0x4ea3b515                       // SQDMULH V21.4S, V8.4S, V3.4S - c = (2ab) >> 32
+	WORD   $0x4ea39d16                       // MUL V22.4S, V8.4S, V3.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626b3                       // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
 	VADD   V0.S4, V19.S4, V21.S4
 	VUMIN  V21.S4, V19.S4, V19.S4
-	VADD   V9.S4, V24.S4, V20.S4
+	VADD   V8.S4, V24.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
-	VADD   V3.S4, V2.S4, V10.S4
-	VSUB   V0.S4, V10.S4, V21.S4
-	VUMIN  V21.S4, V10.S4, V10.S4
-	WORD   $0x4eaab695                      // SQDMULH V21.4S, V20.4S, V10.4S - c = (2ab) >> 32
-	WORD   $0x4eaa9e96                      // MUL V22.4S, V20.4S, V10.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626aa                      // SHSUB V10.4S, V21.4S, V22.4S - d = (c − m) / 2
-	VADD   V0.S4, V10.S4, V21.S4
-	VUMIN  V21.S4, V10.S4, V10.S4
-	VSUB   V8.S4, V10.S4, V10.S4
-	VADD   V0.S4, V10.S4, V21.S4
-	VUMIN  V21.S4, V10.S4, V10.S4
-	VSUB   V19.S4, V10.S4, V10.S4
-	VADD   V0.S4, V10.S4, V21.S4
-	VUMIN  V21.S4, V10.S4, V10.S4
+	VADD   V3.S4, V2.S4, V11.S4
+	VSUB   V0.S4, V11.S4, V21.S4
+	VUMIN  V21.S4, V11.S4, V11.S4
+	WORD   $0x4eabb695                       // SQDMULH V21.4S, V20.4S, V11.4S - c = (2ab) >> 32
+	WORD   $0x4eab9e96                       // MUL V22.4S, V20.4S, V11.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626ab                       // SHSUB V11.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V0.S4, V11.S4, V21.S4
+	VUMIN  V21.S4, V11.S4, V11.S4
+	VSUB   V9.S4, V11.S4, V11.S4
+	VADD   V0.S4, V11.S4, V21.S4
+	VUMIN  V21.S4, V11.S4, V11.S4
+	VSUB   V19.S4, V11.S4, V11.S4
+	VADD   V0.S4, V11.S4, V21.S4
+	VUMIN  V21.S4, V11.S4, V11.S4
 	VADD   V19.S4, V19.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
 	VADD   V19.S4, V20.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
-	VADD   V20.S4, V8.S4, V8.S4
-	VSUB   V0.S4, V8.S4, V21.S4
-	VUMIN  V21.S4, V8.S4, V8.S4
-	WORD   $0x4ea4b575                      // SQDMULH V21.4S, V11.4S, V4.4S - c = (2ab) >> 32
-	WORD   $0x4ea49d76                      // MUL V22.4S, V11.4S, V4.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626ac                      // SHSUB V12.4S, V21.4S, V22.4S - d = (c − m) / 2
-	VADD   V0.S4, V12.S4, V21.S4
-	VUMIN  V21.S4, V12.S4, V12.S4
-	WORD   $0x4ea5b5b5                      // SQDMULH V21.4S, V13.4S, V5.4S - c = (2ab) >> 32
-	WORD   $0x4ea59db6                      // MUL V22.4S, V13.4S, V5.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626b3                      // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V20.S4, V9.S4, V9.S4
+	VSUB   V0.S4, V9.S4, V21.S4
+	VUMIN  V21.S4, V9.S4, V9.S4
+	WORD   $0x4ea4b555                       // SQDMULH V21.4S, V10.4S, V4.4S - c = (2ab) >> 32
+	WORD   $0x4ea49d56                       // MUL V22.4S, V10.4S, V4.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626ad                       // SHSUB V13.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V0.S4, V13.S4, V21.S4
+	VUMIN  V21.S4, V13.S4, V13.S4
+	WORD   $0x4ea5b595                       // SQDMULH V21.4S, V12.4S, V5.4S - c = (2ab) >> 32
+	WORD   $0x4ea59d96                       // MUL V22.4S, V12.4S, V5.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626b3                       // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
 	VADD   V0.S4, V19.S4, V21.S4
 	VUMIN  V21.S4, V19.S4, V19.S4
-	VADD   V13.S4, V11.S4, V20.S4
+	VADD   V12.S4, V10.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
-	VADD   V5.S4, V4.S4, V14.S4
-	VSUB   V0.S4, V14.S4, V21.S4
-	VUMIN  V21.S4, V14.S4, V14.S4
-	WORD   $0x4eaeb695                      // SQDMULH V21.4S, V20.4S, V14.4S - c = (2ab) >> 32
-	WORD   $0x4eae9e96                      // MUL V22.4S, V20.4S, V14.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626ae                      // SHSUB V14.4S, V21.4S, V22.4S - d = (c − m) / 2
-	VADD   V0.S4, V14.S4, V21.S4
-	VUMIN  V21.S4, V14.S4, V14.S4
-	VSUB   V12.S4, V14.S4, V14.S4
-	VADD   V0.S4, V14.S4, V21.S4
-	VUMIN  V21.S4, V14.S4, V14.S4
-	VSUB   V19.S4, V14.S4, V14.S4
-	VADD   V0.S4, V14.S4, V21.S4
-	VUMIN  V21.S4, V14.S4, V14.S4
+	VADD   V5.S4, V4.S4, V15.S4
+	VSUB   V0.S4, V15.S4, V21.S4
+	VUMIN  V21.S4, V15.S4, V15.S4
+	WORD   $0x4eafb695                       // SQDMULH V21.4S, V20.4S, V15.4S - c = (2ab) >> 32
+	WORD   $0x4eaf9e96                       // MUL V22.4S, V20.4S, V15.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626af                       // SHSUB V15.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V0.S4, V15.S4, V21.S4
+	VUMIN  V21.S4, V15.S4, V15.S4
+	VSUB   V13.S4, V15.S4, V15.S4
+	VADD   V0.S4, V15.S4, V21.S4
+	VUMIN  V21.S4, V15.S4, V15.S4
+	VSUB   V19.S4, V15.S4, V15.S4
+	VADD   V0.S4, V15.S4, V21.S4
+	VUMIN  V21.S4, V15.S4, V15.S4
 	VADD   V19.S4, V19.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
 	VADD   V19.S4, V20.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
-	VADD   V20.S4, V12.S4, V12.S4
-	VSUB   V0.S4, V12.S4, V21.S4
-	VUMIN  V21.S4, V12.S4, V12.S4
-	WORD   $0x4ea6b5f5                      // SQDMULH V21.4S, V15.4S, V6.4S - c = (2ab) >> 32
-	WORD   $0x4ea69df6                      // MUL V22.4S, V15.4S, V6.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626b0                      // SHSUB V16.4S, V21.4S, V22.4S - d = (c − m) / 2
-	VADD   V0.S4, V16.S4, V21.S4
-	VUMIN  V21.S4, V16.S4, V16.S4
-	WORD   $0x4ea7b635                      // SQDMULH V21.4S, V17.4S, V7.4S - c = (2ab) >> 32
-	WORD   $0x4ea79e36                      // MUL V22.4S, V17.4S, V7.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626b3                      // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V20.S4, V13.S4, V13.S4
+	VSUB   V0.S4, V13.S4, V21.S4
+	VUMIN  V21.S4, V13.S4, V13.S4
+	WORD   $0x4ea6b5d5                       // SQDMULH V21.4S, V14.4S, V6.4S - c = (2ab) >> 32
+	WORD   $0x4ea69dd6                       // MUL V22.4S, V14.4S, V6.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626b1                       // SHSUB V17.4S, V21.4S, V22.4S - d = (c − m) / 2
+	VADD   V0.S4, V17.S4, V21.S4
+	VUMIN  V21.S4, V17.S4, V17.S4
+	WORD   $0x4ea7b615                       // SQDMULH V21.4S, V16.4S, V7.4S - c = (2ab) >> 32
+	WORD   $0x4ea79e16                       // MUL V22.4S, V16.4S, V7.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626b3                       // SHSUB V19.4S, V21.4S, V22.4S - d = (c − m) / 2
 	VADD   V0.S4, V19.S4, V21.S4
 	VUMIN  V21.S4, V19.S4, V19.S4
-	VADD   V17.S4, V15.S4, V20.S4
+	VADD   V16.S4, V14.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
 	VADD   V7.S4, V6.S4, V18.S4
 	VSUB   V0.S4, V18.S4, V21.S4
 	VUMIN  V21.S4, V18.S4, V18.S4
-	WORD   $0x4eb2b695                      // SQDMULH V21.4S, V20.4S, V18.4S - c = (2ab) >> 32
-	WORD   $0x4eb29e96                      // MUL V22.4S, V20.4S, V18.4S - m = ab
-	WORD   $0x4ea19ed6                      // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b6d6                      // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4eb626b2                      // SHSUB V18.4S, V21.4S, V22.4S - d = (c − m) / 2
+	WORD   $0x4eb2b695                       // SQDMULH V21.4S, V20.4S, V18.4S - c = (2ab) >> 32
+	WORD   $0x4eb29e96                       // MUL V22.4S, V20.4S, V18.4S - m = ab
+	WORD   $0x4ea19ed6                       // MUL V22.4S, V22.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b6d6                       // SQDMULH V22.4S, V22.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4eb626b2                       // SHSUB V18.4S, V21.4S, V22.4S - d = (c − m) / 2
 	VADD   V0.S4, V18.S4, V21.S4
 	VUMIN  V21.S4, V18.S4, V18.S4
-	VSUB   V16.S4, V18.S4, V18.S4
+	VSUB   V17.S4, V18.S4, V18.S4
 	VADD   V0.S4, V18.S4, V21.S4
 	VUMIN  V21.S4, V18.S4, V18.S4
 	VSUB   V19.S4, V18.S4, V18.S4
@@ -3270,13 +3264,13 @@ loop15:
 	VADD   V19.S4, V20.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
-	VADD   V20.S4, V16.S4, V16.S4
-	VSUB   V0.S4, V16.S4, V21.S4
-	VUMIN  V21.S4, V16.S4, V16.S4
-	VADD   V15.S4, V11.S4, V19.S4
+	VADD   V20.S4, V17.S4, V17.S4
+	VSUB   V0.S4, V17.S4, V21.S4
+	VUMIN  V21.S4, V17.S4, V17.S4
+	VADD   V14.S4, V10.S4, V19.S4
 	VSUB   V0.S4, V19.S4, V23.S4
 	VUMIN  V23.S4, V19.S4, V19.S4
-	VADD   V17.S4, V13.S4, V20.S4
+	VADD   V16.S4, V12.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V23.S4
 	VUMIN  V23.S4, V20.S4, V20.S4
 	VADD   V6.S4, V4.S4, V21.S4
@@ -3285,18 +3279,18 @@ loop15:
 	VADD   V7.S4, V5.S4, V22.S4
 	VSUB   V0.S4, V22.S4, V23.S4
 	VUMIN  V23.S4, V22.S4, V22.S4
-	WORD   $0x4eb5b67a                      // SQDMULH V26.4S, V19.4S, V21.4S - c = (2ab) >> 32
-	WORD   $0x4eb59e7b                      // MUL V27.4S, V19.4S, V21.4S - m = ab
-	WORD   $0x4ea19f7b                      // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b77b                      // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebb2757                      // SHSUB V23.4S, V26.4S, V27.4S - d = (c − m) / 2
+	WORD   $0x4eb5b67a                       // SQDMULH V26.4S, V19.4S, V21.4S - c = (2ab) >> 32
+	WORD   $0x4eb59e7b                       // MUL V27.4S, V19.4S, V21.4S - m = ab
+	WORD   $0x4ea19f7b                       // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b77b                       // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebb2757                       // SHSUB V23.4S, V26.4S, V27.4S - d = (c − m) / 2
 	VADD   V0.S4, V23.S4, V26.S4
 	VUMIN  V26.S4, V23.S4, V23.S4
-	WORD   $0x4eb6b69a                      // SQDMULH V26.4S, V20.4S, V22.4S - c = (2ab) >> 32
-	WORD   $0x4eb69e9b                      // MUL V27.4S, V20.4S, V22.4S - m = ab
-	WORD   $0x4ea19f7b                      // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b77b                      // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebb2759                      // SHSUB V25.4S, V26.4S, V27.4S - d = (c − m) / 2
+	WORD   $0x4eb6b69a                       // SQDMULH V26.4S, V20.4S, V22.4S - c = (2ab) >> 32
+	WORD   $0x4eb69e9b                       // MUL V27.4S, V20.4S, V22.4S - m = ab
+	WORD   $0x4ea19f7b                       // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b77b                       // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebb2759                       // SHSUB V25.4S, V26.4S, V27.4S - d = (c − m) / 2
 	VADD   V0.S4, V25.S4, V26.S4
 	VUMIN  V26.S4, V25.S4, V25.S4
 	VADD   V20.S4, V19.S4, V19.S4
@@ -3305,11 +3299,11 @@ loop15:
 	VADD   V22.S4, V21.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V26.S4
 	VUMIN  V26.S4, V21.S4, V21.S4
-	WORD   $0x4eb5b67a                      // SQDMULH V26.4S, V19.4S, V21.4S - c = (2ab) >> 32
-	WORD   $0x4eb59e7b                      // MUL V27.4S, V19.4S, V21.4S - m = ab
-	WORD   $0x4ea19f7b                      // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b77b                      // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebb2754                      // SHSUB V20.4S, V26.4S, V27.4S - d = (c − m) / 2
+	WORD   $0x4eb5b67a                       // SQDMULH V26.4S, V19.4S, V21.4S - c = (2ab) >> 32
+	WORD   $0x4eb59e7b                       // MUL V27.4S, V19.4S, V21.4S - m = ab
+	WORD   $0x4ea19f7b                       // MUL V27.4S, V27.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b77b                       // SQDMULH V27.4S, V27.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebb2754                       // SHSUB V20.4S, V26.4S, V27.4S - d = (c − m) / 2
 	VADD   V0.S4, V20.S4, V26.S4
 	VUMIN  V26.S4, V20.S4, V20.S4
 	VSUB   V23.S4, V20.S4, V20.S4
@@ -3327,13 +3321,13 @@ loop15:
 	VADD   V21.S4, V23.S4, V19.S4
 	VSUB   V0.S4, V19.S4, V26.S4
 	VUMIN  V26.S4, V19.S4, V19.S4
-	VSUB   V12.S4, V19.S4, V19.S4
+	VSUB   V13.S4, V19.S4, V19.S4
 	VADD   V0.S4, V19.S4, V21.S4
 	VUMIN  V21.S4, V19.S4, V19.S4
-	VSUB   V16.S4, V19.S4, V19.S4
+	VSUB   V17.S4, V19.S4, V19.S4
 	VADD   V0.S4, V19.S4, V21.S4
 	VUMIN  V21.S4, V19.S4, V19.S4
-	VSUB   V14.S4, V20.S4, V20.S4
+	VSUB   V15.S4, V20.S4, V20.S4
 	VADD   V0.S4, V20.S4, V21.S4
 	VUMIN  V21.S4, V20.S4, V20.S4
 	VSUB   V18.S4, V20.S4, V20.S4
@@ -3351,16 +3345,16 @@ loop15:
 	VADD   V21.S4, V19.S4, V19.S4
 	VSUB   V0.S4, V19.S4, V22.S4
 	VUMIN  V22.S4, V19.S4, V19.S4
-	VADD   V8.S4, V19.S4, V19.S4
+	VADD   V9.S4, V19.S4, V19.S4
 	VSUB   V0.S4, V19.S4, V22.S4
 	VUMIN  V22.S4, V19.S4, V19.S4
-	VADD   V10.S4, V20.S4, V20.S4
+	VADD   V11.S4, V20.S4, V20.S4
 	VSUB   V0.S4, V20.S4, V22.S4
 	VUMIN  V22.S4, V20.S4, V20.S4
-	VADD   V11.S4, V24.S4, V21.S4
+	VADD   V10.S4, V24.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V26.S4
 	VUMIN  V26.S4, V21.S4, V21.S4
-	VADD   V13.S4, V9.S4, V22.S4
+	VADD   V12.S4, V8.S4, V22.S4
 	VSUB   V0.S4, V22.S4, V26.S4
 	VUMIN  V26.S4, V22.S4, V22.S4
 	VADD   V4.S4, V2.S4, V23.S4
@@ -3369,18 +3363,18 @@ loop15:
 	VADD   V5.S4, V3.S4, V25.S4
 	VSUB   V0.S4, V25.S4, V26.S4
 	VUMIN  V26.S4, V25.S4, V25.S4
-	WORD   $0x4eb7b6bc                      // SQDMULH V28.4S, V21.4S, V23.4S - c = (2ab) >> 32
-	WORD   $0x4eb79ebd                      // MUL V29.4S, V21.4S, V23.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd279a                      // SHSUB V26.4S, V28.4S, V29.4S - d = (c − m) / 2
+	WORD   $0x4eb7b6bc                       // SQDMULH V28.4S, V21.4S, V23.4S - c = (2ab) >> 32
+	WORD   $0x4eb79ebd                       // MUL V29.4S, V21.4S, V23.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd279a                       // SHSUB V26.4S, V28.4S, V29.4S - d = (c − m) / 2
 	VADD   V0.S4, V26.S4, V28.S4
 	VUMIN  V28.S4, V26.S4, V26.S4
-	WORD   $0x4eb9b6dc                      // SQDMULH V28.4S, V22.4S, V25.4S - c = (2ab) >> 32
-	WORD   $0x4eb99edd                      // MUL V29.4S, V22.4S, V25.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd279b                      // SHSUB V27.4S, V28.4S, V29.4S - d = (c − m) / 2
+	WORD   $0x4eb9b6dc                       // SQDMULH V28.4S, V22.4S, V25.4S - c = (2ab) >> 32
+	WORD   $0x4eb99edd                       // MUL V29.4S, V22.4S, V25.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd279b                       // SHSUB V27.4S, V28.4S, V29.4S - d = (c − m) / 2
 	VADD   V0.S4, V27.S4, V28.S4
 	VUMIN  V28.S4, V27.S4, V27.S4
 	VADD   V22.S4, V21.S4, V21.S4
@@ -3389,11 +3383,11 @@ loop15:
 	VADD   V25.S4, V23.S4, V23.S4
 	VSUB   V0.S4, V23.S4, V28.S4
 	VUMIN  V28.S4, V23.S4, V23.S4
-	WORD   $0x4eb7b6bc                      // SQDMULH V28.4S, V21.4S, V23.4S - c = (2ab) >> 32
-	WORD   $0x4eb79ebd                      // MUL V29.4S, V21.4S, V23.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd2796                      // SHSUB V22.4S, V28.4S, V29.4S - d = (c − m) / 2
+	WORD   $0x4eb7b6bc                       // SQDMULH V28.4S, V21.4S, V23.4S - c = (2ab) >> 32
+	WORD   $0x4eb79ebd                       // MUL V29.4S, V21.4S, V23.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd2796                       // SHSUB V22.4S, V28.4S, V29.4S - d = (c − m) / 2
 	VADD   V0.S4, V22.S4, V28.S4
 	VUMIN  V28.S4, V22.S4, V22.S4
 	VSUB   V26.S4, V22.S4, V22.S4
@@ -3411,19 +3405,19 @@ loop15:
 	VADD   V23.S4, V26.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V28.S4
 	VUMIN  V28.S4, V21.S4, V21.S4
-	VSUB   V8.S4, V21.S4, V21.S4
+	VSUB   V9.S4, V21.S4, V21.S4
 	VADD   V0.S4, V21.S4, V23.S4
 	VUMIN  V23.S4, V21.S4, V21.S4
-	VSUB   V12.S4, V21.S4, V21.S4
+	VSUB   V13.S4, V21.S4, V21.S4
 	VADD   V0.S4, V21.S4, V23.S4
 	VUMIN  V23.S4, V21.S4, V21.S4
-	VSUB   V10.S4, V22.S4, V22.S4
+	VSUB   V11.S4, V22.S4, V22.S4
 	VADD   V0.S4, V22.S4, V23.S4
 	VUMIN  V23.S4, V22.S4, V22.S4
-	VSUB   V14.S4, V22.S4, V22.S4
+	VSUB   V15.S4, V22.S4, V22.S4
 	VADD   V0.S4, V22.S4, V23.S4
 	VUMIN  V23.S4, V22.S4, V22.S4
-	VMOV   V16.B16, V23.B16
+	VMOV   V17.B16, V23.B16
 	VMOV   V18.B16, V25.B16
 	VADD   V25.S4, V25.S4, V26.S4
 	VSUB   V0.S4, V26.S4, V27.S4
@@ -3443,106 +3437,106 @@ loop15:
 	VADD   V22.S4, V25.S4, V25.S4
 	VSUB   V0.S4, V25.S4, V27.S4
 	VUMIN  V27.S4, V25.S4, V25.S4
-	VADD   V15.S4, V24.S4, V11.S4
-	VSUB   V0.S4, V11.S4, V26.S4
-	VUMIN  V26.S4, V11.S4, V11.S4
-	VADD   V17.S4, V9.S4, V13.S4
-	VSUB   V0.S4, V13.S4, V26.S4
-	VUMIN  V26.S4, V13.S4, V13.S4
+	VADD   V14.S4, V24.S4, V10.S4
+	VSUB   V0.S4, V10.S4, V26.S4
+	VUMIN  V26.S4, V10.S4, V10.S4
+	VADD   V16.S4, V8.S4, V12.S4
+	VSUB   V0.S4, V12.S4, V26.S4
+	VUMIN  V26.S4, V12.S4, V12.S4
 	VADD   V6.S4, V2.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V26.S4
 	VUMIN  V26.S4, V21.S4, V21.S4
 	VADD   V7.S4, V3.S4, V22.S4
 	VSUB   V0.S4, V22.S4, V26.S4
 	VUMIN  V26.S4, V22.S4, V22.S4
-	WORD   $0x4eb5b57c                      // SQDMULH V28.4S, V11.4S, V21.4S - c = (2ab) >> 32
-	WORD   $0x4eb59d7d                      // MUL V29.4S, V11.4S, V21.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd279a                      // SHSUB V26.4S, V28.4S, V29.4S - d = (c − m) / 2
+	WORD   $0x4eb5b55c                       // SQDMULH V28.4S, V10.4S, V21.4S - c = (2ab) >> 32
+	WORD   $0x4eb59d5d                       // MUL V29.4S, V10.4S, V21.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd279a                       // SHSUB V26.4S, V28.4S, V29.4S - d = (c − m) / 2
 	VADD   V0.S4, V26.S4, V28.S4
 	VUMIN  V28.S4, V26.S4, V26.S4
-	WORD   $0x4eb6b5bc                      // SQDMULH V28.4S, V13.4S, V22.4S - c = (2ab) >> 32
-	WORD   $0x4eb69dbd                      // MUL V29.4S, V13.4S, V22.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd279b                      // SHSUB V27.4S, V28.4S, V29.4S - d = (c − m) / 2
+	WORD   $0x4eb6b59c                       // SQDMULH V28.4S, V12.4S, V22.4S - c = (2ab) >> 32
+	WORD   $0x4eb69d9d                       // MUL V29.4S, V12.4S, V22.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd279b                       // SHSUB V27.4S, V28.4S, V29.4S - d = (c − m) / 2
 	VADD   V0.S4, V27.S4, V28.S4
 	VUMIN  V28.S4, V27.S4, V27.S4
-	VADD   V13.S4, V11.S4, V11.S4
-	VSUB   V0.S4, V11.S4, V28.S4
-	VUMIN  V28.S4, V11.S4, V11.S4
+	VADD   V12.S4, V10.S4, V10.S4
+	VSUB   V0.S4, V10.S4, V28.S4
+	VUMIN  V28.S4, V10.S4, V10.S4
 	VADD   V22.S4, V21.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V28.S4
 	VUMIN  V28.S4, V21.S4, V21.S4
-	WORD   $0x4eb5b57c                      // SQDMULH V28.4S, V11.4S, V21.4S - c = (2ab) >> 32
-	WORD   $0x4eb59d7d                      // MUL V29.4S, V11.4S, V21.4S - m = ab
-	WORD   $0x4ea19fbd                      // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
-	WORD   $0x4ea0b7bd                      // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
-	WORD   $0x4ebd278d                      // SHSUB V13.4S, V28.4S, V29.4S - d = (c − m) / 2
-	VADD   V0.S4, V13.S4, V28.S4
-	VUMIN  V28.S4, V13.S4, V13.S4
-	VSUB   V26.S4, V13.S4, V13.S4
-	VADD   V0.S4, V13.S4, V28.S4
-	VUMIN  V28.S4, V13.S4, V13.S4
-	VSUB   V27.S4, V13.S4, V13.S4
-	VADD   V0.S4, V13.S4, V28.S4
-	VUMIN  V28.S4, V13.S4, V13.S4
+	WORD   $0x4eb5b55c                       // SQDMULH V28.4S, V10.4S, V21.4S - c = (2ab) >> 32
+	WORD   $0x4eb59d5d                       // MUL V29.4S, V10.4S, V21.4S - m = ab
+	WORD   $0x4ea19fbd                       // MUL V29.4S, V29.4S, V1.4S - m = ab·μ
+	WORD   $0x4ea0b7bd                       // SQDMULH V29.4S, V29.4S, V0.4S - m = (2mq) >> 32
+	WORD   $0x4ebd278c                       // SHSUB V12.4S, V28.4S, V29.4S - d = (c − m) / 2
+	VADD   V0.S4, V12.S4, V28.S4
+	VUMIN  V28.S4, V12.S4, V12.S4
+	VSUB   V26.S4, V12.S4, V12.S4
+	VADD   V0.S4, V12.S4, V28.S4
+	VUMIN  V28.S4, V12.S4, V12.S4
+	VSUB   V27.S4, V12.S4, V12.S4
+	VADD   V0.S4, V12.S4, V28.S4
+	VUMIN  V28.S4, V12.S4, V12.S4
 	VADD   V27.S4, V27.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V28.S4
 	VUMIN  V28.S4, V21.S4, V21.S4
 	VADD   V27.S4, V21.S4, V21.S4
 	VSUB   V0.S4, V21.S4, V28.S4
 	VUMIN  V28.S4, V21.S4, V21.S4
-	VADD   V21.S4, V26.S4, V11.S4
-	VSUB   V0.S4, V11.S4, V28.S4
-	VUMIN  V28.S4, V11.S4, V11.S4
-	VSUB   V8.S4, V11.S4, V11.S4
-	VADD   V0.S4, V11.S4, V21.S4
-	VUMIN  V21.S4, V11.S4, V11.S4
-	VSUB   V16.S4, V11.S4, V11.S4
-	VADD   V0.S4, V11.S4, V21.S4
-	VUMIN  V21.S4, V11.S4, V11.S4
-	VSUB   V10.S4, V13.S4, V13.S4
-	VADD   V0.S4, V13.S4, V21.S4
-	VUMIN  V21.S4, V13.S4, V13.S4
-	VSUB   V18.S4, V13.S4, V13.S4
-	VADD   V0.S4, V13.S4, V21.S4
-	VUMIN  V21.S4, V13.S4, V13.S4
-	VADD   V12.S4, V11.S4, V11.S4
-	VSUB   V0.S4, V11.S4, V21.S4
-	VUMIN  V21.S4, V11.S4, V11.S4
-	VADD   V14.S4, V13.S4, V13.S4
-	VSUB   V0.S4, V13.S4, V21.S4
-	VUMIN  V21.S4, V13.S4, V13.S4
-	VZIP1  V20.S4, V19.S4, V8.S4
-	VZIP1  V25.S4, V23.S4, V9.S4
-	VZIP1  V13.S4, V11.S4, V10.S4
-	VLD3   (R11), [V14.D2, V15.D2, V16.D2]
-	VADD   V14.S4, V8.S4, V8.S4
-	VSUB   V0.S4, V8.S4, V12.S4
-	VUMIN  V12.S4, V8.S4, V8.S4
-	VADD   V15.S4, V9.S4, V9.S4
-	VSUB   V0.S4, V9.S4, V12.S4
-	VUMIN  V12.S4, V9.S4, V9.S4
-	VADD   V16.S4, V10.S4, V10.S4
-	VSUB   V0.S4, V10.S4, V12.S4
-	VUMIN  V12.S4, V10.S4, V10.S4
-	VST3.P [V8.D2, V9.D2, V10.D2], 48(R11)
-	VZIP2  V20.S4, V19.S4, V8.S4
-	VZIP2  V25.S4, V23.S4, V9.S4
-	VZIP2  V13.S4, V11.S4, V10.S4
-	VLD3   (R11), [V14.D2, V15.D2, V16.D2]
-	VADD   V14.S4, V8.S4, V8.S4
-	VSUB   V0.S4, V8.S4, V12.S4
-	VUMIN  V12.S4, V8.S4, V8.S4
-	VADD   V15.S4, V9.S4, V9.S4
-	VSUB   V0.S4, V9.S4, V12.S4
-	VUMIN  V12.S4, V9.S4, V9.S4
-	VADD   V16.S4, V10.S4, V10.S4
-	VSUB   V0.S4, V10.S4, V12.S4
-	VUMIN  V12.S4, V10.S4, V10.S4
-	VST3.P [V8.D2, V9.D2, V10.D2], 48(R11)
+	VADD   V21.S4, V26.S4, V10.S4
+	VSUB   V0.S4, V10.S4, V28.S4
+	VUMIN  V28.S4, V10.S4, V10.S4
+	VSUB   V9.S4, V10.S4, V10.S4
+	VADD   V0.S4, V10.S4, V21.S4
+	VUMIN  V21.S4, V10.S4, V10.S4
+	VSUB   V17.S4, V10.S4, V10.S4
+	VADD   V0.S4, V10.S4, V21.S4
+	VUMIN  V21.S4, V10.S4, V10.S4
+	VSUB   V11.S4, V12.S4, V12.S4
+	VADD   V0.S4, V12.S4, V21.S4
+	VUMIN  V21.S4, V12.S4, V12.S4
+	VSUB   V18.S4, V12.S4, V12.S4
+	VADD   V0.S4, V12.S4, V21.S4
+	VUMIN  V21.S4, V12.S4, V12.S4
+	VADD   V13.S4, V10.S4, V10.S4
+	VSUB   V0.S4, V10.S4, V21.S4
+	VUMIN  V21.S4, V10.S4, V10.S4
+	VADD   V15.S4, V12.S4, V12.S4
+	VSUB   V0.S4, V12.S4, V21.S4
+	VUMIN  V21.S4, V12.S4, V12.S4
+	VZIP1  V20.S4, V19.S4, V13.S4
+	VZIP1  V25.S4, V23.S4, V14.S4
+	VZIP1  V12.S4, V10.S4, V15.S4
+	VLD3   (R11), [V16.D2, V17.D2, V18.D2]
+	VADD   V16.S4, V13.S4, V13.S4
+	VSUB   V0.S4, V13.S4, V8.S4
+	VUMIN  V8.S4, V13.S4, V13.S4
+	VADD   V17.S4, V14.S4, V14.S4
+	VSUB   V0.S4, V14.S4, V8.S4
+	VUMIN  V8.S4, V14.S4, V14.S4
+	VADD   V18.S4, V15.S4, V15.S4
+	VSUB   V0.S4, V15.S4, V8.S4
+	VUMIN  V8.S4, V15.S4, V15.S4
+	VST3.P [V13.D2, V14.D2, V15.D2], 48(R11)
+	VZIP2  V20.S4, V19.S4, V13.S4
+	VZIP2  V25.S4, V23.S4, V14.S4
+	VZIP2  V12.S4, V10.S4, V15.S4
+	VLD3   (R11), [V16.D2, V17.D2, V18.D2]
+	VADD   V16.S4, V13.S4, V13.S4
+	VSUB   V0.S4, V13.S4, V8.S4
+	VUMIN  V8.S4, V13.S4, V13.S4
+	VADD   V17.S4, V14.S4, V14.S4
+	VSUB   V0.S4, V14.S4, V8.S4
+	VUMIN  V8.S4, V14.S4, V14.S4
+	VADD   V18.S4, V15.S4, V15.S4
+	VSUB   V0.S4, V15.S4, V8.S4
+	VUMIN  V8.S4, V15.S4, V15.S4
+	VST3.P [V13.D2, V14.D2, V15.D2], 48(R11)
 	JMP    loop15
 
 done16:

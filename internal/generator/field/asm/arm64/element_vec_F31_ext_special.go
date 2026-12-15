@@ -69,11 +69,11 @@ func (g *e6Neon) generateFoldPairsE6() {
 			g.push(Q[k])
 			// P[k] /= 2: (x >> 1) + (x & 1)·(q+1)/2
 			h := g.pop()
-			g.ins("VUSHR $1, %s.S4, %s.S4", P[k], h)
-			g.ins("VAND %s.B16, %s.B16, %s.B16", ones, P[k], P[k])
-			g.VMUL_S4(P[k], hq, P[k], "(x & 1)·(q+1)/2")
-			g.ins("VADD %s.S4, %s.S4, %s.S4", h, P[k], P[k])
-			g.push(h)
+			g.ins("VAND %s.B16, %s.B16, %s.B16", ones, P[k], h)
+			g.VMUL_S4(h, hq, h, "(x & 1)·(q+1)/2")
+			g.ins("VUSRA $1, %s.S4, %s.S4", P[k], h)
+			g.push(P[k])
+			P[k] = h
 			g.mul(d, tw, d, twMu)
 			Q[k] = d
 		}
