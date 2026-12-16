@@ -117,20 +117,20 @@ func (m *MultiLinE6) resize(n int) {
 	}
 }
 
-// foldFromBase sets m[i] ← (1 - r) b[i] + r b[mid + i] for i in start through end, in chunks of
-// foldChunkE6 entries, running both vector passes on a chunk before the next. b is not modified.
+// foldFromBase sets m[i] ← b[i] + r (b[mid + i] - b[i]) for i in start through end, in chunks of
+// foldChunkE6 entries, running the vector passes on a chunk before the next. b is not modified.
 func (m MultiLinE6) foldFromBase(b basepoly.MultiLin, r *extensions.E6, start, end int) {
 	mid := len(b) / 2
-
-	var oneMinusR extensions.E6
-	oneMinusR.SetOne()
-	oneMinusR.Sub(&oneMinusR, r)
+	rr := *r
+	var diff [foldChunkE6]fr.Element
 
 	for i := start; i < end; i += foldChunkE6 {
 		j := min(i+foldChunkE6, end)
+		d := fr.Vector(diff[:j-i])
+		d.Sub(fr.Vector(b[mid+i:mid+j]), fr.Vector(b[i:j]))
 		dst := extensions.VectorE6(m[i:j])
-		dst.ScalarMulBase(fr.Vector(b[mid+i:mid+j]), r)
-		dst.ScalarMulAccBase(fr.Vector(b[i:j]), &oneMinusR)
+		dst.ScalarMulBase(d, &rr)
+		dst.AddElement(dst, fr.Vector(b[i:j]))
 	}
 }
 

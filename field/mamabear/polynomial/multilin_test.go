@@ -83,3 +83,32 @@ func TestFoldedEqTable(t *testing.T) {
 	}
 
 }
+
+// TestFoldMultiChunk checks the folds against the scalar formula on tables spanning several
+// chunks of foldChunk entries, with parallel splits that are not chunk aligned.
+func TestFoldMultiChunk(t *testing.T) {
+	for _, n := range []int{512, 514, 1024} {
+		mid := n / 2
+		split := min(261, mid-1)
+		var r mamabear.Element
+		r.MustSetRandom()
+
+		m := make(MultiLin, n)
+		mamabear.Vector(m).MustSetRandom()
+
+		want := make(MultiLin, mid)
+		for i := range want {
+			want[i].Sub(&m[mid+i], &m[i]).Mul(&want[i], &r).Add(&want[i], &m[i])
+		}
+
+		folded := m.Clone()
+		folded.Fold(r)
+		assert.Equal(t, want, folded, "Fold, n = %d", n)
+
+		folded = m.Clone()
+		task := folded.FoldParallel(r)
+		task(0, split)
+		task(split, mid)
+		assert.Equal(t, want, folded, "FoldParallel, n = %d", n)
+	}
+}

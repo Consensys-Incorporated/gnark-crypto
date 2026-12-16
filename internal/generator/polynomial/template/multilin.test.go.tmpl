@@ -84,6 +84,61 @@ func TestFoldedEqTable{{.ExtensionName}}(t *testing.T) {
 
 }
 
+// TestFoldMultiChunk{{.ExtensionName}} checks the folds against the scalar formula on tables spanning several
+// chunks of foldChunk{{.ExtensionName}} entries, with parallel splits that are not chunk aligned.
+func TestFoldMultiChunk{{.ExtensionName}}(t *testing.T) {
+	for _, n := range []int{512, 514, 1024} {
+		mid := n / 2
+		split := min(261, mid-1)
+		var r {{.ElementType}}
+		r.MustSetRandom()
+
+		m := make(MultiLin{{.ExtensionName}}, n)
+{{- if .ExtensionDegree}}
+		{{.FieldPackageName}}.Vector{{.ExtensionName}}(m).MustSetRandom()
+{{- else}}
+		{{.FieldPackageName}}.Vector(m).MustSetRandom()
+{{- end}}
+
+		want := make(MultiLin{{.ExtensionName}}, mid)
+		for i := range want {
+			want[i].Sub(&m[mid+i], &m[i]).Mul(&want[i], &r).Add(&want[i], &m[i])
+		}
+
+		folded := m.Clone()
+		folded.Fold(r)
+		assert.Equal(t, want, folded, "Fold, n = %d", n)
+
+		folded = m.Clone()
+		task := folded.FoldParallel(r)
+		task(0, split)
+		task(split, mid)
+		assert.Equal(t, want, folded, "FoldParallel, n = %d", n)
+{{- if .ExtensionDegree}}
+
+		b := make(basepoly.MultiLin, n)
+		fr.Vector(b).MustSetRandom()
+		for i := range want {
+			var lo, hi {{.ElementType}}
+			lo.SetElement(&b[i])
+			hi.SetElement(&b[mid+i])
+			want[i].Sub(&hi, &lo).Mul(&want[i], &r).Add(&want[i], &lo)
+		}
+
+		var got MultiLin{{.ExtensionName}}
+		got.FoldFromBase(b, &r)
+		assert.Equal(t, want, got, "FoldFromBase, n = %d", n)
+
+		got = make(MultiLin{{.ExtensionName}}, mid)
+		{{.FieldPackageName}}.Vector{{.ExtensionName}}(got).MustSetRandom()
+		task = got.FoldFromBaseParallel(b, &r)
+		task(0, split)
+		task(split, mid)
+		assert.Equal(t, want, got, "FoldFromBaseParallel, n = %d", n)
+{{- end}}
+	}
+}
+
 {{- if .ExtensionDegree}}
 
 func TestFoldFromBase{{.ExtensionName}}(t *testing.T) {
