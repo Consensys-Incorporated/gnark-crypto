@@ -86,6 +86,55 @@ func TestFoldedEqTableE6(t *testing.T) {
 
 }
 
+// TestFoldMultiChunkE6 checks the folds against the scalar formula on tables spanning several
+// chunks of foldChunkE6 entries, with parallel splits that are not chunk aligned.
+func TestFoldMultiChunkE6(t *testing.T) {
+	for _, n := range []int{512, 514, 1024} {
+		mid := n / 2
+		split := min(261, mid-1)
+		var r extensions.E6
+		r.MustSetRandom()
+
+		m := make(MultiLinE6, n)
+		extensions.VectorE6(m).MustSetRandom()
+
+		want := make(MultiLinE6, mid)
+		for i := range want {
+			want[i].Sub(&m[mid+i], &m[i]).Mul(&want[i], &r).Add(&want[i], &m[i])
+		}
+
+		folded := m.Clone()
+		folded.Fold(r)
+		assert.Equal(t, want, folded, "Fold, n = %d", n)
+
+		folded = m.Clone()
+		task := folded.FoldParallel(r)
+		task(0, split)
+		task(split, mid)
+		assert.Equal(t, want, folded, "FoldParallel, n = %d", n)
+
+		b := make(basepoly.MultiLin, n)
+		fr.Vector(b).MustSetRandom()
+		for i := range want {
+			var lo, hi extensions.E6
+			lo.SetElement(&b[i])
+			hi.SetElement(&b[mid+i])
+			want[i].Sub(&hi, &lo).Mul(&want[i], &r).Add(&want[i], &lo)
+		}
+
+		var got MultiLinE6
+		got.FoldFromBase(b, &r)
+		assert.Equal(t, want, got, "FoldFromBase, n = %d", n)
+
+		got = make(MultiLinE6, mid)
+		extensions.VectorE6(got).MustSetRandom()
+		task = got.FoldFromBaseParallel(b, &r)
+		task(0, split)
+		task(split, mid)
+		assert.Equal(t, want, got, "FoldFromBaseParallel, n = %d", n)
+	}
+}
+
 func TestFoldFromBaseE6(t *testing.T) {
 	for _, n := range []int{2, 4, 8, 64} {
 		b := make(basepoly.MultiLin, n)
