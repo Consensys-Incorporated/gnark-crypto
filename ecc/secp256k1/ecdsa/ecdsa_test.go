@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"math/big"
 	"testing"
+	"testing/cryptotest"
 
 	"github.com/consensys/gnark-crypto/ecc/secp256k1"
 	"github.com/consensys/gnark-crypto/ecc/secp256k1/fp"
@@ -80,6 +81,53 @@ func TestRecoverPublicKey(t *testing.T) {
 		},
 	))
 	properties.TestingRun(t, gopter.ConsoleReporter(false))
+}
+
+// TestSignForRecoverKeepsFirstPoint checks that low-S normalization preserves
+// the first commitment's x coordinate and still recovers the signer.
+func TestSignForRecoverKeepsFirstPoint(t *testing.T) {
+	cryptotest.SetGlobalRandom(t, 0)
+	sk, err := GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := []byte("low-S")
+	halfOrder := new(big.Int).Rsh(order, 1)
+	for seed := range uint64(8) {
+		// Replay the same entropy in SignForRecover without hard-coding a signature.
+		cryptotest.SetGlobalRandom(t, seed+1)
+		stream, err := nonce(sk, msg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		k, err := randFieldElement(stream)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var first secp256k1.G1Affine
+		first.ScalarMultiplicationBase(k)
+		wantR := first.X.BigInt(new(big.Int))
+		wantR.Mod(wantR, order)
+
+		cryptotest.SetGlobalRandom(t, seed+1)
+		v, r, s, err := sk.SignForRecover(msg, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r.Cmp(wantR) != 0 {
+			t.Fatalf("seed %d: signer discarded the first valid commitment", seed+1)
+		}
+		if s.Sign() <= 0 || s.Cmp(halfOrder) > 0 {
+			t.Fatalf("seed %d: expected a low-S signature", seed+1)
+		}
+		var recovered PublicKey
+		if err := recovered.RecoverFrom(msg, v, r, s); err != nil {
+			t.Fatal(err)
+		}
+		if !sk.PublicKey.Equal(&recovered) {
+			t.Fatalf("seed %d: recovered a different public key", seed+1)
+		}
+	}
 }
 
 func TestNonMalleability(t *testing.T) {
