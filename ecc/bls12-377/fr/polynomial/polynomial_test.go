@@ -210,6 +210,26 @@ func TestPolynomialText(t *testing.T) {
 	assert.Equal(t, "X² - 2X + 1", p.Text(10))
 }
 
+func TestPolynomialAddEmpty(t *testing.T) {
+	var one fr.Element
+	one.SetOne()
+
+	p1 := Polynomial{one}
+	var empty Polynomial
+
+	var g Polynomial
+	g.Add(p1, empty)
+	if !g.Equal(p1) {
+		t.Fatalf("expected %v, got %v", p1, g)
+	}
+
+	var z Polynomial
+	z.Add(empty, empty)
+	if len(z) != 0 {
+		t.Fatalf("expected empty polynomial, got length %d", len(z))
+	}
+}
+
 func TestPrecomputeLagrange(t *testing.T) {
 
 	testForDomainSize := func(domainSize uint8) bool {
