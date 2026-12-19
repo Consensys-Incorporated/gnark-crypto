@@ -242,27 +242,32 @@ func Benchmark{{toTitle .ElementName}}Legendre(b *testing.B) {
 	benchRes{{.ElementName}}.SetInt64(int64(r))
 }
 
+// Benchmark{{toTitle .ElementName}}Sqrt cycles through many squares: the
+// Tonelli-Shanks and Sarkar loops depend on the input, so a single random input
+// makes the timing vary from one run to the next and is not comparable.
 func Benchmark{{toTitle .ElementName}}Sqrt(b *testing.B) {
-	var a {{.ElementName}}
-	a.MustSetRandom()
-    a.Square(&a)
+	var x [1024]{{.ElementName}}
+	for i := range x {
+		x[i].MustSetRandom()
+		x[i].Square(&x[i])
+	}
 	{{- if .SqrtSarkar}}
 	b.Run("Sarkar", func(b *testing.B) {
 		b.ResetTimer()
-		for range b.N {
-			benchRes{{.ElementName}}.SqrtSarkar(&a)
+		for i := range b.N {
+			benchRes{{.ElementName}}.SqrtSarkar(&x[i%len(x)])
 		}
 	})
 	b.Run("Tonelli-Shanks", func(b *testing.B) {
 		b.ResetTimer()
-		for range b.N {
-			benchRes{{.ElementName}}.SqrtTonelliShanks(&a)
+		for i := range b.N {
+			benchRes{{.ElementName}}.SqrtTonelliShanks(&x[i%len(x)])
 		}
 	})
 	{{- else}}
 	b.ResetTimer()
-	for range b.N {
-		benchRes{{.ElementName}}.Sqrt(&a)
+	for i := range b.N {
+		benchRes{{.ElementName}}.Sqrt(&x[i%len(x)])
 	}
 	{{- end}}
 }

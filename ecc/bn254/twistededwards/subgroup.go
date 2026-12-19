@@ -176,288 +176,266 @@ func mapPointToWeierstrass(p *PointAffine, out *weierstrassPointAffine) bool {
 func expByOcticExp(z *fr.Element, x fr.Element) *fr.Element {
 	// addition chain:
 	//
-	//	_10    = 2*1
-	//	_11    = 1 + _10
-	//	_101   = _10 + _11
-	//	_111   = _10 + _101
-	//	_1001  = _10 + _111
-	//	_1011  = _10 + _1001
-	//	_1101  = _10 + _1011
-	//	_1111  = _10 + _1101
-	//	_11000 = _1001 + _1111
-	//	_11111 = _111 + _11000
-	//	i26    = ((_11000 << 4 + _11) << 3 + 1) << 7
-	//	i36    = ((_1001 + i26) << 2 + _11) << 5 + _111
-	//	i53    = (2*(i36 << 6 + _1011) + 1) << 8
-	//	i64    = (2*(_1001 + i53) + 1) << 7 + _1101
-	//	i84    = ((i64 << 10 + _101) << 6 + _1101) << 2
-	//	i100   = ((_11 + i84) << 7 + _101) << 6 + 1
-	//	i117   = ((i100 << 7 + _1011) << 5 + _1101) << 3
-	//	i137   = ((_101 + i117) << 8 + _11) << 9 + _101
-	//	i153   = ((i137 << 3 + _11) << 8 + _1011) << 3
-	//	i168   = ((_101 + i153) << 5 + _101) << 7 + _11
-	//	i187   = ((i168 << 7 + _11111) << 2 + 1) << 8
-	//	i204   = ((_1001 + i187) << 8 + _1111) << 6 + _1101
-	//	i215   = 2*((i204 << 2 + _11) << 6 + _1011)
-	//	i232   = ((1 + i215) << 8 + _1001) << 6 + _101
-	//	i257   = ((i232 << 9 + _11111) << 9 + _11111) << 5
-	//	i270   = ((_1011 + i257) << 3 + 1) << 7 + _11111
-	//	return   (2*i270 + 1) << 25
+	//	_1000000 = 1 << 6
+	//	i13      = _1000000 << 7
+	//	i23      = i13 << 10
+	//	i33      = i23 << 10
+	//	i41      = i33 << 8
+	//	i51      = i41 << 10
+	//	i67      = i51 << 16
+	//	i75      = i67 << 8
+	//	i76      = i75 + i41
+	//	i96      = i75 << 20
+	//	i97      = i96 + i51
+	//	i113     = i96 << 16
+	//	i120     = i113 << 7
+	//	i121     = i120 + i33
+	//	i128     = i120 << 7
+	//	i133     = i128 << 5
+	//	i134     = i133 + i121
+	//	i143     = i133 << 9
+	//	i144     = i143 + _1000000
+	//	i151     = i143 << 7
+	//	i152     = i151 + 1
+	//	i159     = i151 << 7
+	//	i168     = i159 << 9
+	//	i169     = i168 + i13
+	//	i183     = i168 << 14
+	//	i184     = i183 + i169
+	//	i191     = (i183 << 4 + i97) << 2
+	//	i192     = i191 + i97
+	//	i199     = i191 << 7
+	//	i200     = i199 + i113
+	//	i201     = i200 + i199
+	//	i202     = i201 + i184
+	//	i213     = i201 << 11
+	//	i214     = i213 + i159
+	//	i219     = 2*(i213 << 3 + i128)
+	//	i220     = i219 + i214
+	//	i222     = 2*i219 + i152
+	//	i223     = i222 + i192
+	//	i233     = 2*((i223 + i222) << 6 + i96) + i200
+	//	i235     = 2*i233 + i192
+	//	i236     = i235 + i76
+	//	i238     = i235 + i134 + i236
+	//	i239     = i238 + i220
+	//	i240     = i239 + i202
+	//	i241     = i240 + i23
+	//	i246     = 2*(2*(i238 + i236 + i239) + i241)
+	//	i247     = i246 + i223
+	//	i249     = 2*i247 + i240
+	//	i253     = (i249 + i67) << 2 + i249
+	//	i254     = i253 + i144
+	//	i255     = i253 + i247
+	//	return     (2*(2*i254 + i255) + 1) << 25
 	//
-	// Operations: 247 squares 50 multiplies
-	var t0, t1, t2, t3, t4, t5, t6, t7 fr.Element
+	// Operations: 245 squares 39 multiplies
+	var t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11 fr.Element
 
-	z.Square(&x)
-
-	t3.Mul(&x, z)
-
-	t1.Mul(z, &t3)
-
-	t6.Mul(z, &t1)
-
-	t2.Mul(z, &t6)
-
-	t0.Mul(z, &t2)
-
-	t4.Mul(z, &t0)
-
-	t5.Mul(z, &t4)
-
-	t7.Mul(&t2, &t5)
-
-	z.Mul(&t6, &t7)
-
-	for range 4 {
-		t7.Square(&t7)
+	t0.Square(&x)
+	for s := 1; s < 6; s++ {
+		t0.Square(&t0)
 	}
 
-	t7.Mul(&t3, &t7)
-
-	for range 3 {
-		t7.Square(&t7)
+	t1.Square(&t0)
+	for s := 1; s < 7; s++ {
+		t1.Square(&t1)
 	}
 
-	t7.Mul(&x, &t7)
-
-	for range 7 {
-		t7.Square(&t7)
+	t3.Square(&t1)
+	for s := 1; s < 10; s++ {
+		t3.Square(&t3)
 	}
 
-	t7.Mul(&t2, &t7)
-
-	for range 2 {
-		t7.Square(&t7)
+	t4.Square(&t3)
+	for s := 1; s < 10; s++ {
+		t4.Square(&t4)
 	}
 
-	t7.Mul(&t3, &t7)
-
-	for range 5 {
-		t7.Square(&t7)
+	t5.Square(&t4)
+	for s := 1; s < 8; s++ {
+		t5.Square(&t5)
 	}
 
-	t6.Mul(&t6, &t7)
-
-	for range 6 {
-		t6.Square(&t6)
+	z.Square(&t5)
+	for s := 1; s < 10; s++ {
+		z.Square(z)
 	}
 
-	t6.Mul(&t0, &t6)
-
-	t6.Square(&t6)
-
-	t6.Mul(&x, &t6)
-
-	for range 8 {
-		t6.Square(&t6)
+	t2.Square(z)
+	for s := 1; s < 16; s++ {
+		t2.Square(&t2)
 	}
 
-	t6.Mul(&t2, &t6)
-
-	t6.Square(&t6)
-
-	t6.Mul(&x, &t6)
-
-	for range 7 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t4, &t6)
-
-	for range 10 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 6 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t4, &t6)
-
-	for range 2 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t3, &t6)
-
-	for range 7 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 6 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&x, &t6)
-
-	for range 7 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t0, &t6)
-
-	for range 5 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t4, &t6)
-
-	for range 3 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 8 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t3, &t6)
-
-	for range 9 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 3 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t3, &t6)
-
-	for range 8 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t0, &t6)
-
-	for range 3 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 5 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t1, &t6)
-
-	for range 7 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t3, &t6)
-
-	for range 7 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(z, &t6)
-
-	for range 2 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&x, &t6)
-
-	for range 8 {
-		t6.Square(&t6)
-	}
-
-	t6.Mul(&t2, &t6)
-
-	for range 8 {
+	t6.Square(&t2)
+	for s := 1; s < 8; s++ {
 		t6.Square(&t6)
 	}
 
 	t5.Mul(&t5, &t6)
 
-	for range 6 {
-		t5.Square(&t5)
+	t9.Square(&t6)
+	for s := 1; s < 20; s++ {
+		t9.Square(&t9)
 	}
 
-	t4.Mul(&t4, &t5)
+	t7.Mul(z, &t9)
 
-	for range 2 {
+	t8.Square(&t9)
+	for s := 1; s < 16; s++ {
+		t8.Square(&t8)
+	}
+
+	z.Square(&t8)
+	for s := 1; s < 7; s++ {
+		z.Square(z)
+	}
+
+	t4.Mul(&t4, z)
+
+	t10.Square(z)
+	for s := 1; s < 7; s++ {
+		t10.Square(&t10)
+	}
+
+	z.Square(&t10)
+	for s := 1; s < 5; s++ {
+		z.Square(z)
+	}
+
+	t6.Mul(&t4, z)
+
+	for range 9 {
+		z.Square(z)
+	}
+
+	t0.Mul(&t0, z)
+
+	t4.Square(z)
+	for s := 1; s < 7; s++ {
 		t4.Square(&t4)
 	}
 
-	t3.Mul(&t3, &t4)
+	z.Mul(&x, &t4)
 
-	for range 6 {
-		t3.Square(&t3)
+	for range 7 {
+		t4.Square(&t4)
 	}
 
-	t3.Mul(&t0, &t3)
+	t11.Square(&t4)
+	for s := 1; s < 9; s++ {
+		t11.Square(&t11)
+	}
+
+	t1.Mul(&t1, &t11)
+
+	for range 14 {
+		t11.Square(&t11)
+	}
+
+	t1.Mul(&t1, &t11)
+
+	for range 4 {
+		t11.Square(&t11)
+	}
+
+	t11.Mul(&t7, &t11)
+
+	for range 2 {
+		t11.Square(&t11)
+	}
+
+	t7.Mul(&t7, &t11)
+
+	for range 7 {
+		t11.Square(&t11)
+	}
+
+	t8.Mul(&t8, &t11)
+
+	t11.Mul(&t11, &t8)
+
+	t1.Mul(&t1, &t11)
+
+	for range 11 {
+		t11.Square(&t11)
+	}
+
+	t4.Mul(&t4, &t11)
+
+	for range 3 {
+		t11.Square(&t11)
+	}
+
+	t10.Mul(&t10, &t11)
+
+	t10.Square(&t10)
+
+	t4.Mul(&t4, &t10)
+
+	t10.Square(&t10)
+
+	t10.Mul(z, &t10)
+
+	z.Mul(&t7, &t10)
+
+	t10.Mul(&t10, z)
+
+	for range 6 {
+		t10.Square(&t10)
+	}
+
+	t9.Mul(&t9, &t10)
+
+	t9.Square(&t9)
+
+	t8.Mul(&t8, &t9)
+
+	t8.Square(&t8)
+
+	t7.Mul(&t7, &t8)
+
+	t5.Mul(&t5, &t7)
+
+	t6.Mul(&t6, &t7)
+
+	t6.Mul(&t5, &t6)
+
+	t4.Mul(&t4, &t6)
+
+	t1.Mul(&t1, &t4)
+
+	t3.Mul(&t3, &t1)
+
+	t5.Mul(&t5, &t6)
+
+	t4.Mul(&t4, &t5)
+
+	t4.Square(&t4)
+
+	t3.Mul(&t3, &t4)
 
 	t3.Square(&t3)
 
-	t3.Mul(&x, &t3)
+	z.Mul(z, &t3)
 
-	for range 8 {
-		t3.Square(&t3)
-	}
+	t3.Square(z)
 
-	t2.Mul(&t2, &t3)
+	t1.Mul(&t1, &t3)
 
-	for range 6 {
+	t2.Mul(&t2, &t1)
+
+	for range 2 {
 		t2.Square(&t2)
 	}
 
 	t1.Mul(&t1, &t2)
 
-	for range 9 {
-		t1.Square(&t1)
-	}
-
-	t1.Mul(z, &t1)
-
-	for range 9 {
-		t1.Square(&t1)
-	}
-
-	t1.Mul(z, &t1)
-
-	for range 5 {
-		t1.Square(&t1)
-	}
-
 	t0.Mul(&t0, &t1)
 
-	for range 3 {
-		t0.Square(&t0)
-	}
+	z.Mul(z, &t1)
 
-	t0.Mul(&x, &t0)
-
-	for range 7 {
-		t0.Square(&t0)
-	}
+	t0.Square(&t0)
 
 	z.Mul(z, &t0)
 
