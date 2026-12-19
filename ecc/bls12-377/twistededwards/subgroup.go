@@ -5,7 +5,21 @@
 
 package twistededwards
 
-import "github.com/consensys/gnark-crypto/ecc/bls12-377/fr"
+import (
+	"github.com/consensys/gnark-crypto/ecc/bls12-377/fr"
+	"github.com/consensys/gnark-crypto/internal/residue"
+)
+
+// quarticPrime is a primary prime of Z[i] above the field modulus; the
+// subgroup test reads quartic residue symbols off a binary GCD with it.
+var quarticPrime = residue.QuarticPrime{
+	Re:      residue.Word{Lo: 0x8508c00000000001, Hi: 0},
+	Im:      residue.Word{Lo: 0xa11800000000000, Hi: 4981570305181876225},
+	RecipRe: []uint64{0x2030ba8ee9c06423, 0x7},
+	RecipIm: []uint64{0x7f72ed32af90181e, 0xb3f7aa969fd37160, 0x3},
+	NegRe:   false,
+	NegIm:   false,
+}
 
 // weierstrassPointAffine stores coordinates on the short-Weierstrass model
 // birationally equivalent to this Edwards curve. It is deliberately distinct
@@ -102,177 +116,46 @@ func weierstrassTangentSlope(lambda *fr.Element, p *weierstrassPointAffine) {
 	lambda.Mul(&num, &den)
 }
 
-func evaluateTangentLine(line, xR, yR *fr.Element, t *weierstrassPointAffine, lambda *fr.Element) {
-	line.Sub(yR, &t.Y)
+// scaledWeierstrassPoint holds the image of an Edwards point on the working
+// short-Weierstrass model in coordinates scaled by e = x(1-y):
+// X = Xs/e², Y = Ys/e³. It saves the inversion of the affine map.
+type scaledWeierstrassPoint struct {
+	Xs, Ys, E, E2, E3 fr.Element
+}
+
+// mapEdwardsToScaledWeierstrass requires p.X ≠ 0; the curve equation then
+// gives 1-y ≠ 0 as well, so e ≠ 0.
+func mapEdwardsToScaledWeierstrass(p *PointAffine, out *scaledWeierstrassPoint) {
+	var one, oneMinusY, onePlusY, u fr.Element
+	one.SetOne()
+	oneMinusY.Sub(&one, &p.Y)
+	onePlusY.Add(&one, &p.Y)
+	out.E.Mul(&p.X, &oneMinusY)
+	out.E2.Square(&out.E)
+	out.E3.Mul(&out.E2, &out.E)
+	// Montgomery u = (a-d)(1+y)/(1-y) and w = 2/x, scaled by e² and e.
+	u.Mul(&subgroupData.edwardsAMinusD, &onePlusY).Mul(&u, &p.X).Mul(&u, &out.E)
+	out.Xs.Mul(&subgroupData.weierstrassXShift, &out.E2).Add(&out.Xs, &u)
+	out.Ys.Double(&oneMinusY).Mul(&out.Ys, &u)
+}
+
+// evaluateScaledTangentLine returns e³·ℓ_t(q) for the tangent ℓ_t at t.
+func evaluateScaledTangentLine(line *fr.Element, q *scaledWeierstrassPoint, t *weierstrassPointAffine, lambda *fr.Element) {
 	var tmp fr.Element
-	tmp.Sub(xR, &t.X).Mul(&tmp, lambda)
-	line.Sub(line, &tmp)
+	tmp.Mul(&t.X, &q.E2).Sub(&q.Xs, &tmp).Mul(&tmp, lambda).Mul(&tmp, &q.E)
+	line.Mul(&t.Y, &q.E3).Add(line, &tmp).Sub(&q.Ys, line)
 }
 
-func mapPointToWeierstrass(p *PointAffine, out *weierstrassPointAffine) bool {
-	if p.X.IsZero() {
-		return false
-	}
-	mapEdwardsToWeierstrass(p, out)
-	return true
-}
-func expByQuarticExp(z *fr.Element, x fr.Element) *fr.Element {
-	// addition chain:
-	//
-	//	_10000 = 1 << 4
-	//	i12    = _10000 << 7 + _10000
-	//	i19    = i12 << 5 + i12 + 1
-	//	i21    = 2*i19 + 1
-	//	i23    = i21 << 2
-	//	i24    = i23 + i21
-	//	i31    = (i24 << 3 + i23) << 3
-	//	i40    = i31 << 7 + i31 + i21
-	//	i89    = (2*i40 + i40) << 46 + i23
-	//	i90    = 2*i89
-	//	i91    = i90 + i89
-	//	i101   = (i90 << 4 + i89) << 5
-	//	i102   = i101 + i91
-	//	i157   = (i101 << 7 + i102) << 46 + i24
-	//	i158   = 2*i157
-	//	i159   = i158 + i157
-	//	i169   = (i158 << 4 + i157) << 5
-	//	i170   = i169 + i159
-	//	i224   = 2*((i169 << 7 + i170) << 44 + i19)
-	//	return   (i224 + 1) << 45
-	//
-	// Operations: 249 squares 21 multiplies
-	var t0, t1, t2, t3, t4 fr.Element
-
-	z.Square(&x)
-	for s := 1; s < 4; s++ {
-		z.Square(z)
-	}
-
-	t0.Square(z)
-	for s := 1; s < 7; s++ {
-		t0.Square(&t0)
-	}
-
-	z.Mul(z, &t0)
-
-	t0.Square(z)
-	for s := 1; s < 5; s++ {
-		t0.Square(&t0)
-	}
-
-	z.Mul(z, &t0)
-
-	z.Mul(&x, z)
-
-	t0.Square(z)
-
-	t2.Mul(&x, &t0)
-
-	t1.Square(&t2)
-	for s := 1; s < 2; s++ {
-		t1.Square(&t1)
-	}
-
-	t0.Mul(&t2, &t1)
-
-	t3.Square(&t0)
-	for s := 1; s < 3; s++ {
-		t3.Square(&t3)
-	}
-
-	t3.Mul(&t1, &t3)
-
-	for range 3 {
-		t3.Square(&t3)
-	}
-
-	t4.Square(&t3)
-	for s := 1; s < 7; s++ {
-		t4.Square(&t4)
-	}
-
-	t3.Mul(&t3, &t4)
-
-	t2.Mul(&t2, &t3)
-
-	t3.Square(&t2)
-
-	t2.Mul(&t2, &t3)
-
-	for range 46 {
-		t2.Square(&t2)
-	}
-
-	t2.Mul(&t1, &t2)
-
-	t3.Square(&t2)
-
-	t1.Mul(&t2, &t3)
-
-	for range 4 {
-		t3.Square(&t3)
-	}
-
-	t2.Mul(&t2, &t3)
-
-	for range 5 {
-		t2.Square(&t2)
-	}
-
-	t1.Mul(&t1, &t2)
-
-	for range 7 {
-		t2.Square(&t2)
-	}
-
-	t1.Mul(&t1, &t2)
-
-	for range 46 {
-		t1.Square(&t1)
-	}
-
-	t1.Mul(&t0, &t1)
-
-	t2.Square(&t1)
-
-	t0.Mul(&t1, &t2)
-
-	for range 4 {
-		t2.Square(&t2)
-	}
-
-	t1.Mul(&t1, &t2)
-
-	for range 5 {
-		t1.Square(&t1)
-	}
-
-	t0.Mul(&t0, &t1)
-
-	for range 7 {
-		t1.Square(&t1)
-	}
-
-	t0.Mul(&t0, &t1)
-
-	for range 44 {
-		t0.Square(&t0)
-	}
-
-	z.Mul(z, &t0)
-
-	z.Square(z)
-
-	z.Mul(&x, z)
-
-	for range 45 {
-		z.Square(z)
-	}
-
-	return z
+// evaluateScaledVerticalLine returns e²·(X_q - X_t).
+func evaluateScaledVerticalLine(v *fr.Element, q *scaledWeierstrassPoint, t *weierstrassPointAffine) {
+	v.Mul(&t.X, &q.E2).Sub(&q.Xs, v)
 }
 
 // IsInSubGroup checks if a point is in the prime subgroup.
+//
+// It evaluates the Miller function of the divide-and-pair test and decides
+// whether the value is a fourth power with a variable-time Euclidean
+// residue symbol: the running time depends on the point.
 func (p *PointAffine) IsInSubGroup() bool {
 	if !p.IsOnCurve() {
 		return false
@@ -280,19 +163,26 @@ func (p *PointAffine) IsInSubGroup() bool {
 	if p.IsZero() {
 		return true
 	}
+	if p.X.IsZero() {
+		// (0,-1) has order 2.
+		return false
+	}
 
 	subgroupInitOnce.Do(initCofactorSubgroupParams)
 
-	var r weierstrassPointAffine
-	if !mapPointToWeierstrass(p, &r) {
-		return false
-	}
-	var l1, v1, z, check, tmp fr.Element
-	evaluateTangentLine(&l1, &r.X, &r.Y, &subgroupData.torsionPoint4, &subgroupData.tangentSlopeAtT4)
-	v1.Sub(&r.X, &subgroupData.torsionPoint2.X)
+	var q scaledWeierstrassPoint
+	mapEdwardsToScaledWeierstrass(p, &q)
+
+	// The scaling factors of the line values multiply the product below by
+	// a fourth power, which leaves its residue symbol unchanged.
+	var l1, v1, z, tmp fr.Element
+	evaluateScaledTangentLine(&l1, &q, &subgroupData.torsionPoint4, &subgroupData.tangentSlopeAtT4)
+	evaluateScaledVerticalLine(&v1, &q, &subgroupData.torsionPoint2)
 	z.Square(&l1)
 	tmp.Square(&v1).Mul(&tmp, &v1)
 	z.Mul(&z, &tmp)
-	expByQuarticExp(&check, z)
-	return check.IsOne()
+	if z.IsZero() {
+		return false
+	}
+	return quarticPrime.Symbol(z[:]) == 0
 }

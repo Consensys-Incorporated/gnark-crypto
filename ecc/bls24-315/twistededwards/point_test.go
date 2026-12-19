@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/consensys/gnark-crypto/ecc/bls24-315/fr"
+	"github.com/consensys/gnark-crypto/internal/residue"
 	"github.com/leanovate/gopter"
 	"github.com/leanovate/gopter/prop"
 )
@@ -990,6 +991,123 @@ func TestIsInSubGroup(t *testing.T) {
 	properties.TestingRun(t, gopter.ConsoleReporter(false))
 }
 
+// testResidueInputs returns field elements exercising the residue symbols:
+// ±1, the roots of unity, the powers of two and random elements. Raw limb
+// patterns are tested separately since they are not reduced.
+func testResidueInputs(roots []fr.Element) []fr.Element {
+	var inputs []fr.Element
+	var x fr.Element
+	inputs = append(inputs, roots...)
+	x.SetOne().Neg(&x)
+	inputs = append(inputs, x)
+	var pow big.Int
+	for k := range uint(fr.Bits) {
+		x.SetBigInt(pow.Lsh(big.NewInt(1), k))
+		inputs = append(inputs, x)
+		x.Neg(&x)
+		inputs = append(inputs, x)
+	}
+	for range 1000 {
+		x.MustSetRandom()
+		inputs = append(inputs, x)
+	}
+	return inputs
+}
+
+// testWordBigInt returns the signed value of a residue.Word.
+func testWordBigInt(w residue.Word) *big.Int {
+	v := new(big.Int).SetInt64(w.Hi)
+	v.Lsh(v, 64)
+	return v.Add(v, new(big.Int).SetUint64(w.Lo))
+}
+
+// testRootOfUnity returns g^((r-1)/2^k) for the smallest non-residue g: an
+// element of exact order 2^k.
+func testRootOfUnity(k uint) fr.Element {
+	var g fr.Element
+	for n := uint64(2); ; n++ {
+		g.SetUint64(n)
+		if g.Legendre() == -1 {
+			break
+		}
+	}
+	var exp big.Int
+	exp.Sub(fr.Modulus(), big.NewInt(1)).Rsh(&exp, k)
+	return *g.Exp(g, &exp)
+}
+
+func TestOcticSymbol(t *testing.T) {
+	t.Parallel()
+	// The symbol counts powers of the image ζ of ζ8 modulo octicPrime, the
+	// primitive eighth root of unity with Σ π_i ζ^i = 0.
+	var pi [4]fr.Element
+	for i := range pi {
+		pi[i].SetBigInt(testWordBigInt(octicPrime.Pi[i]))
+	}
+	zeta := testRootOfUnity(3)
+	var zeta2, eval fr.Element
+	zeta2.Square(&zeta)
+	for range 4 {
+		eval.Set(&pi[3])
+		for i := 2; i >= 0; i-- {
+			eval.Mul(&eval, &zeta).Add(&eval, &pi[i])
+		}
+		if eval.IsZero() {
+			break
+		}
+		zeta.Mul(&zeta, &zeta2)
+	}
+	if !eval.IsZero() {
+		t.Fatal("octicPrime does not divide the field modulus")
+	}
+	roots := make([]fr.Element, 8)
+	roots[0].SetOne()
+	for j := 1; j < len(roots); j++ {
+		roots[j].Mul(&roots[j-1], &zeta)
+	}
+	var exp big.Int
+	exp.Sub(fr.Modulus(), big.NewInt(1)).Rsh(&exp, 3)
+	check := func(x fr.Element, mustDescend bool) {
+		t.Helper()
+		var want, chain fr.Element
+		want.Exp(x, &exp)
+		if expByOcticExp(&chain, x); !chain.Equal(&want) {
+			t.Fatalf("x=%s: expByOcticExp disagrees with Exp", x.String())
+		}
+		j, ok := octicPrime.Symbol(x[:])
+		if !ok {
+			if mustDescend {
+				t.Fatalf("x=%s: descent gave up", x.String())
+			}
+			return
+		}
+		if j < 0 || j >= 8 || !want.Equal(&roots[j]) {
+			t.Fatalf("x=%s: symbol %d disagrees with Euler's criterion", x.String(), j)
+		}
+	}
+	for _, x := range testResidueInputs(roots) {
+		check(x, true)
+	}
+	// Units of Z[ζ8] need the terminal correction of the descent: mix the
+	// powers of ε = 1 + ζ - ζ³ with the roots of unity.
+	var epsilon, u, unit fr.Element
+	epsilon.SetOne().Add(&epsilon, &zeta).Sub(&epsilon, &roots[3])
+	u.SetOne()
+	for range 16 {
+		for j := range roots {
+			unit.Mul(&u, &roots[j])
+			check(unit, true)
+		}
+		u.Mul(&u, &epsilon)
+	}
+	// Small raw representatives sit far from a multiple of the prime and
+	// make the first quotient exceed the descent's bound; the subgroup test
+	// then falls back to the exponentiation.
+	for k := uint64(1); k <= 64; k++ {
+		check(fr.Element{k}, false)
+	}
+}
+
 func TestMarshal(t *testing.T) {
 	t.Parallel()
 
@@ -1338,31 +1456,64 @@ func BenchmarkIsOnCurve(b *testing.B) {
 }
 func BenchmarkIsInSubGroup(b *testing.B) {
 	params := GetEdwardsCurve()
-	var s big.Int
-	s.SetString("52435875175126190479447705081859658376581184513", 10)
-
-	var point PointAffine
-	point.ScalarMultiplication(&params.Base, &s)
-
-	if !point.IsInSubGroup() {
-		b.Fatal("point should be in subgroup")
+	// Cycle through random subgroup points: the residue symbol is
+	// variable-time and a single point would let the branch predictor learn
+	// its path.
+	points := testRandomSubgroupPoints(256)
+	for i := range points {
+		if !points[i].IsInSubGroup() {
+			b.Fatal("point should be in subgroup")
+		}
 	}
 
 	b.Run("is_in_subgroup", func(b *testing.B) {
 		b.ResetTimer()
-		for range b.N {
-			_ = point.IsInSubGroup()
+		for i := range b.N {
+			_ = points[i%len(points)].IsInSubGroup()
 		}
 	})
 
 	b.Run("mul_by_order", func(b *testing.B) {
 		var check PointAffine
 		b.ResetTimer()
-		for range b.N {
-			check.ScalarMultiplication(&point, &params.Order)
+		for i := range b.N {
+			check.ScalarMultiplication(&points[i%len(points)], &params.Order)
 			if !check.IsZero() {
 				b.Fatal("point should have prime order")
 			}
+		}
+	})
+}
+
+func testRandomSubgroupPoints(n int) []PointAffine {
+	params := GetEdwardsCurve()
+	points := make([]PointAffine, n)
+	var buf [fr.Bytes]byte
+	var s big.Int
+	for i := range points {
+		if _, err := rand.Read(buf[:]); err != nil {
+			panic(err)
+		}
+		s.SetBytes(buf[:]).Mod(&s, &params.Order)
+		points[i].ScalarMultiplication(&params.Base, &s)
+	}
+	return points
+}
+
+func BenchmarkOcticSymbol(b *testing.B) {
+	var inputs [256]fr.Element
+	for i := range inputs {
+		inputs[i].MustSetRandom()
+	}
+	b.Run("descent", func(b *testing.B) {
+		for i := range b.N {
+			_, _ = octicPrime.Symbol(inputs[i%len(inputs)][:])
+		}
+	})
+	b.Run("exp", func(b *testing.B) {
+		var z fr.Element
+		for i := range b.N {
+			expByOcticExp(&z, inputs[i%len(inputs)])
 		}
 	})
 }

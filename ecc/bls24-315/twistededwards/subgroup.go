@@ -5,7 +5,28 @@
 
 package twistededwards
 
-import "github.com/consensys/gnark-crypto/ecc/bls24-315/fr"
+import (
+	"github.com/consensys/gnark-crypto/ecc/bls24-315/fr"
+	"github.com/consensys/gnark-crypto/internal/residue"
+)
+
+// octicPrime is a primary prime of Z[ζ8] above the field modulus; the
+// subgroup test reads octic residue symbols off Joye's descent with it.
+var octicPrime = residue.OcticPrime{
+	Pi: residue.Vector{
+		{Lo: 0x8fb808ff40300001, Hi: 0},
+		{Lo: 0x7047f700bfd00000, Hi: -1},
+		{Lo: 0x8fb808fe80600000, Hi: 0},
+		{Lo: 0xbfd00000, Hi: 0},
+	},
+	Recip: [4][]uint64{
+		{0x44cf63877409b1ec, 0xb9126e9f1b0c701b, 0xc80055769133dba1, 0x1},
+		{0xbf8caa3556dae9c5, 0x9ee2fdb8fdda7118, 0x26098981c},
+		{0x45c0dbccae49ba8, 0x57f56c5818e6e134, 0xc8005578f1cc73be, 0x1},
+		{0x8969b659fab48798, 0x57f56c5c54f77b53, 0xc8005578f1cc73be, 0x1},
+	},
+	Neg: [4]bool{false, true, true, true},
+}
 
 // weierstrassPointAffine stores coordinates on the short-Weierstrass model
 // birationally equivalent to this Edwards curve. It is deliberately distinct
@@ -157,21 +178,6 @@ func weierstrassTangentSlope(lambda *fr.Element, p *weierstrassPointAffine) {
 	num.Add(&num, &subgroupData.weierstrassA)
 	den.Double(&p.Y).Inverse(&den)
 	lambda.Mul(&num, &den)
-}
-
-func evaluateTangentLine(line, xR, yR *fr.Element, t *weierstrassPointAffine, lambda *fr.Element) {
-	line.Sub(yR, &t.Y)
-	var tmp fr.Element
-	tmp.Sub(xR, &t.X).Mul(&tmp, lambda)
-	line.Sub(line, &tmp)
-}
-
-func mapPointToWeierstrass(p *PointAffine, out *weierstrassPointAffine) bool {
-	if p.X.IsZero() {
-		return false
-	}
-	mapEdwardsToWeierstrass(p, out)
-	return true
 }
 func expByOcticExp(z *fr.Element, x fr.Element) *fr.Element {
 	// addition chain:
@@ -461,7 +467,46 @@ func expByOcticExp(z *fr.Element, x fr.Element) *fr.Element {
 	return z
 }
 
+// scaledWeierstrassPoint holds the image of an Edwards point on the working
+// short-Weierstrass model in coordinates scaled by e = x(1-y):
+// X = Xs/e², Y = Ys/e³. It saves the inversion of the affine map.
+type scaledWeierstrassPoint struct {
+	Xs, Ys, E, E2, E3 fr.Element
+}
+
+// mapEdwardsToScaledWeierstrass requires p.X ≠ 0; the curve equation then
+// gives 1-y ≠ 0 as well, so e ≠ 0.
+func mapEdwardsToScaledWeierstrass(p *PointAffine, out *scaledWeierstrassPoint) {
+	var one, oneMinusY, onePlusY, u fr.Element
+	one.SetOne()
+	oneMinusY.Sub(&one, &p.Y)
+	onePlusY.Add(&one, &p.Y)
+	out.E.Mul(&p.X, &oneMinusY)
+	out.E2.Square(&out.E)
+	out.E3.Mul(&out.E2, &out.E)
+	// Montgomery u = (a-d)(1+y)/(1-y) and w = 2/x, scaled by e² and e.
+	u.Mul(&subgroupData.edwardsAMinusD, &onePlusY).Mul(&u, &p.X).Mul(&u, &out.E)
+	out.Xs.Mul(&subgroupData.weierstrassXShift, &out.E2).Add(&out.Xs, &u)
+	out.Ys.Double(&oneMinusY).Mul(&out.Ys, &u)
+}
+
+// evaluateScaledTangentLine returns e³·ℓ_t(q) for the tangent ℓ_t at t.
+func evaluateScaledTangentLine(line *fr.Element, q *scaledWeierstrassPoint, t *weierstrassPointAffine, lambda *fr.Element) {
+	var tmp fr.Element
+	tmp.Mul(&t.X, &q.E2).Sub(&q.Xs, &tmp).Mul(&tmp, lambda).Mul(&tmp, &q.E)
+	line.Mul(&t.Y, &q.E3).Add(line, &tmp).Sub(&q.Ys, line)
+}
+
+// evaluateScaledVerticalLine returns e²·(X_q - X_t).
+func evaluateScaledVerticalLine(v *fr.Element, q *scaledWeierstrassPoint, t *weierstrassPointAffine) {
+	v.Mul(&t.X, &q.E2).Sub(&q.Xs, v)
+}
+
 // IsInSubGroup checks if a point is in the prime subgroup.
+//
+// It evaluates the Miller function of the divide-and-pair test and decides
+// whether the value is an eighth power with a variable-time Euclidean
+// residue symbol: the running time depends on the point.
 func (p *PointAffine) IsInSubGroup() bool {
 	if !p.IsOnCurve() {
 		return false
@@ -469,18 +514,23 @@ func (p *PointAffine) IsInSubGroup() bool {
 	if p.IsZero() {
 		return true
 	}
+	if p.X.IsZero() {
+		// (0,-1) has order 2.
+		return false
+	}
 
 	subgroupInitOnce.Do(initCofactorSubgroupParams)
 
-	var r weierstrassPointAffine
-	if !mapPointToWeierstrass(p, &r) {
-		return false
-	}
-	var l1, l2, v1, v2, z, check, tmp fr.Element
-	evaluateTangentLine(&l1, &r.X, &r.Y, &subgroupData.torsionPoint8, &subgroupData.tangentSlopeAtT8)
-	evaluateTangentLine(&l2, &r.X, &r.Y, &subgroupData.torsionPoint4, &subgroupData.tangentSlopeAtT4)
-	v1.Sub(&r.X, &subgroupData.torsionPoint4.X)
-	v2.Sub(&r.X, &subgroupData.torsionPoint2.X)
+	var q scaledWeierstrassPoint
+	mapEdwardsToScaledWeierstrass(p, &q)
+
+	// The scaling factors of the line values multiply the product below by
+	// an eighth power, which leaves its residue symbol unchanged.
+	var l1, l2, v1, v2, z, tmp fr.Element
+	evaluateScaledTangentLine(&l1, &q, &subgroupData.torsionPoint8, &subgroupData.tangentSlopeAtT8)
+	evaluateScaledTangentLine(&l2, &q, &subgroupData.torsionPoint4, &subgroupData.tangentSlopeAtT4)
+	evaluateScaledVerticalLine(&v1, &q, &subgroupData.torsionPoint4)
+	evaluateScaledVerticalLine(&v2, &q, &subgroupData.torsionPoint2)
 	z.Square(&l1).Square(&z)
 	tmp.Square(&v1).Square(&tmp)
 	z.Mul(&z, &tmp)
@@ -489,8 +539,15 @@ func (p *PointAffine) IsInSubGroup() bool {
 	tmp.Square(&v2)
 	var v2Pow7 fr.Element
 	v2Pow7.Square(&tmp).Mul(&v2Pow7, &tmp).Mul(&v2Pow7, &v2)
-	tmp.Set(&v2Pow7)
-	z.Mul(&z, &tmp)
+	z.Mul(&z, &v2Pow7)
+	if z.IsZero() {
+		return false
+	}
+	if j, ok := octicPrime.Symbol(z[:]); ok {
+		return j == 0
+	}
+	// The descent gave up on a rare operand shape; Euler's criterion decides.
+	var check fr.Element
 	expByOcticExp(&check, z)
 	return check.IsOne()
 }
