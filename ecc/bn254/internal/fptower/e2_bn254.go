@@ -79,13 +79,18 @@ func (z *E2) norm(x *fp.Element) {
 	x.Add(x, &tmp)
 }
 
+// 3/(9+i) = (3/82)(9-i).
+var threeOver82 = func() fp.Element {
+	var t fp.Element
+	t.SetUint64(82).Inverse(&t)
+	fp.MulBy3(&t)
+	return t
+}()
+
 // MulBybTwistCurveCoeff multiplies by 3/(9,1)
 func (z *E2) MulBybTwistCurveCoeff(x *E2) *E2 {
 
-	var res E2
-	res.MulByNonResidueInv(x)
-	z.Double(&res).
-		Add(&res, z)
-
-	return z
+	var t E2
+	t.Conjugate(x).MulByNonResidue(&t).Conjugate(&t)
+	return z.MulByElement(&t, &threeOver82)
 }

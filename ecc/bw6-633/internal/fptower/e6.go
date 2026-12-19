@@ -910,24 +910,22 @@ func (z *E6) nSquareCompressed(n int) {
 
 // MulBy014 multiplication by sparse element (c0,c1,0,0,c4,0)
 func (z *E6) MulBy014(c0, c1, c4 *fp.Element) *E6 {
-
 	var a, b E3
-	var d fp.Element
-
-	a.Set(&z.B0)
-	a.MulBy01(c0, c1)
-
-	b.Set(&z.B1)
-	b.MulBy1(c4)
-	d.Add(c1, c4)
-
-	z.B1.Add(&z.B1, &z.B0)
-	z.B1.MulBy01(c0, &d)
-	z.B1.Sub(&z.B1, &a)
-	z.B1.Sub(&z.B1, &b)
-	z.B0.MulByNonResidue(&b)
-	z.B0.Add(&z.B0, &a)
-
+	var h0, h1, hp, hm fp.Element
+	a = z.B0
+	b.Set(&z.B1).MulBy1(c4)
+	h0.Set(c0).Halve()
+	h1.Set(c1).Halve()
+	hp.Add(&h0, &h1)
+	hm.Sub(&h0, &h1)
+	a.mulBy01Half(&h0, &h1, &hp, &hm)
+	h1.Add(c1, c4).Halve()
+	hp.Add(&h0, &h1)
+	hm.Sub(&h0, &h1)
+	z.B1.Add(&z.B0, &z.B1)
+	z.B1.mulBy01Half(&h0, &h1, &hp, &hm)
+	z.B1.Sub(&z.B1, &a).Sub(&z.B1, &b)
+	z.B0.MulByNonResidue(&b).Add(&z.B0, &a)
 	return z
 }
 
@@ -1020,5 +1018,33 @@ func (z *E6) MulBy01245(x *[5]fp.Element) *E6 {
 	z.B0 = z0
 	z.B1 = z1
 
+	return z
+}
+
+// mulBy01Half multiplies by 2(h0+h1*v) using evaluations at 0, ∞, 1 and -1.
+func (x *E3) mulBy01Half(h0, h1, hp, hm *fp.Element) {
+	var p0, pi, plus, minus, sum fp.Element
+	sum.Add(&x.A0, &x.A2)
+	plus.Add(&sum, &x.A1).Mul(&plus, hp)
+	minus.Sub(&sum, &x.A1).Mul(&minus, hm)
+	p0.Mul(&x.A0, h0).Double(&p0)
+	pi.Mul(&x.A2, h1).Double(&pi)
+	x.A0.MulByNonResidue(&pi).Add(&x.A0, &p0)
+	x.A1.Sub(&plus, &minus).Sub(&x.A1, &pi)
+	x.A2.Add(&plus, &minus).Sub(&x.A2, &p0)
+}
+
+// MulBy01Half multiplies by (2h0,2h1,0,0,1,0).
+func (z *E6) MulBy01Half(h0, h1 *fp.Element) *E6 {
+	var hp, hm fp.Element
+	hp.Add(h0, h1)
+	hm.Sub(h0, h1)
+	var a, b E3
+	a.MulByNonResidue(&z.B0)
+	b.MulByNonResidue(&z.B1).MulByNonResidue(&b)
+	z.B0.mulBy01Half(h0, h1, &hp, &hm)
+	z.B1.mulBy01Half(h0, h1, &hp, &hm)
+	z.B0.Add(&z.B0, &b)
+	z.B1.Add(&z.B1, &a)
 	return z
 }

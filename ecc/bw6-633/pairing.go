@@ -24,6 +24,12 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
+	// Only large products amortize the per-column inversions.
+	if len(P) >= 10 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return FinalExponentiation(&f), nil
+		}
+	}
 	f, err := MillerLoop(P, Q)
 	if err != nil {
 		return GT{}, err
@@ -62,9 +68,16 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 
 	// Easy part
 	// (p^3-1)(p+1)
-	buf.Conjugate(&result)
-	result.Inverse(&result)
-	buf.Mul(&buf, &result)
+	// For f=a+bw, conjugate(f)/f = (a²+vb²-2abw)/(a²-vb²).
+	var aa, bb, vbb, inv fptower.E3
+	aa.Square(&result.B0)
+	bb.Square(&result.B1)
+	vbb.MulByNonResidue(&bb)
+	inv.Sub(&aa, &vbb).Inverse(&inv)
+	buf.B0.Add(&aa, &vbb).Mul(&buf.B0, &inv)
+	cross := &buf.B1
+	cross.Add(&result.B0, &result.B1).Square(cross)
+	cross.Sub(&aa, cross).Add(cross, &bb).Mul(cross, &inv)
 	result.Frobenius(&buf).
 		Mul(&result, &buf)
 
@@ -85,9 +98,6 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	t.Conjugate(&mp)
 	b.ExptPlus1(&a).
 		Mul(&b, &t)
-	t.CyclotomicSquare(&a).
-		Mul(&t, &a)
-	a.Conjugate(&t)
 	c.ExptMinus1Div3(&b)
 	d.ExptMinus1(&c)
 	d.ExptSquarePlus1(&d)
@@ -108,14 +118,114 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 	i.Expc1(&f).
 		Mul(&i, &e)
 	// c2 = (ht^2+3*hy^2)/4 = 13
-	t.CyclotomicSquare(&i).
-		Mul(&t, &i).
+	// Combine i³/a³ before cubing, saving one square and one product.
+	a.Conjugate(&a)
+	i.Mul(&i, &a)
+	t.CyclotomicCube(&i).
 		Mul(&t, &b)
 	i.Expc2(&h).
 		Mul(&i, &t)
-	result.Mul(&a, &i)
+	return i
+}
 
-	return result
+// millerLoopAffine shares one inversion per slope column. Its normalized
+// representative is only interchangeable with MillerLoop after reduction.
+func millerLoopAffine(P []G1Affine, Q []G2Affine) (GT, bool) {
+	n := len(P)
+	y := make([]fp.Element, n)
+	for k := range P {
+		if P[k].IsInfinity() || Q[k].IsInfinity() {
+			return GT{}, false
+		}
+		y[k].Double(&P[k].Y)
+	}
+	y = fp.BatchInvert(y)
+	x := make([]fp.Element, n)
+	for k := range P {
+		x[k].Mul(&P[k].X, &y[k]).Neg(&x[k])
+	}
+	image := make([]G2Affine, n)
+	for k := range Q {
+		image[k].X.Mul(&Q[k].X, &thirdRootOneG2)
+		image[k].Y.Neg(&Q[k].Y)
+	}
+	r := append([]G2Affine(nil), Q...)
+	den := make([]fp.Element, n)
+	prefix := make([]fp.Element, n)
+	var f GT
+	f.SetOne()
+	// A nil addend denotes doubling. A zero denominator requires the projective path.
+	step := func(addend []G2Affine, subtract bool) bool {
+		var acc fp.Element
+		acc.SetOne()
+		for k := range r {
+			if addend == nil {
+				den[k].Double(&r[k].Y)
+			} else {
+				den[k].Sub(&r[k].X, &addend[k].X)
+			}
+			prefix[k] = acc
+			acc.Mul(&acc, &den[k])
+		}
+		if acc.IsZero() {
+			return false
+		}
+		acc.Inverse(&acc)
+		for k := n - 1; k >= 0; k-- {
+			var inv, slope, intercept, next, c0, c1 fp.Element
+			inv.Mul(&acc, &prefix[k])
+			acc.Mul(&acc, &den[k])
+			p := &r[k]
+			q := p
+			if addend == nil {
+				next.Square(&p.X)
+				slope.Double(&next).Add(&slope, &next)
+			} else {
+				q = &addend[k]
+				if subtract {
+					slope.Add(&p.Y, &q.Y)
+				} else {
+					slope.Sub(&p.Y, &q.Y)
+				}
+			}
+			slope.Mul(&slope, &inv)
+			intercept.Mul(&slope, &p.X).Sub(&intercept, &p.Y)
+			next.Square(&slope).Sub(&next, &p.X).Sub(&next, &q.X)
+			p.X = next
+			p.Y.Mul(&next, &slope).Sub(&intercept, &p.Y)
+			c0.Mul(&slope, &x[k])
+			c1.Mul(&intercept, &y[k])
+			f.MulBy01Half(&c1, &c0)
+		}
+		return true
+	}
+	for i := len(LoopCounter) - 2; i >= 0; i-- {
+		f.Square(&f)
+		if !step(nil, false) {
+			return GT{}, false
+		}
+		// The subgroup relation closes with a vertical line. Its evaluation is
+		// in the proper subfield, so the reduced product needs only the tangent.
+		if i == 0 {
+			for k := range r {
+				var neg fp.Element
+				neg.Neg(&Q[k].Y)
+				if !r[k].X.Equal(&Q[k].X) || !r[k].Y.Equal(&neg) {
+					return GT{}, false
+				}
+			}
+			break
+		}
+		if d := LoopCounter1[i]; d != 0 && !step(Q, d < 0) {
+			return GT{}, false
+		}
+		if d := LoopCounter[i]; d != 0 && !step(image, d < 0) {
+			return GT{}, false
+		}
+	}
+
+	f.Conjugate(&f)
+	return f, true
 }
 
 // MillerLoop computes the multi-Miller loop
@@ -781,26 +891,12 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		return GT{}, errors.New("invalid inputs sizes")
 	}
 
-	// no need to filter infinity points:
-	// 		1. if Pᵢ=(0,0) then -x/y=1/y=0 by gnark-crypto convention and so
-	// 		lines R0 and R1 are 0. It happens that result will stay, through
-	// 		the Miller loop, in 𝔽p⁶ because MulBy01(0,0,1),
-	// 		Mul01By01(0,0,1,0,0,1) and MulBy01245 set result.C0 to 0. At the
-	// 		end result will be in a proper subgroup of Fp¹² so it be reduced to
-	// 		1 in FinalExponentiation.
-	//
-	//      and/or
-	//
-	// 		2. if Qᵢ=(0,0) then PrecomputeLines(Qᵢ) will return lines R0 and R1
-	// 		that are 0 because of gnark-convention (*/0==0) in doubleStep and
-	// 		addStep. Similarly to Pᵢ=(0,0) it happens that result be 1
-	// 		after the FinalExponentiation.
-
-	// precomputations
+	// Infinity contributes a proper subfield factor killed by the final exponentiation.
+	// Absorb the interpolation factor 1/2 once per G1 point.
 	yInv := make([]fp.Element, n)
 	xNegOverY := make([]fp.Element, n)
 	for k := range n {
-		yInv[k].Set(&P[k].Y)
+		yInv[k].Double(&P[k].Y)
 	}
 	yInv = fp.BatchInvert(yInv)
 	for k := range n {
@@ -810,54 +906,29 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 
 	// f_{a0+λ*a1,Q}(P)
 	var result GT
+	const top = len(LoopCounter) - 2
 	result.SetOne()
-	var prodLines [5]fp.Element
-
-	for i := len(LoopCounter) - 2; i >= 0; i-- {
+	for i := top; i >= 0; i-- {
 		result.Square(&result)
-
-		j := LoopCounter[i]*3 + LoopCounter1[i]
 		for k := range n {
-			lines[k][0][i].R1.
-				Mul(
-					&lines[k][0][i].R1,
-					&yInv[k],
-				)
-			lines[k][0][i].R0.
-				Mul(&lines[k][0][i].R0,
-					&xNegOverY[k],
-				)
-			if j == 0 {
-				result.MulBy01(
-					&lines[k][0][i].R1,
-					&lines[k][0][i].R0,
-				)
+			var c0, c1 fp.Element
+			l := &lines[k][0][i]
+			c0.Mul(&l.R1, &yInv[k])
+			c1.Mul(&l.R0, &xNegOverY[k])
+			result.MulBy01Half(&c0, &c1)
 
-			} else {
-				lines[k][1][i].R1.
-					Mul(
-						&lines[k][1][i].R1,
-						&yInv[k],
-					)
-				lines[k][1][i].R0.
-					Mul(
-						&lines[k][1][i].R0,
-						&xNegOverY[k],
-					)
-				prodLines = fptower.Mul01By01(
-					&lines[k][0][i].R1, &lines[k][0][i].R0,
-					&lines[k][1][i].R1, &lines[k][1][i].R0,
-				)
-				result.MulBy01245(&prodLines)
+			if LoopCounter[i] != 0 || LoopCounter1[i] != 0 {
+				var c0, c1 fp.Element
+				l := &lines[k][1][i]
+				c0.Mul(&l.R1, &yInv[k])
+				c1.Mul(&l.R0, &xNegOverY[k])
+				result.MulBy01Half(&c0, &c1)
 			}
 		}
 	}
 
-	// negative x₀
 	result.Conjugate(&result)
-
 	return result, nil
-
 }
 
 func (p *G2Affine) doubleStep(evaluations *LineEvaluationAff) {

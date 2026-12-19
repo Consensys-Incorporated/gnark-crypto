@@ -3,13 +3,14 @@
 
 package fptower
 
+import "github.com/consensys/gnark-crypto/ecc/bw6-633/fp"
+
 // Expc1 set z to z^c1 in E6 and return z
 // ht, hy = -7, -1
 // c1 = (ht-hy)/2 = -3
 func (z *E6) Expc1(x *E6) *E6 {
 	var result E6
-	result.CyclotomicSquare(x)
-	result.Mul(x, &result)
+	result.CyclotomicCube(x)
 	z.Conjugate(&result)
 
 	return z
@@ -20,8 +21,7 @@ func (z *E6) Expc1(x *E6) *E6 {
 // c2 = (ht**2+3*hy**2)/4 = 13
 func (z *E6) Expc2(x *E6) *E6 {
 	var result E6
-	result.CyclotomicSquare(x)
-	result.Mul(x, &result)
+	result.CyclotomicCube(x)
 	result.nSquare(2)
 	result.Mul(x, &result)
 	z.Set(&result)
@@ -156,5 +156,20 @@ func (z *E6) ExptMinus1Div3(x *E6) *E6 {
 	result.nSquare(20)
 	z.Set(&result)
 
+	return z
+}
+
+// CyclotomicCube cubes a unitary element A+Bw using A²-vB²=1.
+// Its coefficients are A(4A²-3) and B(4A²-1).
+func (z *E6) CyclotomicCube(x *E6) *E6 {
+	var t E3
+	var one fp.Element
+	one.SetOne()
+	t.Square(&x.B0).Double(&t).Double(&t)
+	t.A0.Sub(&t.A0, &one)
+	z.B1.Mul(&x.B1, &t)
+	one.Double(&one)
+	t.A0.Sub(&t.A0, &one)
+	z.B0.Mul(&x.B0, &t)
 	return z
 }
