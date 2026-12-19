@@ -10,7 +10,8 @@
 * BLS24-317 (KZG-oriented curve)
 * STARK (STARK curve for ECDSA)
 * SECP256K1 (Bitcoin, Ethereum)
-* SECP256R1 (NIST)
+* SECP256R1 (NIST P-256)
+* SECP384R1 (NIST P-384)
 
 ### Twisted edwards curves
 

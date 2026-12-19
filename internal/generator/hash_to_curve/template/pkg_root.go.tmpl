@@ -8,7 +8,7 @@
 {{if $IsG1}}{{$CurveIndex = "1"}}{{end}}
 
 import (
-    {{ if eq $.MappingAlgorithm "SSWU"}}
+    {{ if and (eq $.MappingAlgorithm "SSWU") (ne .Name "secp384r1")}}
     "math/big"
     {{- end }}
     {{ if .SarkarEnabled }}

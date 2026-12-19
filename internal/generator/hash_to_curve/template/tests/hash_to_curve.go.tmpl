@@ -31,7 +31,7 @@ import (
 
 func TestHashToFp{{$CurveTitle}}(t *testing.T) {
 	for _, c := range encodeTo{{$CurveTitle}}Vector.cases {
-		elems, err := fp.Hash([]byte(c.msg), encodeTo{{$CurveTitle}}Vector.dst, {{$TowerDegree}})
+		elems, err := {{if eq .Name "secp384r1"}}hashToField{{else}}fp.Hash{{end}}([]byte(c.msg), encodeTo{{$CurveTitle}}Vector.dst, {{$TowerDegree}})
 		if err != nil {
 			t.Error(err)
 		}
@@ -39,7 +39,7 @@ func TestHashToFp{{$CurveTitle}}(t *testing.T) {
 	}
 
 	for _, c := range hashTo{{$CurveTitle}}Vector.cases {
-		elems, err := fp.Hash([]byte(c.msg), hashTo{{$CurveTitle}}Vector.dst, 2 * {{$TowerDegree}})
+		elems, err := {{if eq .Name "secp384r1"}}hashToField{{else}}fp.Hash{{end}}([]byte(c.msg), hashTo{{$CurveTitle}}Vector.dst, 2 * {{$TowerDegree}})
 		if err != nil {
 			t.Error(err)
 		}
@@ -310,7 +310,7 @@ var hashTo{{$CurveTitle}}Vector hashTestVector
 func TestHashTo{{$CurveTitle}}Isogeny(t *testing.T) {
 	dst := []byte("HashTo{{$CurveTitle}} isogeny regression")
 	for _, msg := range [][]byte{nil, []byte("abc"), make([]byte, 512)} {
-		u, err := fp.Hash(msg, dst, 2 * {{$TowerDegree}})
+		u, err := {{if eq .Name "secp384r1"}}hashToField{{else}}fp.Hash{{end}}(msg, dst, 2 * {{$TowerDegree}})
 		if err != nil {
 			t.Fatal(err)
 		}

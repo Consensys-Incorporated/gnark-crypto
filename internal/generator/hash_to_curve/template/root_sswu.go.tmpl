@@ -16,7 +16,13 @@
 //
 // See: https://www.rfc-editor.org/rfc/rfc9380.html#name-simplified-swu-method
 {{end}}func {{if .RFC9380}}mapToCurveRFC9380{{else}}MapToCurve{{$CurveIndex}}{{end}}(u *{{$CoordType}}) {{$AffineType}} {
-	sswuIsoCurveCoeffA, sswuIsoCurveCoeffB := hash_to_curve.{{$CurveTitle}}SSWUIsogenyCurveCoefficients()
+	{{if eq .Name "secp384r1"}}q:=mapToCurveJacobian(u)
+ var p G1Affine
+ p.FromJacobian(&q)
+ return p
+}
+func mapToCurveJacobian(u *fp.Element) G1Jac {
+{{end}}sswuIsoCurveCoeffA, sswuIsoCurveCoeffB := hash_to_curve.{{$CurveTitle}}SSWUIsogenyCurveCoefficients()
 
 	var tv1 {{$CoordType}}
 	tv1.Square(u)   // 1.  tv1 = u²
@@ -78,9 +84,16 @@
     // 23.  e1 = sgn0(u) == sgn0(y)
     // 24.   y = CMOV(-y, y, e1)
 
-    x.Div(&x, &tv4) // 25.   x = x / tv4
+    {{if eq .Name "secp384r1"}}
+    // The map gives (x/tv4,y). Lift directly to Jacobian coordinates.
+    x.Mul(&x,&tv4)
+    var den3 fp.Element
+    den3.Square(&tv4).Mul(&den3,&tv4)
+    y.Mul(&y,&den3)
+    return G1Jac{x,y,tv4}
+    {{else}}x.Div(&x, &tv4) // 25.   x = x / tv4
 
-	return {{$AffineType}}{x, y}
+	return {{$AffineType}}{x, y}{{end}}
 }
 {{if $isogenyNeeded}}
 // addOnE{{$CurveIndex}}Prime adds points before applying the isogeny (RFC 9380 §6.6.3).
