@@ -253,3 +253,23 @@ func TestLagrangeCache(t *testing.T) {
 		assert.Equal(t, b, LagrangeBasisOnRange(uint8(i))) // second call must yield the same result
 	}
 }
+
+func TestPolynomialAddEmpty(t *testing.T) {
+	var one fr.Element
+	one.SetOne()
+
+	p1 := Polynomial{one}
+	var empty Polynomial
+
+	var g Polynomial
+	g.Add(p1, empty)
+	if !g.Equal(p1) {
+		t.Fatalf("expected %v, got %v", p1, g)
+	}
+
+	var z Polynomial
+	z.Add(empty, empty)
+	if len(z) != 0 {
+		t.Fatalf("expected empty polynomial, got length %d", len(z))
+	}
+}

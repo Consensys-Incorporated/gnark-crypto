@@ -95,14 +95,14 @@ func (p *Polynomial) Add(p1, p2 Polynomial) *Polynomial {
 		bigger, smaller = smaller, bigger
 	}
 
-	if len(*p) == len(bigger) && (&(*p)[0] == &bigger[0]) {
+	if len(bigger) > 0 && len(*p) == len(bigger) && (&(*p)[0] == &bigger[0]) {
 		for i := range len(smaller) {
 			(*p)[i].Add(&(*p)[i], &smaller[i])
 		}
 		return p
 	}
 
-	if len(*p) == len(smaller) && (&(*p)[0] == &smaller[0]) {
+	if len(smaller) > 0 && len(*p) == len(smaller) && (&(*p)[0] == &smaller[0]) {
 		for i := range len(smaller) {
 			(*p)[i].Add(&(*p)[i], &bigger[i])
 		}
