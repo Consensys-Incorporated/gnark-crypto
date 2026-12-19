@@ -199,6 +199,26 @@ func TestPolynomialAddE6(t *testing.T) {
 	}
 }
 
+func TestPolynomialAddEmptyE6(t *testing.T) {
+	var one extensions.E6
+	one.SetOne()
+
+	p1 := PolynomialE6{one}
+	var empty PolynomialE6
+
+	var g PolynomialE6
+	g.Add(p1, empty)
+	if !g.Equal(p1) {
+		t.Fatalf("expected %v, got %v", p1, g)
+	}
+
+	var z PolynomialE6
+	z.Add(empty, empty)
+	if len(z) != 0 {
+		t.Fatalf("expected empty polynomial, got length %d", len(z))
+	}
+}
+
 func TestPrecomputeLagrangeE6(t *testing.T) {
 
 	testForDomainSize := func(domainSize uint8) bool {
