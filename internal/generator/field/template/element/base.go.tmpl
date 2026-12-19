@@ -426,6 +426,7 @@ func (z *{{.ElementName}}) fromMont() *{{.ElementName}} {
 	return z
 }
 
+{{- if not .UseP256Arithmetic}}
 // Add z = x + y (mod q)
 func (z *{{.ElementName}}) Add( x, y *{{.ElementName}}) *{{.ElementName}} {
 	{{- if eq .NbWords 1}}
@@ -562,6 +563,8 @@ func (z *{{.ElementName}}) Sub( x, y *{{.ElementName}}) *{{.ElementName}} {
 	{{- end}}
 }
 
+
+{{- end}}
 
 // Neg z = q - x
 func (z *{{.ElementName}}) Neg( x *{{.ElementName}}) *{{.ElementName}} {

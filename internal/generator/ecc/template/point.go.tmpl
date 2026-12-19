@@ -100,7 +100,10 @@ func (p *{{ $TAffine }}) ScalarMultiplication(a *{{ $TAffine }}, s *big.Int) *{{
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the affine point generating the prime subgroup.
 func (p *{{ $TAffine }}) ScalarMultiplicationBase(s *big.Int) *{{ $TAffine }} {
-	{{- if .GLV}}
+	{{- if eq .Name "secp256r1"}}
+        r := p256MulGenerator(s)
+        return p.fromP256Projective(&r)
+    {{- else if .GLV}}
 		if s.BitLen() >= {{ .PointName }}ScalarMulChoose {
 			{{- if and (eq .PointName "g2") (or (eq .Name "bn254") (eq .Name "bls12-381") (eq .Name "bls12-377"))}}
             var _p {{ $TJacobian }}
@@ -782,7 +785,10 @@ func (p *{{ $TJacobian }}) ScalarMultiplication(q *{{ $TJacobian }}, s *big.Int)
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the prime subgroup generator.
 func (p *{{ $TJacobian  }}) ScalarMultiplicationBase(s *big.Int) *{{ $TJacobian  }} {
-    {{- if .GLV}}
+    {{- if eq .Name "secp256r1"}}
+        r := p256MulGenerator(s)
+        return p.fromP256Projective(&r)
+    {{- else if .GLV}}
 		if s.BitLen() >= {{ .PointName }}ScalarMulChoose {
 			{{- if and (eq .PointName "g2") (or (eq .Name "bn254") (eq .Name "bls12-381") (eq .Name "bls12-377"))}}
 			return p.mulGLS(&{{ toLower .PointName }}Gen, s)

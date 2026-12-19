@@ -58,7 +58,8 @@ func (p *G1Affine) ScalarMultiplication(a *G1Affine, s *big.Int) *G1Affine {
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the affine point generating the prime subgroup.
 func (p *G1Affine) ScalarMultiplicationBase(s *big.Int) *G1Affine {
-	return p.mulWindowed(&g1GenAff, s)
+	r := p256MulGenerator(s)
+	return p.fromP256Projective(&r)
 }
 
 // Add adds two points in affine coordinates.
@@ -524,7 +525,8 @@ func (p *G1Jac) ScalarMultiplication(q *G1Jac, s *big.Int) *G1Jac {
 // ScalarMultiplicationBase computes and returns p = [s]g
 // where g is the prime subgroup generator.
 func (p *G1Jac) ScalarMultiplicationBase(s *big.Int) *G1Jac {
-	return p.mulWindowed(&g1Gen, s)
+	r := p256MulGenerator(s)
+	return p.fromP256Projective(&r)
 
 }
 
