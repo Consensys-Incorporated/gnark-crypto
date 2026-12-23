@@ -70,29 +70,67 @@ func (dec *Decoder) Decode(v any) (err error) {
 		if sliceLen, err = dec.readUint32(); err != nil {
 			return
 		}
-		*t = make([][]uint64, sliceLen)
+		var hasLen bool
+		if hasLen, err = dec.checkRemainingLen(sliceLen, 4); err != nil {
+			return
+		}
+		initialCap := 0
+		if hasLen {
+			initialCap = int(sliceLen)
+		}
+		if cap(*t) >= initialCap && *t != nil {
+			*t = (*t)[:0]
+		} else {
+			*t = make([][]uint64, 0, initialCap)
+		}
 
-		for i := range *t {
-			if sliceLen, err = dec.readUint32(); err != nil {
+		for range sliceLen {
+			var innerLen uint32
+			if innerLen, err = dec.readUint32(); err != nil {
 				return
 			}
-			(*t)[i] = make([]uint64, sliceLen)
-			for j := range (*t)[i] {
-				if (*t)[i][j], err = dec.readUint64(); err != nil {
+			var innerHasLen bool
+			if innerHasLen, err = dec.checkRemainingLen(innerLen, 8); err != nil {
+				return
+			}
+			innerCap := 0
+			if innerHasLen {
+				innerCap = int(innerLen)
+			}
+			row := make([]uint64, 0, innerCap)
+			for range innerLen {
+				var v uint64
+				if v, err = dec.readUint64(); err != nil {
 					return
 				}
+				row = append(row, v)
 			}
+			*t = append(*t, row)
 		}
 		return
 	case *[]uint64:
 		if sliceLen, err = dec.readUint32(); err != nil {
 			return
 		}
-		*t = make([]uint64, sliceLen)
-		for i := range *t {
-			if (*t)[i], err = dec.readUint64(); err != nil {
+		var hasLen bool
+		if hasLen, err = dec.checkRemainingLen(sliceLen, 8); err != nil {
+			return
+		}
+		initialCap := 0
+		if hasLen {
+			initialCap = int(sliceLen)
+		}
+		if cap(*t) >= initialCap && *t != nil {
+			*t = (*t)[:0]
+		} else {
+			*t = make([]uint64, 0, initialCap)
+		}
+		for range sliceLen {
+			var v uint64
+			if v, err = dec.readUint64(); err != nil {
 				return
 			}
+			*t = append(*t, v)
 		}
 		return
 	case *fr.Element:
@@ -123,38 +161,70 @@ func (dec *Decoder) Decode(v any) (err error) {
 		if sliceLen, err = dec.readUint32(); err != nil {
 			return
 		}
-		if len(*t) != int(sliceLen) {
-			*t = make([][]fr.Element, sliceLen)
+		var hasLen bool
+		if hasLen, err = dec.checkRemainingLen(sliceLen, 4); err != nil {
+			return
 		}
-		for i := range *t {
-			read64, err = (*fr.Vector)(&(*t)[i]).ReadFrom(dec.r)
+		initialCap := 0
+		if hasLen {
+			initialCap = int(sliceLen)
+		}
+		if cap(*t) >= initialCap && *t != nil {
+			*t = (*t)[:0]
+		} else {
+			*t = make([][]fr.Element, 0, initialCap)
+		}
+		for range sliceLen {
+			var row []fr.Element
+			read64, err = (*fr.Vector)(&row).ReadFrom(dec.r)
 			dec.n += read64
 			if err != nil {
 				return
 			}
+			*t = append(*t, row)
 		}
 		return
 	case *[][][]fr.Element:
 		if sliceLen, err = dec.readUint32(); err != nil {
 			return
 		}
-		if len(*t) != int(sliceLen) {
-			*t = make([][][]fr.Element, sliceLen)
+		var hasLen bool
+		if hasLen, err = dec.checkRemainingLen(sliceLen, 4); err != nil {
+			return
 		}
-		for i := range *t {
-			if sliceLen, err = dec.readUint32(); err != nil {
+		initialCap := 0
+		if hasLen {
+			initialCap = int(sliceLen)
+		}
+		if cap(*t) >= initialCap && *t != nil {
+			*t = (*t)[:0]
+		} else {
+			*t = make([][][]fr.Element, 0, initialCap)
+		}
+		for range sliceLen {
+			var midLen uint32
+			if midLen, err = dec.readUint32(); err != nil {
 				return
 			}
-			if len((*t)[i]) != int(sliceLen) {
-				(*t)[i] = make([][]fr.Element, sliceLen)
+			var midHasLen bool
+			if midHasLen, err = dec.checkRemainingLen(midLen, 4); err != nil {
+				return
 			}
-			for j := range (*t)[i] {
-				read64, err = (*fr.Vector)(&(*t)[i][j]).ReadFrom(dec.r)
+			midCap := 0
+			if midHasLen {
+				midCap = int(midLen)
+			}
+			mid := make([][]fr.Element, 0, midCap)
+			for range midLen {
+				var row []fr.Element
+				read64, err = (*fr.Vector)(&row).ReadFrom(dec.r)
 				dec.n += read64
 				if err != nil {
 					return
 				}
+				mid = append(mid, row)
 			}
+			*t = append(*t, mid)
 		}
 		return
 	case *G1Affine:
@@ -167,22 +237,33 @@ func (dec *Decoder) Decode(v any) (err error) {
 		_, err = t.setBytes(buf[:SizeOfG1AffineUncompressed], dec.subGroupCheck)
 		return
 	case *[]G1Affine:
-		sliceLen, err = dec.readUint32()
-		if err != nil {
+		if sliceLen, err = dec.readUint32(); err != nil {
 			return
 		}
-		if len(*t) != int(sliceLen) || *t == nil {
-			*t = make([]G1Affine, sliceLen)
+		var hasLen bool
+		if hasLen, err = dec.checkRemainingLen(sliceLen, SizeOfG1AffineUncompressed); err != nil {
+			return
 		}
-		for i := range len(*t) {
+		initialCap := 0
+		if hasLen {
+			initialCap = int(sliceLen)
+		}
+		if cap(*t) >= initialCap && *t != nil {
+			*t = (*t)[:0]
+		} else {
+			*t = make([]G1Affine, 0, initialCap)
+		}
+		for range sliceLen {
 			read, err = io.ReadFull(dec.r, buf[:SizeOfG1AffineUncompressed])
 			dec.n += int64(read)
 			if err != nil {
 				return
 			}
-			if _, err = (*t)[i].setBytes(buf[:SizeOfG1AffineUncompressed], dec.subGroupCheck); err != nil {
+			var p G1Affine
+			if _, err = p.setBytes(buf[:SizeOfG1AffineUncompressed], dec.subGroupCheck); err != nil {
 				return
 			}
+			*t = append(*t, p)
 		}
 
 		return nil
@@ -202,6 +283,20 @@ func (dec *Decoder) Decode(v any) (err error) {
 // BytesRead return total bytes read from reader
 func (dec *Decoder) BytesRead() int64 {
 	return dec.n
+}
+
+// checkRemainingLen validates a decoded slice length against dec.r when the reader
+// exposes its remaining byte count via Len() int.
+func (dec *Decoder) checkRemainingLen(sliceLen uint32, elemSize int) (hasLen bool, err error) {
+	lr, ok := dec.r.(interface{ Len() int })
+	if !ok {
+		return false, nil
+	}
+	remaining := lr.Len()
+	if remaining < 0 || uint64(sliceLen) > uint64(remaining)/uint64(elemSize) {
+		return true, io.ErrUnexpectedEOF
+	}
+	return true, nil
 }
 
 func (dec *Decoder) readUint32() (r uint32, err error) {
