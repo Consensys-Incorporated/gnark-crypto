@@ -13,274 +13,185 @@ package fr
 func (z *Element) ExpBySqrtExp(x Element) *Element {
 	// addition chain:
 	//
-	//	_10       = 2*1
-	//	_11       = 1 + _10
-	//	_101      = _10 + _11
-	//	_1000     = _11 + _101
-	//	_1011     = _11 + _1000
-	//	_10000    = _101 + _1011
-	//	_10001    = 1 + _10000
-	//	_10110    = _101 + _10001
-	//	_100000   = 2*_10000
-	//	_101011   = _1011 + _100000
-	//	_101101   = _10 + _101011
-	//	_1011010  = 2*_101101
-	//	_1011011  = 1 + _1011010
-	//	_1111011  = _100000 + _1011011
-	//	_10000101 = _101011 + _1011010
-	//	_10001011 = _10000 + _1111011
-	//	_10100101 = _100000 + _10000101
-	//	_10101011 = _100000 + _10001011
-	//	_11000001 = _10110 + _10101011
-	//	_11000011 = _10 + _11000001
-	//	_11010001 = _10000 + _11000001
-	//	_11010011 = _10 + _11010001
-	//	_11010101 = _10 + _11010011
-	//	_11100101 = _10000 + _11010101
-	//	_11101101 = _1000 + _11100101
-	//	i45       = ((_10000101 + _10100101) << 7 + _1011011) << 10 + _10101011
-	//	i74       = ((i45 << 8 + _11010011) << 9 + _10001011) << 10
-	//	i94       = ((_10100101 + i74) << 7 + _101011) << 10 + _11000001
-	//	i123      = ((i94 << 9 + _11010001) << 10 + _11010001) << 8
-	//	i142      = ((_11100101 + i123) << 8 + _11000011) << 8 + _1111011
-	//	i181      = ((i142 << 17 + _101011) << 10 + _11010101) << 10
-	//	i195      = ((_11101101 + i181) << 8 + _10000 + _11101101) << 3
-	//	return      ((_101 + i195) << 35 + _10000101) << 9 + _10001
+	//	_10000 = 1 << 4
+	//	i12    = _10000 << 7 + _10000
+	//	i19    = i12 << 5 + i12 + 1
+	//	i21    = 2*i19 + 1
+	//	i23    = i21 << 2
+	//	i24    = i23 + i21
+	//	i31    = (i24 << 3 + i23) << 3
+	//	i40    = i31 << 7 + i31 + i21
+	//	i89    = (2*i40 + i40) << 46 + i23
+	//	i90    = 2*i89
+	//	i91    = i90 + i89
+	//	i101   = (i90 << 4 + i89) << 5
+	//	i102   = i101 + i91
+	//	i157   = (i101 << 7 + i102) << 46 + i24
+	//	i158   = 2*i157
+	//	i159   = i158 + i157
+	//	i169   = (i158 << 4 + i157) << 5
+	//	i170   = i169 + i159
+	//	return   (i169 << 7 + i170) << 44 + i19
 	//
-	// Operations: 199 squares 43 multiplies
-	var t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16 Element
+	// Operations: 203 squares 20 multiplies
+	var t0, t1, t2, t3, t4 Element
 
-	// Step 1: t4 = x^0x2
-	t4.Square(&x)
-
-	// Step 2: z = x^0x3
-	z.Mul(&x, &t4)
-
-	// Step 3: t1 = x^0x5
-	t1.Mul(&t4, z)
-
-	// Step 4: t2 = x^0x8
-	t2.Mul(z, &t1)
-
-	// Step 5: t0 = x^0xb
-	t0.Mul(z, &t2)
-
-	// Step 6: t3 = x^0x10
-	t3.Mul(&t1, &t0)
-
-	// Step 7: z = x^0x11
-	z.Mul(&x, &t3)
-
-	// Step 8: t7 = x^0x16
-	t7.Mul(&t1, z)
-
-	// Step 9: t8 = x^0x20
-	t8.Square(&t3)
-
-	// Step 10: t5 = x^0x2b
-	t5.Mul(&t0, &t8)
-
-	// Step 11: t0 = x^0x2d
-	t0.Mul(&t4, &t5)
-
-	// Step 12: t0 = x^0x5a
-	t0.Square(&t0)
-
-	// Step 13: t15 = x^0x5b
-	t15.Mul(&x, &t0)
-
-	// Step 14: t6 = x^0x7b
-	t6.Mul(&t8, &t15)
-
-	// Step 15: t0 = x^0x85
-	t0.Mul(&t5, &t0)
-
-	// Step 16: t12 = x^0x8b
-	t12.Mul(&t3, &t6)
-
-	// Step 17: t11 = x^0xa5
-	t11.Mul(&t8, &t0)
-
-	// Step 18: t14 = x^0xab
-	t14.Mul(&t8, &t12)
-
-	// Step 19: t10 = x^0xc1
-	t10.Mul(&t7, &t14)
-
-	// Step 20: t7 = x^0xc3
-	t7.Mul(&t4, &t10)
-
-	// Step 21: t9 = x^0xd1
-	t9.Mul(&t3, &t10)
-
-	// Step 22: t13 = x^0xd3
-	t13.Mul(&t4, &t9)
-
-	// Step 23: t4 = x^0xd5
-	t4.Mul(&t4, &t13)
-
-	// Step 24: t8 = x^0xe5
-	t8.Mul(&t3, &t4)
-
-	// Step 25: t2 = x^0xed
-	t2.Mul(&t2, &t8)
-
-	// Step 26: t16 = x^0x12a
-	t16.Mul(&t0, &t11)
-
-	// Step 33: t16 = x^0x9500
-	for range 7 {
-		t16.Square(&t16)
+	// Step 4: z = x^0x10
+	z.Square(&x)
+	for s := 1; s < 4; s++ {
+		z.Square(z)
 	}
 
-	// Step 34: t15 = x^0x955b
-	t15.Mul(&t15, &t16)
-
-	// Step 44: t15 = x^0x2556c00
-	for range 10 {
-		t15.Square(&t15)
-	}
-
-	// Step 45: t14 = x^0x2556cab
-	t14.Mul(&t14, &t15)
-
-	// Step 53: t14 = x^0x2556cab00
-	for range 8 {
-		t14.Square(&t14)
-	}
-
-	// Step 54: t13 = x^0x2556cabd3
-	t13.Mul(&t13, &t14)
-
-	// Step 63: t13 = x^0x4aad957a600
-	for range 9 {
-		t13.Square(&t13)
-	}
-
-	// Step 64: t12 = x^0x4aad957a68b
-	t12.Mul(&t12, &t13)
-
-	// Step 74: t12 = x^0x12ab655e9a2c00
-	for range 10 {
-		t12.Square(&t12)
-	}
-
-	// Step 75: t11 = x^0x12ab655e9a2ca5
-	t11.Mul(&t11, &t12)
-
-	// Step 82: t11 = x^0x955b2af4d165280
-	for range 7 {
-		t11.Square(&t11)
-	}
-
-	// Step 83: t11 = x^0x955b2af4d1652ab
-	t11.Mul(&t5, &t11)
-
-	// Step 93: t11 = x^0x2556cabd34594aac00
-	for range 10 {
-		t11.Square(&t11)
-	}
-
-	// Step 94: t10 = x^0x2556cabd34594aacc1
-	t10.Mul(&t10, &t11)
-
-	// Step 103: t10 = x^0x4aad957a68b295598200
-	for range 9 {
-		t10.Square(&t10)
-	}
-
-	// Step 104: t10 = x^0x4aad957a68b2955982d1
-	t10.Mul(&t9, &t10)
-
-	// Step 114: t10 = x^0x12ab655e9a2ca55660b4400
-	for range 10 {
-		t10.Square(&t10)
-	}
-
-	// Step 115: t9 = x^0x12ab655e9a2ca55660b44d1
-	t9.Mul(&t9, &t10)
-
-	// Step 123: t9 = x^0x12ab655e9a2ca55660b44d100
-	for range 8 {
-		t9.Square(&t9)
-	}
-
-	// Step 124: t8 = x^0x12ab655e9a2ca55660b44d1e5
-	t8.Mul(&t8, &t9)
-
-	// Step 132: t8 = x^0x12ab655e9a2ca55660b44d1e500
-	for range 8 {
-		t8.Square(&t8)
-	}
-
-	// Step 133: t7 = x^0x12ab655e9a2ca55660b44d1e5c3
-	t7.Mul(&t7, &t8)
-
-	// Step 141: t7 = x^0x12ab655e9a2ca55660b44d1e5c300
-	for range 8 {
-		t7.Square(&t7)
-	}
-
-	// Step 142: t6 = x^0x12ab655e9a2ca55660b44d1e5c37b
-	t6.Mul(&t6, &t7)
-
-	// Step 159: t6 = x^0x2556cabd34594aacc1689a3cb86f60000
-	for range 17 {
-		t6.Square(&t6)
-	}
-
-	// Step 160: t5 = x^0x2556cabd34594aacc1689a3cb86f6002b
-	t5.Mul(&t5, &t6)
-
-	// Step 170: t5 = x^0x955b2af4d1652ab305a268f2e1bd800ac00
-	for range 10 {
-		t5.Square(&t5)
-	}
-
-	// Step 171: t4 = x^0x955b2af4d1652ab305a268f2e1bd800acd5
-	t4.Mul(&t4, &t5)
-
-	// Step 181: t4 = x^0x2556cabd34594aacc1689a3cb86f6002b35400
-	for range 10 {
-		t4.Square(&t4)
-	}
-
-	// Step 182: t4 = x^0x2556cabd34594aacc1689a3cb86f6002b354ed
-	t4.Mul(&t2, &t4)
-
-	// Step 190: t4 = x^0x2556cabd34594aacc1689a3cb86f6002b354ed00
-	for range 8 {
-		t4.Square(&t4)
-	}
-
-	// Step 191: t3 = x^0x2556cabd34594aacc1689a3cb86f6002b354ed10
-	t3.Mul(&t3, &t4)
-
-	// Step 192: t2 = x^0x2556cabd34594aacc1689a3cb86f6002b354edfd
-	t2.Mul(&t2, &t3)
-
-	// Step 195: t2 = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fe8
-	for range 3 {
-		t2.Square(&t2)
-	}
-
-	// Step 196: t1 = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed
-	t1.Mul(&t1, &t2)
-
-	// Step 231: t1 = x^0x955b2af4d1652ab305a268f2e1bd800acd53b7f6800000000
-	for range 35 {
-		t1.Square(&t1)
-	}
-
-	// Step 232: t0 = x^0x955b2af4d1652ab305a268f2e1bd800acd53b7f6800000085
-	t0.Mul(&t0, &t1)
-
-	// Step 241: t0 = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed00000010a00
-	for range 9 {
+	// Step 11: t0 = x^0x800
+	t0.Square(z)
+	for s := 1; s < 7; s++ {
 		t0.Square(&t0)
 	}
 
-	// Step 242: z = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed00000010a11
+	// Step 12: z = x^0x810
+	z.Mul(z, &t0)
+
+	// Step 17: t0 = x^0x10200
+	t0.Square(z)
+	for s := 1; s < 5; s++ {
+		t0.Square(&t0)
+	}
+
+	// Step 18: z = x^0x10a10
+	z.Mul(z, &t0)
+
+	// Step 19: z = x^0x10a11
+	z.Mul(&x, z)
+
+	// Step 20: t0 = x^0x21422
+	t0.Square(z)
+
+	// Step 21: t2 = x^0x21423
+	t2.Mul(&x, &t0)
+
+	// Step 23: t1 = x^0x8508c
+	t1.Square(&t2)
+	for s := 1; s < 2; s++ {
+		t1.Square(&t1)
+	}
+
+	// Step 24: t0 = x^0xa64af
+	t0.Mul(&t2, &t1)
+
+	// Step 27: t3 = x^0x532578
+	t3.Square(&t0)
+	for s := 1; s < 3; s++ {
+		t3.Square(&t3)
+	}
+
+	// Step 28: t3 = x^0x5b7604
+	t3.Mul(&t1, &t3)
+
+	// Step 31: t3 = x^0x2dbb020
+	for range 3 {
+		t3.Square(&t3)
+	}
+
+	// Step 38: t4 = x^0x16dd81000
+	t4.Square(&t3)
+	for s := 1; s < 7; s++ {
+		t4.Square(&t4)
+	}
+
+	// Step 39: t3 = x^0x170b3c020
+	t3.Mul(&t3, &t4)
+
+	// Step 40: t2 = x^0x170b5d443
+	t2.Mul(&t2, &t3)
+
+	// Step 41: t3 = x^0x2e16ba886
+	t3.Square(&t2)
+
+	// Step 42: t2 = x^0x452217cc9
+	t2.Mul(&t2, &t3)
+
+	// Step 88: t2 = x^0x114885f32400000000000
+	for range 46 {
+		t2.Square(&t2)
+	}
+
+	// Step 89: t2 = x^0x114885f3240000008508c
+	t2.Mul(&t1, &t2)
+
+	// Step 90: t3 = x^0x22910be6480000010a118
+	t3.Square(&t2)
+
+	// Step 91: t1 = x^0x33d991d96c0000018f1a4
+	t1.Mul(&t2, &t3)
+
+	// Step 95: t3 = x^0x22910be6480000010a1180
+	for range 4 {
+		t3.Square(&t3)
+	}
+
+	// Step 96: t2 = x^0x23a594457a40000112620c
+	t2.Mul(&t2, &t3)
+
+	// Step 101: t2 = x^0x474b288af480000224c4180
+	for range 5 {
+		t2.Square(&t2)
+	}
+
+	// Step 102: t1 = x^0x477f021ccdec00022653324
+	t1.Mul(&t1, &t2)
+
+	// Step 109: t2 = x^0x23a594457a40000112620c000
+	for range 7 {
+		t2.Square(&t2)
+	}
+
+	// Step 110: t1 = x^0x23ed1347970dec0114885f324
+	t1.Mul(&t1, &t2)
+
+	// Step 156: t1 = x^0x8fb44d1e5c37b00452217cc9000000000000
+	for range 46 {
+		t1.Square(&t1)
+	}
+
+	// Step 157: t1 = x^0x8fb44d1e5c37b00452217cc90000000a64af
+	t1.Mul(&t0, &t1)
+
+	// Step 158: t2 = x^0x11f689a3cb86f6008a442f99200000014c95e
+	t2.Square(&t1)
+
+	// Step 159: t0 = x^0x1af1ce75b14a7100cf664765b0000001f2e0d
+	t0.Mul(&t1, &t2)
+
+	// Step 163: t2 = x^0x11f689a3cb86f6008a442f99200000014c95e0
+	for range 4 {
+		t2.Square(&t2)
+	}
+
+	// Step 164: t1 = x^0x12863df0e9e32db08e965115e900000156fa8f
+	t1.Mul(&t1, &t2)
+
+	// Step 169: t1 = x^0x250c7be1d3c65b611d2ca22bd2000002adf51e0
+	for range 5 {
+		t1.Square(&t1)
+	}
+
+	// Step 170: t0 = x^0x25276db04977a5d21dfc087337b00002afe7fed
+	t0.Mul(&t0, &t1)
+
+	// Step 177: t1 = x^0x12863df0e9e32db08e965115e900000156fa8f000
+	for range 7 {
+		t1.Square(&t1)
+	}
+
+	// Step 178: t0 = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed
+	t0.Mul(&t0, &t1)
+
+	// Step 222: t0 = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed00000000000
+	for range 44 {
+		t0.Square(&t0)
+	}
+
+	// Step 223: z = x^0x12ab655e9a2ca55660b44d1e5c37b00159aa76fed00000010a11
 	z.Mul(z, &t0)
 
 	return z
@@ -294,318 +205,245 @@ func (z *Element) ExpBySqrtExp(x Element) *Element {
 func (z *Element) ExpByCbrtQPlus2Div9(x Element) *Element {
 	// addition chain:
 	//
-	//	_10       = 2*1
-	//	_100      = 2*_10
-	//	_110      = _10 + _100
-	//	_111      = 1 + _110
-	//	_1000     = 1 + _111
-	//	_1101     = _110 + _111
-	//	_10000    = 2*_1000
-	//	_10011    = _110 + _1101
-	//	_11000    = _1000 + _10000
-	//	_11011    = _1000 + _10011
-	//	_100011   = _1000 + _11011
-	//	_101011   = _1000 + _100011
-	//	_111011   = _10000 + _101011
-	//	_1010011  = _11000 + _111011
-	//	_1010101  = _10 + _1010011
-	//	_1011011  = _110 + _1010101
-	//	_1100001  = _110 + _1011011
-	//	_1100011  = _10 + _1100001
-	//	_1100111  = _100 + _1100011
-	//	_1101011  = _100 + _1100111
-	//	_1101111  = _100 + _1101011
-	//	_10000100 = _100011 + _1100001
-	//	i45       = ((_10000100 << 7 + _1100001) << 5 + _1101) << 9
-	//	i65       = ((_11011 + i45) << 9 + _1100111) << 8 + _1101011
-	//	i89       = ((i65 << 4 + _1101) << 9 + _10011) << 9
-	//	i108      = ((_1100011 + i89) << 7 + _1101111) << 9 + _1011011
-	//	i136      = ((i108 << 9 + _1010011) << 3 + _111) << 14
-	//	i164      = ((_1100011 + i136) << 19 + _10011) << 6 + _1101
-	//	i188      = (i164 << 10 + _100011) << 11 + _10 + _1101111
-	//	i232      = ((i188 << 2 + 1) << 37 + _111011) << 3
-	//	i256      = ((1 + i232) << 13 + _1010101) << 8 + _1010101
-	//	i282      = ((i256 << 8 + _1010101) << 8 + _1010101) << 8
-	//	return      (_1010101 + i282) << 7 + _101011
+	//	i82    = 1 << 82
+	//	i89    = i82 << 7
+	//	i105   = (i89 + i82) << 15
+	//	i108   = (i105 + i89) << 2
+	//	i109   = i108 + i105
+	//	i110   = i109 + i108
+	//	i120   = ((i110 + i109) << 3 + i110) << 5
+	//	i121   = i120 + i110
+	//	i129   = i120 << 7 + i121
+	//	i174   = i129 << 45
+	//	i182   = i174 << 7 + i174
+	//	i194   = 2*((i182 << 5 + i182) << 4 + i174)
+	//	i195   = i194 + i174
+	//	i196   = i195 + 1
+	//	i197   = i195 + i129
+	//	i201   = i195 << 3 + i196
+	//	i202   = 2*i201
+	//	i212   = i202 << 10
+	//	i224   = i212 << 12
+	//	i225   = i224 + i202
+	//	i237   = i224 << 12
+	//	i238   = i237 + i225
+	//	i239   = i238 + i201
+	//	i240   = i238 + i212
+	//	i254   = i237 << 14
+	//	i256   = 2*i254 + i240
+	//	i260   = (i256 + i254) << 2 + i256
+	//	i265   = 2*(2*(2*i260 + i260) + i256)
+	//	i268   = i265 << 2 + i197
+	//	i269   = i268 + i239
+	//	return   2*(2*i268 + i265) + i269
 	//
-	// Operations: 245 squares 46 multiplies
-	var t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15 Element
+	// Operations: 245 squares 28 multiplies
+	var t0, t1, t2, t3 Element
 
-	// Step 1: t3 = x^0x2
-	t3.Square(&x)
-
-	// Step 2: t2 = x^0x4
-	t2.Square(&t3)
-
-	// Step 3: t7 = x^0x6
-	t7.Mul(&t3, &t2)
-
-	// Step 4: t8 = x^0x7
-	t8.Mul(&x, &t7)
-
-	// Step 5: z = x^0x8
-	z.Mul(&x, &t8)
-
-	// Step 6: t5 = x^0xd
-	t5.Mul(&t7, &t8)
-
-	// Step 7: t1 = x^0x10
-	t1.Square(z)
-
-	// Step 8: t6 = x^0x13
-	t6.Mul(&t7, &t5)
-
-	// Step 9: t0 = x^0x18
-	t0.Mul(z, &t1)
-
-	// Step 10: t13 = x^0x1b
-	t13.Mul(z, &t6)
-
-	// Step 11: t4 = x^0x23
-	t4.Mul(z, &t13)
-
-	// Step 12: z = x^0x2b
-	z.Mul(z, &t4)
-
-	// Step 13: t1 = x^0x3b
-	t1.Mul(&t1, z)
-
-	// Step 14: t9 = x^0x53
-	t9.Mul(&t0, &t1)
-
-	// Step 15: t0 = x^0x55
-	t0.Mul(&t3, &t9)
-
-	// Step 16: t10 = x^0x5b
-	t10.Mul(&t7, &t0)
-
-	// Step 17: t14 = x^0x61
-	t14.Mul(&t7, &t10)
-
-	// Step 18: t7 = x^0x63
-	t7.Mul(&t3, &t14)
-
-	// Step 19: t12 = x^0x67
-	t12.Mul(&t2, &t7)
-
-	// Step 20: t11 = x^0x6b
-	t11.Mul(&t2, &t12)
-
-	// Step 21: t2 = x^0x6f
-	t2.Mul(&t2, &t11)
-
-	// Step 22: t15 = x^0x84
-	t15.Mul(&t4, &t14)
-
-	// Step 29: t15 = x^0x4200
-	for range 7 {
-		t15.Square(&t15)
+	// Step 82: t0 = x^0x400000000000000000000
+	t0.Square(&x)
+	for s := 1; s < 82; s++ {
+		t0.Square(&t0)
 	}
 
-	// Step 30: t14 = x^0x4261
-	t14.Mul(&t14, &t15)
-
-	// Step 35: t14 = x^0x84c20
-	for range 5 {
-		t14.Square(&t14)
+	// Step 89: z = x^0x20000000000000000000000
+	z.Square(&t0)
+	for s := 1; s < 7; s++ {
+		z.Square(z)
 	}
 
-	// Step 36: t14 = x^0x84c2d
-	t14.Mul(&t5, &t14)
+	// Step 90: t0 = x^0x20400000000000000000000
+	t0.Mul(&t0, z)
 
-	// Step 45: t14 = x^0x10985a00
-	for range 9 {
-		t14.Square(&t14)
+	// Step 105: t0 = x^0x102000000000000000000000000
+	for range 15 {
+		t0.Square(&t0)
 	}
 
-	// Step 46: t13 = x^0x10985a1b
-	t13.Mul(&t13, &t14)
+	// Step 106: z = x^0x102020000000000000000000000
+	z.Mul(z, &t0)
 
-	// Step 55: t13 = x^0x2130b43600
-	for range 9 {
-		t13.Square(&t13)
-	}
-
-	// Step 56: t12 = x^0x2130b43667
-	t12.Mul(&t12, &t13)
-
-	// Step 64: t12 = x^0x2130b4366700
-	for range 8 {
-		t12.Square(&t12)
-	}
-
-	// Step 65: t11 = x^0x2130b436676b
-	t11.Mul(&t11, &t12)
-
-	// Step 69: t11 = x^0x2130b436676b0
-	for range 4 {
-		t11.Square(&t11)
-	}
-
-	// Step 70: t11 = x^0x2130b436676bd
-	t11.Mul(&t5, &t11)
-
-	// Step 79: t11 = x^0x4261686cced7a00
-	for range 9 {
-		t11.Square(&t11)
-	}
-
-	// Step 80: t11 = x^0x4261686cced7a13
-	t11.Mul(&t6, &t11)
-
-	// Step 89: t11 = x^0x84c2d0d99daf42600
-	for range 9 {
-		t11.Square(&t11)
-	}
-
-	// Step 90: t11 = x^0x84c2d0d99daf42663
-	t11.Mul(&t7, &t11)
-
-	// Step 97: t11 = x^0x4261686cced7a133180
-	for range 7 {
-		t11.Square(&t11)
-	}
-
-	// Step 98: t11 = x^0x4261686cced7a1331ef
-	t11.Mul(&t2, &t11)
-
-	// Step 107: t11 = x^0x84c2d0d99daf42663de00
-	for range 9 {
-		t11.Square(&t11)
-	}
-
-	// Step 108: t10 = x^0x84c2d0d99daf42663de5b
-	t10.Mul(&t10, &t11)
-
-	// Step 117: t10 = x^0x10985a1b33b5e84cc7bcb600
-	for range 9 {
-		t10.Square(&t10)
-	}
-
-	// Step 118: t9 = x^0x10985a1b33b5e84cc7bcb653
-	t9.Mul(&t9, &t10)
-
-	// Step 121: t9 = x^0x84c2d0d99daf42663de5b298
-	for range 3 {
-		t9.Square(&t9)
-	}
-
-	// Step 122: t8 = x^0x84c2d0d99daf42663de5b29f
-	t8.Mul(&t8, &t9)
-
-	// Step 136: t8 = x^0x2130b436676bd0998f796ca7c000
-	for range 14 {
-		t8.Square(&t8)
-	}
-
-	// Step 137: t7 = x^0x2130b436676bd0998f796ca7c063
-	t7.Mul(&t7, &t8)
-
-	// Step 156: t7 = x^0x10985a1b33b5e84cc7bcb653e03180000
-	for range 19 {
-		t7.Square(&t7)
-	}
-
-	// Step 157: t6 = x^0x10985a1b33b5e84cc7bcb653e03180013
-	t6.Mul(&t6, &t7)
-
-	// Step 163: t6 = x^0x4261686cced7a1331ef2d94f80c60004c0
-	for range 6 {
-		t6.Square(&t6)
-	}
-
-	// Step 164: t5 = x^0x4261686cced7a1331ef2d94f80c60004cd
-	t5.Mul(&t5, &t6)
-
-	// Step 174: t5 = x^0x10985a1b33b5e84cc7bcb653e031800133400
-	for range 10 {
-		t5.Square(&t5)
-	}
-
-	// Step 175: t4 = x^0x10985a1b33b5e84cc7bcb653e031800133423
-	t4.Mul(&t4, &t5)
-
-	// Step 186: t4 = x^0x84c2d0d99daf42663de5b29f018c00099a11800
-	for range 11 {
-		t4.Square(&t4)
-	}
-
-	// Step 187: t3 = x^0x84c2d0d99daf42663de5b29f018c00099a11802
-	t3.Mul(&t3, &t4)
-
-	// Step 188: t2 = x^0x84c2d0d99daf42663de5b29f018c00099a11871
-	t2.Mul(&t2, &t3)
-
-	// Step 190: t2 = x^0x2130b436676bd0998f796ca7c0630002668461c4
+	// Step 108: z = x^0x408080000000000000000000000
 	for range 2 {
-		t2.Square(&t2)
+		z.Square(z)
 	}
 
-	// Step 191: t2 = x^0x2130b436676bd0998f796ca7c0630002668461c5
-	t2.Mul(&x, &t2)
+	// Step 109: t0 = x^0x50a080000000000000000000000
+	t0.Mul(&t0, z)
 
-	// Step 228: t2 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a000000000
-	for range 37 {
-		t2.Square(&t2)
-	}
+	// Step 110: z = x^0x912100000000000000000000000
+	z.Mul(z, &t0)
 
-	// Step 229: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b
-	t1.Mul(&t1, &t2)
+	// Step 111: t0 = x^0xe1c180000000000000000000000
+	t0.Mul(&t0, z)
 
-	// Step 232: t1 = x^0x2130b436676bd0998f796ca7c0630002668461c500000001d8
+	// Step 114: t0 = x^0x70e0c00000000000000000000000
 	for range 3 {
-		t1.Square(&t1)
+		t0.Square(&t0)
 	}
 
-	// Step 233: t1 = x^0x2130b436676bd0998f796ca7c0630002668461c500000001d9
-	t1.Mul(&x, &t1)
+	// Step 115: t0 = x^0x79f2d00000000000000000000000
+	t0.Mul(z, &t0)
 
-	// Step 246: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b2000
-	for range 13 {
-		t1.Square(&t1)
+	// Step 120: t0 = x^0xf3e5a000000000000000000000000
+	for range 5 {
+		t0.Square(&t0)
 	}
 
-	// Step 247: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b2055
-	t1.Mul(&t0, &t1)
+	// Step 121: z = x^0xf476c100000000000000000000000
+	z.Mul(z, &t0)
 
-	// Step 255: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b205500
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 256: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b205555
-	t1.Mul(&t0, &t1)
-
-	// Step 264: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b20555500
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 265: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b20555555
-	t1.Mul(&t0, &t1)
-
-	// Step 273: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b2055555500
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 274: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b2055555555
-	t1.Mul(&t0, &t1)
-
-	// Step 282: t1 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b205555555500
-	for range 8 {
-		t1.Square(&t1)
-	}
-
-	// Step 283: t0 = x^0x4261686cced7a1331ef2d94f80c60004cd08c38a00000003b205555555555
-	t0.Mul(&t0, &t1)
-
-	// Step 290: t0 = x^0x2130b436676bd0998f796ca7c0630002668461c500000001d902aaaaaaaaa80
+	// Step 128: t0 = x^0x79f2d00000000000000000000000000
 	for range 7 {
 		t0.Square(&t0)
 	}
 
-	// Step 291: z = x^0x2130b436676bd0998f796ca7c0630002668461c500000001d902aaaaaaaaaab
+	// Step 129: t1 = x^0x7ae746c100000000000000000000000
+	t1.Mul(z, &t0)
+
+	// Step 174: z = x^0xf5ce8d820000000000000000000000000000000000
+	z.Square(&t1)
+	for s := 1; s < 45; s++ {
+		z.Square(z)
+	}
+
+	// Step 181: t0 = x^0x7ae746c1000000000000000000000000000000000000
+	t0.Square(z)
+	for s := 1; s < 7; s++ {
+		t0.Square(&t0)
+	}
+
+	// Step 182: t0 = x^0x7bdd154e820000000000000000000000000000000000
+	t0.Mul(z, &t0)
+
+	// Step 187: t2 = x^0xf7ba2a9d0400000000000000000000000000000000000
+	t2.Square(&t0)
+	for s := 1; s < 5; s++ {
+		t2.Square(&t2)
+	}
+
+	// Step 188: t0 = x^0xff77fbf1ec20000000000000000000000000000000000
+	t0.Mul(&t0, &t2)
+
+	// Step 192: t0 = x^0xff77fbf1ec200000000000000000000000000000000000
+	for range 4 {
+		t0.Square(&t0)
+	}
+
+	// Step 193: t0 = x^0xff78f1c079a20000000000000000000000000000000000
+	t0.Mul(z, &t0)
+
+	// Step 194: t0 = x^0x1fef1e380f3440000000000000000000000000000000000
+	t0.Square(&t0)
+
+	// Step 195: t0 = x^0x1fef2d94f80c60000000000000000000000000000000000
+	t0.Mul(z, &t0)
+
+	// Step 196: z = x^0x1fef2d94f80c60000000000000000000000000000000001
+	z.Mul(&x, &t0)
+
+	// Step 197: t1 = x^0x1fef2d94f80c60007ae746c100000000000000000000000
+	t1.Mul(&t1, &t0)
+
+	// Step 200: t0 = x^0xff796ca7c06300000000000000000000000000000000000
+	for range 3 {
+		t0.Square(&t0)
+	}
+
+	// Step 201: z = x^0x11f689a3cb86f60000000000000000000000000000000001
+	z.Mul(z, &t0)
+
+	// Step 202: t3 = x^0x23ed1347970dec0000000000000000000000000000000002
+	t3.Square(z)
+
+	// Step 212: t0 = x^0x8fb44d1e5c37b0000000000000000000000000000000000800
+	t0.Square(&t3)
+	for s := 1; s < 10; s++ {
+		t0.Square(&t0)
+	}
+
+	// Step 224: t2 = x^0x8fb44d1e5c37b0000000000000000000000000000000000800000
+	t2.Square(&t0)
+	for s := 1; s < 12; s++ {
+		t2.Square(&t2)
+	}
+
+	// Step 225: t3 = x^0x8fb44f5d2d6c2970dec0000000000000000000000000000800002
+	t3.Mul(&t3, &t2)
+
+	// Step 237: t2 = x^0x8fb44d1e5c37b0000000000000000000000000000000000800000000
+	for range 12 {
+		t2.Square(&t2)
+	}
+
+	// Step 238: t3 = x^0x8fbd4863520a86c2970dec0000000000000000000000000800800002
+	t3.Mul(&t3, &t2)
+
+	// Step 239: z = x^0x8fbd4863640110666294e20000000000000000000000000800800003
+	z.Mul(z, &t3)
+
+	// Step 240: t0 = x^0x8fbd48f30657a51ecebdec0000000000000000000000000800800802
+	t0.Mul(&t0, &t3)
+
+	// Step 254: t2 = x^0x23ed1347970dec0000000000000000000000000000000002000000000000
+	for range 14 {
+		t2.Square(&t2)
+	}
+
+	// Step 255: t3 = x^0x47da268f2e1bd80000000000000000000000000000000004000000000000
+	t3.Square(&t2)
+
+	// Step 256: t0 = x^0x47dab64c770ede57a51ecebdec0000000000000000000004000800800802
+	t0.Mul(&t0, &t3)
+
+	// Step 257: t2 = x^0x6bc7c9940e1cca57a51ecebdec0000000000000000000006000800800802
+	t2.Mul(&t2, &t0)
+
+	// Step 259: t2 = x^0x1af1f26503873295e947b3af7b00000000000000000000018002002002008
+	for range 2 {
+		t2.Square(&t2)
+	}
+
+	// Step 260: t2 = x^0x1f6f9dc9caf8207b6399a09b59c000000000000000000001c00280280280a
+	t2.Mul(&t0, &t2)
+
+	// Step 261: t3 = x^0x3edf3b9395f040f6c7334136b380000000000000000000038005005005014
+	t3.Square(&t2)
+
+	// Step 262: t2 = x^0x5e4ed95d60e861722acce1d20d4000000000000000000005400780780781e
+	t2.Mul(&t2, &t3)
+
+	// Step 263: t2 = x^0xbc9db2bac1d0c2e45599c3a41a800000000000000000000a800f00f00f03c
+	t2.Square(&t2)
+
+	// Step 264: t0 = x^0xc11b5e1f8941b0c9cfebb08ff9400000000000000000000ac00f80f80f83e
+	t0.Mul(&t0, &t2)
+
+	// Step 265: t0 = x^0x18236bc3f128361939fd7611ff28000000000000000000015801f01f01f07c
+	t0.Square(&t0)
+
+	// Step 267: t2 = x^0x608daf0fc4a0d864e7f5d847fca0000000000000000000056007c07c07c1f0
+	t2.Square(&t0)
+	for s := 1; s < 2; s++ {
+		t2.Square(&t2)
+	}
+
+	// Step 268: t1 = x^0x608daf0fc4a0d866e6e8b1977d660007ae746c10000000056007c07c07c1f0
+	t1.Mul(&t1, &t2)
+
+	// Step 269: z = x^0x608daf9f81e93bcae7f917fa12480007ae746c10000000056007c87c87c1f3
+	z.Mul(z, &t1)
+
+	// Step 270: t1 = x^0xc11b5e1f8941b0cdcdd1632efacc000f5ce8d8200000000ac00f80f80f83e0
+	t1.Square(&t1)
+
+	// Step 271: t0 = x^0xd93ec9e37a69e6e707ced940f9f4000f5ce8d8200000000c1811711711745c
+	t0.Mul(&t0, &t1)
+
+	// Step 272: t0 = x^0x1b27d93c6f4d3cdce0f9db281f3e8001eb9d1b040000000183022e22e22e8b8
+	t0.Square(&t0)
+
+	// Step 273: z = x^0x2130b436676bd0998f796ca7c0630002668461c500000001d902aaaaaaaaaab
 	z.Mul(z, &t0)
 
 	return z

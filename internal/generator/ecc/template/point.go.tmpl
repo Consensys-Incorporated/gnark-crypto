@@ -1408,6 +1408,44 @@ func (p *{{ $TJacobian }}) mulBySeed(q *{{ $TJacobian }}) *{{ $TJacobian }} {
 	res.SubAssign(q)
 	p.Set(&res)
 {{- end}}
+{{- else if eq .Name "bls24-317"}}
+{{- if eq .CoordType "fptower.E4"}}
+	// Over E4 the mixed additions of the windowed NAF method beat an unrolled
+	// chain of full Jacobian additions.
+	p.mulWindowed(q, &xGen)
+{{- else}}
+	// Addition chain for the seed 3640754176 = 0xd9018000 = 111107 << 15:
+	//
+	//	_11       = 3
+	//	_11011000 = _11 << 3 + _11 << 6
+	//	_11011001 = _11011000 + 1
+	//	return      (_11011001 << 9 + _11) << 15
+	//
+	// Operations: 30 doublings, 1 tripling, 3 additions.
+
+	var t, t0, t1, res {{ $TJacobian }}
+
+	t.Triple(q)
+	t0.Double(&t)
+	for range 2 {
+		t0.Double(&t0)
+	}
+	t1.Double(&t0)
+	for range 2 {
+		t1.Double(&t1)
+	}
+	t0.AddAssign(&t1)
+	t0.AddAssign(q)
+	for range 9 {
+		t0.Double(&t0)
+	}
+	res.Set(&t0)
+	res.AddAssign(&t)
+	for range 15 {
+		res.Double(&res)
+	}
+	p.Set(&res)
+{{- end}}
 {{- else}}
     p.mulWindowed(q, &xGen)
 {{- end}}

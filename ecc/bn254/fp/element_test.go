@@ -244,13 +244,18 @@ func BenchmarkElementLegendre(b *testing.B) {
 	benchResElement.SetInt64(int64(r))
 }
 
+// BenchmarkElementSqrt cycles through many squares: the
+// Tonelli-Shanks and Sarkar loops depend on the input, so a single random input
+// makes the timing vary from one run to the next and is not comparable.
 func BenchmarkElementSqrt(b *testing.B) {
-	var a Element
-	a.MustSetRandom()
-	a.Square(&a)
+	var x [1024]Element
+	for i := range x {
+		x[i].MustSetRandom()
+		x[i].Square(&x[i])
+	}
 	b.ResetTimer()
-	for range b.N {
-		benchResElement.Sqrt(&a)
+	for i := range b.N {
+		benchResElement.Sqrt(&x[i%len(x)])
 	}
 }
 

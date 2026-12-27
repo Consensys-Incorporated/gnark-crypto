@@ -119,187 +119,75 @@ func mapPointToWeierstrass(p *PointAffine, out *weierstrassPointAffine) bool {
 func expByQuarticExp(z *fr.Element, x fr.Element) *fr.Element {
 	// addition chain:
 	//
-	//	_10       = 2*1
-	//	_11       = 1 + _10
-	//	_101      = _10 + _11
-	//	_110      = 1 + _101
-	//	_1000     = _10 + _110
-	//	_10000    = 2*_1000
-	//	_10110    = _110 + _10000
-	//	_100000   = 2*_10000
-	//	_100011   = _11 + _100000
-	//	_101011   = _1000 + _100011
-	//	_101101   = _10 + _101011
-	//	_1011010  = 2*_101101
-	//	_1011011  = 1 + _1011010
-	//	_1111011  = _100000 + _1011011
-	//	_10000101 = _101011 + _1011010
-	//	_10001011 = _110 + _10000101
-	//	_10100101 = _100000 + _10000101
-	//	_10101011 = _110 + _10100101
-	//	_11000001 = _10110 + _10101011
-	//	_11000011 = _10 + _11000001
-	//	_11010001 = _10000 + _11000001
-	//	_11010011 = _10 + _11010001
-	//	_11010101 = _10 + _11010011
-	//	_11100101 = _10000 + _11010101
-	//	_11101101 = _1000 + _11100101
-	//	i45       = ((_10000101 + _10100101) << 7 + _1011011) << 10 + _10101011
-	//	i74       = ((i45 << 8 + _11010011) << 9 + _10001011) << 10
-	//	i94       = ((_10100101 + i74) << 7 + _101011) << 10 + _11000001
-	//	i123      = ((i94 << 9 + _11010001) << 10 + _11010001) << 8
-	//	i142      = ((_11100101 + i123) << 8 + _11000011) << 8 + _1111011
-	//	i181      = ((i142 << 17 + _101011) << 10 + _11010101) << 10
-	//	i195      = ((_11101101 + i181) << 8 + _10000 + _11101101) << 3
-	//	i243      = ((_101 + i195) << 35 + _10000101) << 10 + _100011
-	//	return      i243 << 45
+	//	_10000 = 1 << 4
+	//	i12    = _10000 << 7 + _10000
+	//	i19    = i12 << 5 + i12 + 1
+	//	i21    = 2*i19 + 1
+	//	i23    = i21 << 2
+	//	i24    = i23 + i21
+	//	i31    = (i24 << 3 + i23) << 3
+	//	i40    = i31 << 7 + i31 + i21
+	//	i89    = (2*i40 + i40) << 46 + i23
+	//	i90    = 2*i89
+	//	i91    = i90 + i89
+	//	i101   = (i90 << 4 + i89) << 5
+	//	i102   = i101 + i91
+	//	i157   = (i101 << 7 + i102) << 46 + i24
+	//	i158   = 2*i157
+	//	i159   = i158 + i157
+	//	i169   = (i158 << 4 + i157) << 5
+	//	i170   = i169 + i159
+	//	i224   = 2*((i169 << 7 + i170) << 44 + i19)
+	//	return   (i224 + 1) << 45
 	//
-	// Operations: 246 squares 42 multiplies
-	var t0, t1, t2, t3, t4, t5, t6, t7, t8, t9, t10, t11, t12, t13, t14, t15, t16 fr.Element
+	// Operations: 249 squares 21 multiplies
+	var t0, t1, t2, t3, t4 fr.Element
 
-	t4.Square(&x)
-
-	z.Mul(&x, &t4)
-
-	t1.Mul(&t4, z)
-
-	t8.Mul(&x, &t1)
-
-	t2.Mul(&t4, &t8)
-
-	t3.Square(&t2)
-
-	t7.Mul(&t8, &t3)
-
-	t9.Square(&t3)
-
-	z.Mul(z, &t9)
-
-	t5.Mul(&t2, z)
-
-	t0.Mul(&t4, &t5)
-
-	t0.Square(&t0)
-
-	t15.Mul(&x, &t0)
-
-	t6.Mul(&t9, &t15)
-
-	t0.Mul(&t5, &t0)
-
-	t12.Mul(&t8, &t0)
-
-	t11.Mul(&t9, &t0)
-
-	t14.Mul(&t8, &t11)
-
-	t10.Mul(&t7, &t14)
-
-	t7.Mul(&t4, &t10)
-
-	t9.Mul(&t3, &t10)
-
-	t13.Mul(&t4, &t9)
-
-	t4.Mul(&t4, &t13)
-
-	t8.Mul(&t3, &t4)
-
-	t2.Mul(&t2, &t8)
-
-	t16.Mul(&t0, &t11)
-
-	for range 7 {
-		t16.Square(&t16)
+	z.Square(&x)
+	for s := 1; s < 4; s++ {
+		z.Square(z)
 	}
 
-	t15.Mul(&t15, &t16)
-
-	for range 10 {
-		t15.Square(&t15)
+	t0.Square(z)
+	for s := 1; s < 7; s++ {
+		t0.Square(&t0)
 	}
 
-	t14.Mul(&t14, &t15)
+	z.Mul(z, &t0)
 
-	for range 8 {
-		t14.Square(&t14)
+	t0.Square(z)
+	for s := 1; s < 5; s++ {
+		t0.Square(&t0)
 	}
 
-	t13.Mul(&t13, &t14)
+	z.Mul(z, &t0)
 
-	for range 9 {
-		t13.Square(&t13)
+	z.Mul(&x, z)
+
+	t0.Square(z)
+
+	t2.Mul(&x, &t0)
+
+	t1.Square(&t2)
+	for s := 1; s < 2; s++ {
+		t1.Square(&t1)
 	}
 
-	t12.Mul(&t12, &t13)
+	t0.Mul(&t2, &t1)
 
-	for range 10 {
-		t12.Square(&t12)
+	t3.Square(&t0)
+	for s := 1; s < 3; s++ {
+		t3.Square(&t3)
 	}
 
-	t11.Mul(&t11, &t12)
+	t3.Mul(&t1, &t3)
 
-	for range 7 {
-		t11.Square(&t11)
+	for range 3 {
+		t3.Square(&t3)
 	}
 
-	t11.Mul(&t5, &t11)
-
-	for range 10 {
-		t11.Square(&t11)
-	}
-
-	t10.Mul(&t10, &t11)
-
-	for range 9 {
-		t10.Square(&t10)
-	}
-
-	t10.Mul(&t9, &t10)
-
-	for range 10 {
-		t10.Square(&t10)
-	}
-
-	t9.Mul(&t9, &t10)
-
-	for range 8 {
-		t9.Square(&t9)
-	}
-
-	t8.Mul(&t8, &t9)
-
-	for range 8 {
-		t8.Square(&t8)
-	}
-
-	t7.Mul(&t7, &t8)
-
-	for range 8 {
-		t7.Square(&t7)
-	}
-
-	t6.Mul(&t6, &t7)
-
-	for range 17 {
-		t6.Square(&t6)
-	}
-
-	t5.Mul(&t5, &t6)
-
-	for range 10 {
-		t5.Square(&t5)
-	}
-
-	t4.Mul(&t4, &t5)
-
-	for range 10 {
-		t4.Square(&t4)
-	}
-
-	t4.Mul(&t2, &t4)
-
-	for range 8 {
+	t4.Square(&t3)
+	for s := 1; s < 7; s++ {
 		t4.Square(&t4)
 	}
 
@@ -307,23 +195,75 @@ func expByQuarticExp(z *fr.Element, x fr.Element) *fr.Element {
 
 	t2.Mul(&t2, &t3)
 
-	for range 3 {
+	t3.Square(&t2)
+
+	t2.Mul(&t2, &t3)
+
+	for range 46 {
+		t2.Square(&t2)
+	}
+
+	t2.Mul(&t1, &t2)
+
+	t3.Square(&t2)
+
+	t1.Mul(&t2, &t3)
+
+	for range 4 {
+		t3.Square(&t3)
+	}
+
+	t2.Mul(&t2, &t3)
+
+	for range 5 {
 		t2.Square(&t2)
 	}
 
 	t1.Mul(&t1, &t2)
 
-	for range 35 {
+	for range 7 {
+		t2.Square(&t2)
+	}
+
+	t1.Mul(&t1, &t2)
+
+	for range 46 {
+		t1.Square(&t1)
+	}
+
+	t1.Mul(&t0, &t1)
+
+	t2.Square(&t1)
+
+	t0.Mul(&t1, &t2)
+
+	for range 4 {
+		t2.Square(&t2)
+	}
+
+	t1.Mul(&t1, &t2)
+
+	for range 5 {
 		t1.Square(&t1)
 	}
 
 	t0.Mul(&t0, &t1)
 
-	for range 10 {
+	for range 7 {
+		t1.Square(&t1)
+	}
+
+	t0.Mul(&t0, &t1)
+
+	for range 44 {
 		t0.Square(&t0)
 	}
 
 	z.Mul(z, &t0)
+
+	z.Square(z)
+
+	z.Mul(&x, z)
 
 	for range 45 {
 		z.Square(z)

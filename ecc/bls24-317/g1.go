@@ -716,7 +716,37 @@ func (p *G1Jac) mulWindowedMixed(q *G1Affine, s *big.Int) *G1Jac {
 // mulBySeed multiplies the point q by the seed xGen in Jacobian coordinates
 // using an optimized addition chain.
 func (p *G1Jac) mulBySeed(q *G1Jac) *G1Jac {
-	p.mulWindowed(q, &xGen)
+	// Addition chain for the seed 3640754176 = 0xd9018000 = 111107 << 15:
+	//
+	//	_11       = 3
+	//	_11011000 = _11 << 3 + _11 << 6
+	//	_11011001 = _11011000 + 1
+	//	return      (_11011001 << 9 + _11) << 15
+	//
+	// Operations: 30 doublings, 1 tripling, 3 additions.
+
+	var t, t0, t1, res G1Jac
+
+	t.Triple(q)
+	t0.Double(&t)
+	for range 2 {
+		t0.Double(&t0)
+	}
+	t1.Double(&t0)
+	for range 2 {
+		t1.Double(&t1)
+	}
+	t0.AddAssign(&t1)
+	t0.AddAssign(q)
+	for range 9 {
+		t0.Double(&t0)
+	}
+	res.Set(&t0)
+	res.AddAssign(&t)
+	for range 15 {
+		res.Double(&res)
+	}
+	p.Set(&res)
 	return p
 }
 
