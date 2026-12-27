@@ -270,8 +270,8 @@ func (privKey *PrivateKey) Public() signature.PublicKey {
 //	s = k⁻¹ . (m + sk ⋅ r)
 //	v = (div(x_P, order)<<1) || y_P[-1]
 //
-// The method ensures that s <= (order-1)/2 to prevent signature malleability and compatibility
-// with other implementations (see [BIP-62]).
+// If s > (order-1)/2, the signer replaces s with order-s and flips the
+// y-parity bit of v to preserve public key recovery (see [BIP-62]).
 //
 // It returns an error when reading entropy from safe randomness source fails.
 //
@@ -334,10 +334,16 @@ func (privKey *PrivateKey) SignForRecover(message []byte, hFunc hash.Hash) (v ui
 			Mul(kInv, s).
 			Mod(s, order) // order != 0
 
-		// ensure that s <= (r-1)/2 to prevent malleability
-		if s.Sign() != 0 && s.Cmp(bHalfR) != 1 {
+		if s.Sign() != 0 {
 			break
 		}
+	}
+
+	// Replacing s with -s corresponds to negating P. Only y's parity
+	// changes, so preserve the x overflow bit in the recovery ID.
+	if s.Cmp(bHalfR) > 0 {
+		s.Sub(order, s)
+		v ^= 1
 	}
 
 	return v, r, s, nil
