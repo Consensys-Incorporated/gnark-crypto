@@ -44,7 +44,7 @@ func EncodeTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
     }{{end}}
 
 	var res {{$AffineType}}
-	u, err := fp.Hash(msg, dst, {{$TowerDegree}})
+	u, err := {{if eq .Name "secp384r1"}}hashToField{{else}}fp.Hash{{end}}(msg, dst, {{$TowerDegree}})
 	if err != nil {
 		return res, err
 	}
@@ -78,12 +78,18 @@ func HashTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
     if len(dst) == 0 {
         return {{$AffineType}}{}, errors.New("empty hash-to-curve domain separation tag")
     }{{end}}
-	u, err := fp.Hash(msg, dst, 2 * {{$TowerDegree}})
+	u, err := {{if eq .Name "secp384r1"}}hashToField{{else}}fp.Hash{{end}}(msg, dst, 2 * {{$TowerDegree}})
 	if err != nil {
 		return {{$AffineType}}{}, err
 	}
 
-	{{if eq $TowerDegree 1}}
+	{{if eq .Name "secp384r1"}}
+ p,q:=mapToCurveJacobian(&u[0]),mapToCurveJacobian(&u[1])
+ p.AddAssign(&q)
+ var sum G1Affine
+ sum.FromJacobian(&p)
+ return sum,nil
+ {{else}}{{if eq $TowerDegree 1}}
 	Q0 := MapToCurve{{$CurveIndex}}(&u[0])
 	Q1 := MapToCurve{{$CurveIndex}}(&u[1])
 	{{else}}
@@ -113,7 +119,7 @@ func HashTo{{$CurveTitle}}(msg, dst []byte) ({{$AffineType}}, error) {
 	{{end}}
 	Q1.FromJacobian(&_Q1)
 	{{- end}}
-	return Q1, nil
+	return Q1, nil{{end}}
 }
 
 {{if eq $.MappingAlgorithm "SSWU"}}

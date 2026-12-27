@@ -426,6 +426,7 @@ func (z *{{.ElementName}}) fromMont() *{{.ElementName}} {
 	return z
 }
 
+{{if not .UseP384Arithmetic}}
 // Add z = x + y (mod q)
 func (z *{{.ElementName}}) Add( x, y *{{.ElementName}}) *{{.ElementName}} {
 	{{- if eq .NbWords 1}}
@@ -586,6 +587,7 @@ func (z *{{.ElementName}}) Neg( x *{{.ElementName}}) *{{.ElementName}} {
 }
 
 
+{{end}}
 // Select is a constant-time conditional move.
 // If c=0, z = x0. Else z = x1
 func (z *{{.ElementName}}) Select(c int, x0 *{{.ElementName}}, x1 *{{.ElementName}}) *{{.ElementName}} {

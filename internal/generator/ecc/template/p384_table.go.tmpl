@@ -1,0 +1,12 @@
+import "github.com/consensys/gnark-crypto/ecc/secp384r1/fp"
+
+// p384GeneratorTable[i][j] = [(j+1)*2^(6*i)]G.
+var p384GeneratorTable = [...] [32]G1Affine{
+{{- range .}}
+{
+{{- range .}}
+{X:fp.Element{ {{range .X}}{{printf "%#x" .}},{{end}} },Y:fp.Element{ {{range .Y}}{{printf "%#x" .}},{{end}} }},
+{{- end}}
+},
+{{- end}}
+}

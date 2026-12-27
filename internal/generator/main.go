@@ -154,6 +154,8 @@ func main() {
 
 			curveDir := filepath.Join(baseDir, "ecc", conf.Name)
 
+			conf.Fp.UseP384Arithmetic = conf.Equal(config.SECP384R1)
+			conf.Fr.UseP384Arithmetic = conf.Equal(config.SECP384R1)
 			conf.FpUnusedBits = (64 - (conf.Fp.NbBits % 64)) % 64
 
 			// Torus cbrt: compute betaInvNeg now that Fp config is available
@@ -202,7 +204,9 @@ func main() {
 			}
 
 			// generate ecdsa
-			assertNoError(ecdsa.Generate(conf, curveDir, gen))
+			if !conf.Equal(config.SECP384R1) { // P-384 has a dedicated fixed-width signing implementation.
+				assertNoError(ecdsa.Generate(conf, curveDir, gen))
+			}
 
 			// generate G1, G2, multiExp, marshal, ...
 			if conf.GenerateECC() {
