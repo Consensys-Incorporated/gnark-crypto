@@ -1,4 +1,72 @@
 
+<a name="v0.23.0"></a>
+## [v0.23.0] - 2026-12-27
+### Added
+- PublicKey.IsValid() and used it in SetBytes() ([#899](https://github.com/Consensys/gnark-crypto/issues/899))
+### CI
+- set least-privilege GITHUB_TOKEN permissions on workflows ([#968](https://github.com/Consensys/gnark-crypto/issues/968))
+### Chore
+- add release preparation script ([#1013](https://github.com/Consensys/gnark-crypto/issues/1013))
+- don't drop commits from the generated changelog ([#1012](https://github.com/Consensys/gnark-crypto/issues/1012))
+- Update corporate entity ([#924](https://github.com/Consensys/gnark-crypto/issues/924))
+- **CI:** Bump toolchain versions ([#919](https://github.com/Consensys/gnark-crypto/issues/919))
+- **build:** require Go 1.27.4 ([#967](https://github.com/Consensys/gnark-crypto/issues/967))
+- **deps:** bump actions/setup-go from 7.0.0 to 7.1.0 in the core-actions-minor-patch group ([#985](https://github.com/Consensys/gnark-crypto/issues/985))
+### Docs
+- **security:** add threat model, guidelines, and scanner Dockerfile ([#997](https://github.com/Consensys/gnark-crypto/issues/997))
+### Feat
+- `Halve` and `Sum` for all extensions ([#938](https://github.com/Consensys/gnark-crypto/issues/938))
+- cubic residue symbols ([#983](https://github.com/Consensys/gnark-crypto/issues/983))
+- Some extension field utilities ([#901](https://github.com/Consensys/gnark-crypto/issues/901))
+- `SetBase` and `AppendBase` ([#914](https://github.com/Consensys/gnark-crypto/issues/914))
+- vector operations for extension fields, and negation and scalar add/sub for base vectors ([#943](https://github.com/Consensys/gnark-crypto/issues/943))
+- use value receivers for read-only methods of small-field elements ([#928](https://github.com/Consensys/gnark-crypto/issues/928))
+- alternative FieldHasher ([#926](https://github.com/Consensys/gnark-crypto/issues/926))
+- Field Hasher Registry ([#932](https://github.com/Consensys/gnark-crypto/issues/932))
+- **ecc:** add SwiftEC hash-to-curve suites ([#991](https://github.com/Consensys/gnark-crypto/issues/991))
+- **ecc:** add RFC 9380 suites for P-256 and secp256k1 ([#990](https://github.com/Consensys/gnark-crypto/issues/990))
+- **field:** Vector{,E3,E4,E6}.BatchInvert* methods and PrefixProduct parity ([#969](https://github.com/Consensys/gnark-crypto/issues/969))
+- **field:** FRI pair folding FoldPairs on Vector and VectorE{3,4,6} ([#961](https://github.com/Consensys/gnark-crypto/issues/961))
+- **field:** MulAcc, Horner ScalarMulAdd*, ScalarMul*Base and AVX-512 E6.InnerProductByElement ([#960](https://github.com/Consensys/gnark-crypto/issues/960))
+- **field:** base Vector value receivers and SIMD Neg, ScalarAdd, ScalarSub, ScalarSubFrom ([#970](https://github.com/Consensys/gnark-crypto/issues/970))
+- **field/extensions:** VectorE{3,4,6} ScalarAdd, ScalarSub, ScalarSubFrom ([#959](https://github.com/Consensys/gnark-crypto/issues/959))
+- **field/extensions:** mixed extension/base additive vector ops (*Element, *Base) with AVX-512 VPEXPANDD kernels ([#966](https://github.com/Consensys/gnark-crypto/issues/966))
+- **koalabear:** add VectorE6.Add and VectorE6.Sub ([#941](https://github.com/Consensys/gnark-crypto/issues/941))
+- **koalabear:** AVX-512 VectorE6 Mul and InnerProduct, lane-parallel… ([#915](https://github.com/Consensys/gnark-crypto/issues/915))
+- **poseidon2:** Expose the external and internal matrices ([#912](https://github.com/Consensys/gnark-crypto/issues/912))
+### Fix
+- return errors from field extension SetString ([#909](https://github.com/Consensys/gnark-crypto/issues/909))
+- **bls12-381:** reject empty hash-to-curve domain tags ([#988](https://github.com/Consensys/gnark-crypto/issues/988))
+- **fq12:** branch DecompressKarabina on g3 rather than g5 ([#874](https://github.com/Consensys/gnark-crypto/issues/874))
+- **generator:** read embedded templates with forward-slash paths ([#913](https://github.com/Consensys/gnark-crypto/issues/913))
+- **hash:** handle short and invalid XMD output lengths ([#925](https://github.com/Consensys/gnark-crypto/issues/925))
+- **kzg:** return ErrZeroNbDigests in batch opening and verification when digests are empty ([#923](https://github.com/Consensys/gnark-crypto/issues/923))
+- **mamabear:** replace invalid Poseidon2 diagonals, narrow digest to 6 ([#929](https://github.com/Consensys/gnark-crypto/issues/929))
+- **shplonk,fflonk:** bind claimed values to the transcript and reject degenerate point sets ([#962](https://github.com/Consensys/gnark-crypto/issues/962))
+### Perf
+- speed up `JointScalarMultiplication` and ECDSA/ECRecover ([#937](https://github.com/Consensys/gnark-crypto/issues/937))
+- Vectorize multi-linear folding ([#993](https://github.com/Consensys/gnark-crypto/issues/993))
+- variable-time binary GCD for Inverse and Legendre ([#987](https://github.com/Consensys/gnark-crypto/issues/987))
+- **Koalabear:** ARM E6 Mul ([#978](https://github.com/Consensys/gnark-crypto/issues/978))
+- **asm:** VZEROUPPER before returning from AVX-512 kernels ([#972](https://github.com/Consensys/gnark-crypto/issues/972))
+- **bw6:** faster endomorphism-based subgroup checks for BW6-761 G2 and BW6-633 G1 ([#931](https://github.com/Consensys/gnark-crypto/issues/931))
+- **ecc:** optimize extended Jacobian conversions to affine and Jacobian ([#922](https://github.com/Consensys/gnark-crypto/issues/922))
+- **ecc:** evaluate one isogeny per hash and clear the BLS24 G2 cofactor once ([#989](https://github.com/Consensys/gnark-crypto/issues/989))
+- **field:** allocation-free BatchInvertInto / BatchInvertE6Into ([#942](https://github.com/Consensys/gnark-crypto/issues/942))
+- **field:** NEON kernels for koalabear/babybear Vector MulAcc, ScalarMulAcc, ScalarMulAdd, FoldPairs and batch-invert rows ([#976](https://github.com/Consensys/gnark-crypto/issues/976))
+- **field:** share reduced partial sums in BabyBear/KoalaBear E6 Mul and Square ([#1002](https://github.com/Consensys/gnark-crypto/issues/1002))
+- **koalabear/extensions:** NEON (arm64) kernels for VectorE6 ([#973](https://github.com/Consensys/gnark-crypto/issues/973))
+- **koalabear/extensions:** NEON kernels for the remaining VectorE6 ops ([#974](https://github.com/Consensys/gnark-crypto/issues/974))
+- **koalabear/extensions:** NEON (arm64) kernels for VectorE4 ([#975](https://github.com/Consensys/gnark-crypto/issues/975))
+- **koalabear/fft:** fused AVX-512 kernel for the m=4, m=2, m=1 stages of FFTExt6 ([#980](https://github.com/Consensys/gnark-crypto/issues/980))
+- **mamabear:** allocation-free `VectorE3.ScalarMulAccBase` ([#964](https://github.com/Consensys/gnark-crypto/issues/964))
+- **utils:** opt-in parallel BitReverse / BitReverseCopy ([#939](https://github.com/Consensys/gnark-crypto/issues/939))
+### Refactor
+- Simplify polynomial pool ([#965](https://github.com/Consensys/gnark-crypto/issues/965))
+- Generic  `polynomial.Pool` ([#906](https://github.com/Consensys/gnark-crypto/issues/906))
+- **AVX512:** Shared view for Add and Sub ([#947](https://github.com/Consensys/gnark-crypto/issues/947))
+- **field/extensions:** deprecate ScalarMulAccByElement and BatchInvertE* with //go:fix inline, align VectorE4.MulAccByElement ([#971](https://github.com/Consensys/gnark-crypto/issues/971))
+- **utils:** remove the COBRA-9 bit reversal ([#944](https://github.com/Consensys/gnark-crypto/issues/944))
 <a name="v0.22.0"></a>
 ## [v0.22.0] - 2026-10-02
 ### CI
@@ -3181,6 +3249,7 @@
 - gnark/ecc to gurvy
 ### Updated
 - doc
+[v0.23.0]: https://github.com/Consensys/gnark-crypto/compare/v0.22.0...v0.23.0
 [v0.22.0]: https://github.com/Consensys/gnark-crypto/compare/v0.21.0...v0.22.0
 [v0.21.0]: https://github.com/Consensys/gnark-crypto/compare/v0.20.1...v0.21.0
 [v0.20.1]: https://github.com/Consensys/gnark-crypto/compare/v0.20.0...v0.20.1
