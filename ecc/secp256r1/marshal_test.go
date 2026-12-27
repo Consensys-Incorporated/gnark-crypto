@@ -82,8 +82,8 @@ func TestEncoder(t *testing.T) {
 		}
 	}
 
-	testDecode := func(t *testing.T, r io.Reader, n int64) {
-		dec := NewDecoder(r)
+	testDecode := func(t *testing.T, r io.Reader, n int64, options ...func(*Decoder)) {
+		dec := NewDecoder(r, options...)
 		var outA uint64
 		var outB fr.Element
 		var outC fp.Element
@@ -152,7 +152,7 @@ func TestEncoder(t *testing.T) {
 
 	// decode them
 	testDecode(t, &buf, enc.BytesWritten())
-	testDecode(t, &bufRaw, encRaw.BytesWritten())
+	testDecode(t, &bufRaw, encRaw.BytesWritten(), RawDecoding())
 
 }
 
@@ -213,7 +213,7 @@ func TestG1AffineSerialization(t *testing.T) {
 			p2.X.MustSetRandom()
 			p2.Y.MustSetRandom()
 			buf := p1.RawBytes()
-			n, err := p2.SetBytes(buf[:])
+			n, err := p2.SetRawBytes(buf[:])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -235,7 +235,7 @@ func TestG1AffineSerialization(t *testing.T) {
 
 	properties := gopter.NewProperties(parameters)
 
-	properties.Property("[G1] Affine SetBytes(RawBytes) should stay the same", prop.ForAll(
+	properties.Property("[G1] Affine SetRawBytes(RawBytes) should stay the same", prop.ForAll(
 		func(a fp.Element) bool {
 			var start, end G1Affine
 			var ab big.Int
@@ -243,7 +243,7 @@ func TestG1AffineSerialization(t *testing.T) {
 			start.ScalarMultiplication(&g1GenAff, &ab)
 
 			buf := start.RawBytes()
-			n, err := end.SetBytes(buf[:])
+			n, err := end.SetRawBytes(buf[:])
 			if err != nil {
 				return false
 			}
@@ -267,7 +267,7 @@ func TestG1AffineSerialization(t *testing.T) {
 			if err != nil {
 				return false
 			}
-			if n != SizeOfG1AffineUncompressed {
+			if n != len(buf) {
 				return false
 			}
 			return start.X.Equal(&end.X) && start.Y.Equal(&end.Y)

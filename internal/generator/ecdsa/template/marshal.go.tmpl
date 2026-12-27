@@ -17,7 +17,7 @@ var errZero = errors.New("zero value")
 var errIdentity = errors.New("public key is the identity point")
 var errNotInSubgroup = errors.New("public key is not in the correct subgroup")
 
-{{- if not .SupportsPointCompression}}
+{{- if not .UsesEmbeddedPointFlags}}
 // Bytes returns the binary representation of the public key as concatenation
 // of the X and Y coordinates.
 {{- else }}
@@ -32,7 +32,7 @@ var errNotInSubgroup = errors.New("public key is not in the correct subgroup")
 {{- end }}
 func (pk *PublicKey) Bytes() []byte {
 	var res [sizePublicKey]byte
-{{- if not .SupportsPointCompression}}
+{{- if not .UsesEmbeddedPointFlags}}
 	pkBin := pk.A.RawBytes()
 {{- else}}
 	pkBin := pk.A.Bytes()
@@ -62,7 +62,7 @@ func (pk *PublicKey) SetBytes(buf []byte) (int, error) {
 	if len(buf) < sizePublicKey {
 		return n, io.ErrShortBuffer
 	}
-	if _, err := pk.A.SetBytes(buf[:sizePublicKey]); err != nil {
+	if _, err := pk.A.Set{{if .UsesSEC1}}Raw{{end}}Bytes(buf[:sizePublicKey]); err != nil {
 		return 0, err
 	}
 	if !pk.IsValid() {
@@ -112,7 +112,7 @@ func (pk *PublicKey) RecoverFrom(msg []byte, v uint, r, s *big.Int) error {
 // See also [PublicKey.Bytes].
 func (privKey *PrivateKey) Bytes() []byte {
 	var res [sizePrivateKey]byte
-{{- if not .SupportsPointCompression}}
+{{- if not .UsesEmbeddedPointFlags}}
 	pubkBin := privKey.PublicKey.A.RawBytes()
 {{- else}}
 	pubkBin := privKey.PublicKey.A.Bytes()

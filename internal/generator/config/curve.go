@@ -108,7 +108,12 @@ func (c Curve) MarshalMetadataBits() int {
 	return c.FpInfo.Bytes*8 - c.FpInfo.Bits
 }
 
-func (c Curve) SupportsPointCompression() bool {
+// UsesSEC1 reports whether default point encoding uses a separate SEC 1 prefix.
+func (c Curve) UsesSEC1() bool {
+	return c.Equal(SECP256K1) || c.Equal(SECP256R1)
+}
+
+func (c Curve) UsesEmbeddedPointFlags() bool {
 	return c.MarshalMetadataBits() > 0
 }
 

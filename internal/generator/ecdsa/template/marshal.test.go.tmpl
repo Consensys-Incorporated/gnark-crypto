@@ -49,10 +49,15 @@ func TestRejectIdentityPublicKey(t *testing.T) {
 	t.Parallel()
 	// Encode the infinity/identity point and verify SetBytes rejects it.
 	var pk PublicKey
+	{{- if .UsesSEC1}}
+	var identity PublicKey
+	encoded := identity.Bytes()
+	{{- else}}
 	// The compressed encoding of the identity has the infinity bit set and all
 	// other bytes zero; produce it via the zero-valued point's Bytes() method.
 	var identity PublicKey // zero value → identity point
 	encoded := identity.A.Bytes()
+	{{- end}}
 	_, err := pk.SetBytes(encoded[:])
 	if err == nil {
 		t.Fatal("SetBytes should reject the identity public key")

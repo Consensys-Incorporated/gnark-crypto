@@ -102,8 +102,8 @@ func TestEncoder(t *testing.T) {
 	}
 
 
-	testDecode := func(t *testing.T, r io.Reader, n int64) {
-		dec := NewDecoder(r)
+	testDecode := func(t *testing.T, r io.Reader, n int64{{if .UsesSEC1}}, options ...func(*Decoder){{end}}) {
+		dec := NewDecoder(r{{if .UsesSEC1}}, options...{{end}})
 		var outA uint64
 		var outB fr.Element
 		var outC fp.Element
@@ -183,7 +183,7 @@ func TestEncoder(t *testing.T) {
 
 	// decode them
 	testDecode(t, &buf, enc.BytesWritten())
-	testDecode(t, &bufRaw, encRaw.BytesWritten())
+	testDecode(t, &bufRaw, encRaw.BytesWritten(){{if .UsesSEC1}}, RawDecoding(){{end}})
 
 
 }
@@ -378,7 +378,7 @@ func Test{{ $.TAffine }}Serialization(t *testing.T) {
 			p2.X.MustSetRandom()
 			p2.Y.MustSetRandom()
 			buf := p1.RawBytes()
-			n, err := p2.SetBytes(buf[:])
+			n, err := p2.Set{{if .all.UsesSEC1}}Raw{{end}}Bytes(buf[:])
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -413,7 +413,7 @@ func Test{{ $.TAffine }}Serialization(t *testing.T) {
 	properties := gopter.NewProperties(parameters)
 
 
-	properties.Property("[{{ toUpper $.PointName }}] Affine SetBytes(RawBytes) should stay the same", prop.ForAll(
+	properties.Property("[{{ toUpper $.PointName }}] Affine Set{{if .all.UsesSEC1}}Raw{{end}}Bytes(RawBytes) should stay the same", prop.ForAll(
 			func(a fp.Element) bool {
 				var start, end {{ $.TAffine }}
 				var ab big.Int
@@ -421,7 +421,7 @@ func Test{{ $.TAffine }}Serialization(t *testing.T) {
 				start.ScalarMultiplication(&{{ toLower .PointName }}GenAff, &ab)
 
 				buf := start.RawBytes()
-				n, err := end.SetBytes(buf[:])
+				n, err := end.Set{{if .all.UsesSEC1}}Raw{{end}}Bytes(buf[:])
 				if err != nil {
 					return false
 				}
@@ -445,7 +445,7 @@ func Test{{ $.TAffine }}Serialization(t *testing.T) {
 				if err != nil {
 					return false
 				}
-				if n != SizeOf{{ $.TAffine }}{{- if ge $.FpUnusedBits 2}}Compressed{{- else}}Uncompressed{{- end}} {
+				if n != {{if .all.UsesSEC1}}len(buf){{else}}SizeOf{{ $.TAffine }}{{- if ge $.FpUnusedBits 2}}Compressed{{- else}}Uncompressed{{- end}}{{end}} {
 					return false
 				}
 				return start.X.Equal(&end.X) && start.Y.Equal(&end.Y)

@@ -21,7 +21,7 @@ const (
 	sizeFr         = fr.Bytes
 	sizeFrBits     = fr.Bits
 	sizeFp         = fp.Bytes
-{{- if .SupportsPointCompression}}
+{{- if .UsesEmbeddedPointFlags}}
 	sizePublicKey  = {{ .CurvePackage }}.SizeOfG1AffineCompressed
 {{- else}}
 	sizePublicKey  = 2 * sizeFp
