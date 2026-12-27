@@ -1305,31 +1305,46 @@ func BenchmarkIsOnCurve(b *testing.B) {
 }
 func BenchmarkIsInSubGroup(b *testing.B) {
 	params := GetEdwardsCurve()
-	var s big.Int
-	s.SetString("52435875175126190479447705081859658376581184513", 10)
-
-	var point PointAffine
-	point.ScalarMultiplication(&params.Base, &s)
-
-	if !point.IsInSubGroup() {
-		b.Fatal("point should be in subgroup")
+	// Cycle through random subgroup points: the residue symbol is
+	// variable-time and a single point would let the branch predictor learn
+	// its path.
+	points := testRandomSubgroupPoints(256)
+	for i := range points {
+		if !points[i].IsInSubGroup() {
+			b.Fatal("point should be in subgroup")
+		}
 	}
 
 	b.Run("is_in_subgroup", func(b *testing.B) {
 		b.ResetTimer()
-		for range b.N {
-			_ = point.IsInSubGroup()
+		for i := range b.N {
+			_ = points[i%len(points)].IsInSubGroup()
 		}
 	})
 
 	b.Run("mul_by_order", func(b *testing.B) {
 		var check PointAffine
 		b.ResetTimer()
-		for range b.N {
-			check.ScalarMultiplication(&point, &params.Order)
+		for i := range b.N {
+			check.ScalarMultiplication(&points[i%len(points)], &params.Order)
 			if !check.IsZero() {
 				b.Fatal("point should have prime order")
 			}
 		}
 	})
+}
+
+func testRandomSubgroupPoints(n int) []PointAffine {
+	params := GetEdwardsCurve()
+	points := make([]PointAffine, n)
+	var buf [fr.Bytes]byte
+	var s big.Int
+	for i := range points {
+		if _, err := rand.Read(buf[:]); err != nil {
+			panic(err)
+		}
+		s.SetBytes(buf[:]).Mod(&s, &params.Order)
+		points[i].ScalarMultiplication(&params.Base, &s)
+	}
+	return points
 }

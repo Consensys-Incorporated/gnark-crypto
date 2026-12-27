@@ -70,9 +70,12 @@ type TwistedEdwardsCurve struct {
 	A, D, Cofactor, Order, BaseX, BaseY string
 
 	// subgroup-test generation metadata
-	Split2Torsion       bool
-	QuarticExponentData *addchain.AddChainData
-	OcticExponentData   *addchain.AddChainData
+	Split2Torsion     bool
+	OcticExponentData *addchain.AddChainData
+	// QuarticPrime and OcticPrime are the Z[i] and Z[ζ8] primes above r used by
+	// the Euclidean residue symbols of the non-split subgroup checks.
+	QuarticPrime *QuarticPrimeData
+	OcticPrime   *OcticPrimeData
 
 	// Split-2-torsion subgroup-check constants. These are curve-specific
 	// constants used by the existing Koshelev-style cofactor-4 check.
@@ -469,15 +472,14 @@ func addTwistedEdwardCurve(c *TwistedEdwardsCurve) {
 	}
 
 	if c.HasNonSplitSubgroupCheck() {
-		var exp big.Int
-		exp.Sub(&modulus, big.NewInt(1))
 		switch c.Cofactor {
 		case "4":
-			exp.Rsh(&exp, 2)
-			c.QuarticExponentData = addchain.GetAddChain(&exp)
+			c.QuarticPrime = newQuarticPrimeData(&modulus, parent.FrInfo.Bytes/8)
 		case "8":
-			exp.Rsh(&exp, 3)
+			var exp big.Int
+			exp.Sub(&modulus, big.NewInt(1)).Rsh(&exp, 3)
 			c.OcticExponentData = addchain.GetAddChain(&exp)
+			c.OcticPrime = newOcticPrimeData(&modulus, parent.FrInfo.Bytes/8)
 		}
 	}
 
