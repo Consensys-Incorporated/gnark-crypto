@@ -101,15 +101,21 @@ func GenerateKey(rand io.Reader) (*PrivateKey, error) {
 
 	}
 
+    {{- if ne .Name "secp256r1"}}
     {{- if .HasG2}}
         _, _, g, _ := {{ .CurvePackage }}.Generators()
     {{- else}}
         _, g := {{ .CurvePackage }}.Generators()
     {{- end}}
+    {{- end}}
 
 	privateKey := new(PrivateKey)
 	k.FillBytes(privateKey.scalar[:sizeFr])
+	{{- if eq .Name "secp256r1"}}
+	privateKey.PublicKey.A.ScalarMultiplicationBase(k)
+	{{- else}}
 	privateKey.PublicKey.A.ScalarMultiplication(&g, k)
+	{{- end}}
 	return privateKey, nil
 }
 

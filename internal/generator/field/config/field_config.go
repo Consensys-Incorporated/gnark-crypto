@@ -163,6 +163,10 @@ type Field struct {
 	GenerateVectorOpsAMD64 bool
 	GenerateVectorOpsARM64 bool
 
+	// UseP256Arithmetic selects the in-package Add, Double, Sub, Mul and Square
+	// implementations supplied with the secp256r1 base field.
+	UseP256Arithmetic bool
+
 	// HandwrittenVectorASMAMD64 marks a field whose amd64 vector and FFT
 	// kernels are hand-written rather than emitted by internal/generator/field/asm.
 	// The generator does not produce those files, but it still has to yield to

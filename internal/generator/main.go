@@ -144,6 +144,7 @@ func main() {
 
 			conf.Fp, err = fieldConfig.NewFieldConfig("fp", "Element", conf.FpModulus, true)
 			assertNoError(err)
+			conf.Fp.UseP256Arithmetic = conf.Equal(config.SECP256R1)
 
 			conf.Fr, err = fieldConfig.NewFieldConfig("fr", "Element", conf.FrModulus, !conf.Equal(config.STARK_CURVE))
 			assertNoError(err)

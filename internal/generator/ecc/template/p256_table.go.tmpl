@@ -1,0 +1,14 @@
+import "github.com/consensys/gnark-crypto/ecc/secp256r1/fp"
+
+var p256Order = [4]uint64{ {{range .Order}}{{printf "%#x" .}}, {{end}} }
+
+// p256GeneratorTable[i][j] is [(2j + 1) * 2^(6i)]G in affine Montgomery coordinates.
+var p256GeneratorTable = [...]p256GeneratorRow{
+{{- range .Rows}}
+	{
+	{{- range .}}
+		{X: fp.Element{ {{range .X}}{{printf "%#x" .}}, {{end}} }, Y: fp.Element{ {{range .Y}}{{printf "%#x" .}}, {{end}} }},
+	{{- end}}
+	},
+{{- end}}
+}

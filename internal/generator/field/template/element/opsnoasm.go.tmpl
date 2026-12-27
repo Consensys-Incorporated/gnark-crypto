@@ -1,4 +1,4 @@
-{{- if or (not .F31) .RadixSubWord}}
+{{- if and (not .UseP256Arithmetic) (or (not .F31) .RadixSubWord)}}
 import "math/bits"
 {{- end}}
 
@@ -79,6 +79,7 @@ func montReduce(v uint64) uint32 {
 }
 {{- end}}
 
+{{- if not .UseP256Arithmetic}}
 // Mul z = x * y (mod q)
 {{- if $.NoCarry}}
 //
@@ -142,6 +143,8 @@ func (z *{{.ElementName}}) Square(x *{{.ElementName}}) *{{.ElementName}} {
 	{{- end }}
 	return z
 }
+
+{{- end}}
 
 // Butterfly sets
 //  a = a + b (mod q)
