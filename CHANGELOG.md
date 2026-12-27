@@ -1,88 +1,96 @@
 
 <a name="v0.22.0"></a>
 ## [v0.22.0] - 2026-10-02
-### Breaking
-- BLS12-381/Jubjub: correct the twisted-Edwards generator; regenerate keys and signatures derived from the previous generator ([#821](https://github.com/Consensys/gnark-crypto/pull/821))
-- BLS12-381/Bandersnatch EdDSA now uses Bandersnatch rather than Jubjub; regenerate keys and signatures ([#882](https://github.com/Consensys/gnark-crypto/pull/882))
-- MamaBear Poseidon2 uses its derived `R_F = 8`, `R_P = 32` round schedule; existing MamaBear Poseidon2 outputs are incompatible ([#900](https://github.com/Consensys/gnark-crypto/pull/900))
-
-### Security
-- ecdsa: reject identity and small-subgroup public keys during key deserialization ([#889](https://github.com/Consensys/gnark-crypto/pull/889))
-- kzg MPC setup: restore the omitted verifying-key G1 generator when reading a setup, preserving opening-proof binding ([#891](https://github.com/Consensys/gnark-crypto/pull/891))
-- Vortex: reject malformed opening proofs that could make an invalid evaluation claim verify (KoalaBear [#896](https://github.com/Consensys/gnark-crypto/pull/896); MamaBear)
-- shplonk and fflonk: reject malformed proof shapes rather than panicking in `BatchVerify` ([#892](https://github.com/Consensys/gnark-crypto/pull/892))
-- fft: reject invalid serialized domain cardinalities before panic or excessive allocation ([#893](https://github.com/Consensys/gnark-crypto/pull/893))
-- field vectors: reject lengths exceeding a knowable remaining input before allocating ([#878](https://github.com/Consensys/gnark-crypto/pull/878))
-
+### CI
+- change channel ([#884](https://github.com/Consensys/gnark-crypto/issues/884))
+- do not install goimports and asmfmt ([#883](https://github.com/Consensys/gnark-crypto/issues/883))
+### Docs
+- update reporting adddresses ([#886](https://github.com/Consensys/gnark-crypto/issues/886))
 ### Feat
-- add the 49-bit MamaBear field, degree-3 extensions, FFT, Poseidon2, SIS, IOP, and experimental Vortex commitment scheme with AVX-512 IFMA acceleration ([#887](https://github.com/Consensys/gnark-crypto/pull/887))
-- kzg: add the `Committer` interface plus `OpenWithCommitter` and `BatchOpenSinglePointWithCommitter` for externally accelerated quotient commitments ([#879](https://github.com/Consensys/gnark-crypto/pull/879))
-
-### Perf
-- MamaBear AVX-512 IFMA vector arithmetic and FFT acceleration; optimized E3 arithmetic and Poseidon2 ([#887](https://github.com/Consensys/gnark-crypto/pull/887))
-
+- Add `MamaBear` field support ([#887](https://github.com/Consensys/gnark-crypto/issues/887))
+- add CODEOWNERS ([#888](https://github.com/Consensys/gnark-crypto/issues/888))
+- **kzg:** add Committer interface and OpenWithCommitter/BatchOpenSinglePointWithCommitter ([#879](https://github.com/Consensys/gnark-crypto/issues/879))
+### Field/Extensions
+- bound the vector length read by AsyncReadFrom ([#878](https://github.com/Consensys/gnark-crypto/issues/878))
 ### Fix
-- reject uncompressed all-zero point encodings whose infinity bit is clear ([#897](https://github.com/Consensys/gnark-crypto/pull/897))
-- correct MamaBear Poseidon2 parameters for 128-bit security ([#900](https://github.com/Consensys/gnark-crypto/pull/900))
-
-### Build
-- require Go 1.26.8 and update CI to Go 1.26.x
-- **deps:** update direct and tool dependencies
-
+- set correct Jubjub curve generator ([#821](https://github.com/Consensys/gnark-crypto/issues/821))
+- reject malformed Vortex opening proofs ([#896](https://github.com/Consensys/gnark-crypto/issues/896))
+- uncompressed infininty handling bug in `SetBytes` ([#897](https://github.com/Consensys/gnark-crypto/issues/897))
+- **ecdsa:** reject identity and small-subgroup public keys in SetBytes ([#889](https://github.com/Consensys/gnark-crypto/issues/889))
+- **eddsa:** generate bandersnatch/eddsa on Bandersnatch instead of Ju… ([#882](https://github.com/Consensys/gnark-crypto/issues/882))
+- **fft:** validate domain cardinality in `ReadFrom` to prevent panic/OOM ([#893](https://github.com/Consensys/gnark-crypto/issues/893))
+- **kzg:** restore `Vk.G1` from generator in `MpcSetup.ReadFrom` ([#891](https://github.com/Consensys/gnark-crypto/issues/891))
+- **mamabear:** derive the Poseidon2 round numbers for this field ([#900](https://github.com/Consensys/gnark-crypto/issues/900))
+- **shplonk,fflonk:** validate proof shape in BatchVerify to prevent panics ([#892](https://github.com/Consensys/gnark-crypto/issues/892))
+### V0.22.0
+- ([#903](https://github.com/Consensys/gnark-crypto/issues/903))
 <a name="v0.21.0"></a>
 ## [v0.21.0] - 2026-08-10
-### Breaking
-- remove `fri` package from all curves; FRI primitives now live in `field/koalabear` ([#856](https://github.com/Consensys/gnark-crypto/issues/856), [#871](https://github.com/Consensys/gnark-crypto/issues/871))
-- remove `plookup` package from all curves ([#862](https://github.com/Consensys/gnark-crypto/issues/862))
-- `internal/parallel` is now public as `parallel`; the worker pool moved to `utils` ([#819](https://github.com/Consensys/gnark-crypto/issues/819), [#823](https://github.com/Consensys/gnark-crypto/issues/823))
-- eddsa `PublicKey.SetBytes` rejects points outside the prime-order subgroup; `PrivateKey.SetBytes` rejects malformed scalars and public keys that don't match the scalar ([#859](https://github.com/Consensys/gnark-crypto/issues/859))
-
-### Security
-- eddsa: reject small-subgroup public keys ([#859](https://github.com/Consensys/gnark-crypto/issues/859))
-- shplonk, fflonk: check digests and proof points are in the subgroup before verifying ([#858](https://github.com/Consensys/gnark-crypto/issues/858))
-- kzg: `MpcSetup.Verify` checked the ratio on the previous SRS instead of the contributed one, and did not bind the G1 update to the proof ([#857](https://github.com/Consensys/gnark-crypto/issues/857))
-- add subgroup membership tests to all `twistededwards` curves ([#833](https://github.com/Consensys/gnark-crypto/issues/833))
-
-### Feat
-- cube roots in `Fp` and `Fp2` ([#825](https://github.com/Consensys/gnark-crypto/issues/825))
-- FFT over degree-6 extension for koalabear and babybear ([#838](https://github.com/Consensys/gnark-crypto/issues/838), [#772](https://github.com/Consensys/gnark-crypto/issues/772))
-- generic `BitReverse`/`BitReverseCopy` (naive and Cobra) in `utils` ([#871](https://github.com/Consensys/gnark-crypto/issues/871))
-- koalabear: `Compressx16Columns`, `Compressx16ColumnsWithState` and `VectorE6.MulAccByElement` ([#865](https://github.com/Consensys/gnark-crypto/issues/865), [#866](https://github.com/Consensys/gnark-crypto/issues/866), [#871](https://github.com/Consensys/gnark-crypto/issues/871))
-- twistededwards: fixed-base `ScalarMultiplicationBase`, used by eddsa ([#839](https://github.com/Consensys/gnark-crypto/issues/839))
-- secp256r1: `Fp2` tower and Cardano cube-root solver ([#831](https://github.com/Consensys/gnark-crypto/issues/831))
-
-### Fix
-- `Fp2.Sqrt` returned a wrong result on `(non-QR, 0)` inputs ([#845](https://github.com/Consensys/gnark-crypto/issues/845))
-- amd64: 4-byte overread in the `innerProdVec` AVX-512 path ([#841](https://github.com/Consensys/gnark-crypto/issues/841))
-- restore `ExecuteAligned` behavior lost in the `Execute` refactor ([#836](https://github.com/Consensys/gnark-crypto/issues/836))
-- macOS build
-- fft/domain: stale `FinerGenerator`/`GeneratorSqrt` comment ([#744](https://github.com/Consensys/gnark-crypto/issues/744))
-
-### Perf
-- 4-bit sliding window exponentiation for all fields ([#817](https://github.com/Consensys/gnark-crypto/issues/817))
-- lazy-reduction 𝔽p2 multiplication assembly (BLS12-381, BLS12-377, BLS24-315, BLS24-317) ([#861](https://github.com/Consensys/gnark-crypto/issues/861))
-- add-sub chains in `Expt`/`mulBySeed` and optimal Karabina 0-runs ([#860](https://github.com/Consensys/gnark-crypto/issues/860))
-- hash-to-G1 in the highly 2-adic `Fp` case ([#830](https://github.com/Consensys/gnark-crypto/issues/830))
-- inline `E6.Mul`/`E6.Square` for 31-bit primes (2.07x) ([#842](https://github.com/Consensys/gnark-crypto/issues/842))
-- AVX-512 batch ops for E6 FFT on koalabear (2.97x) ([#843](https://github.com/Consensys/gnark-crypto/issues/843))
-- koalabear: unrolled FFT kernels and faster SIS `LimbIterator` ([#834](https://github.com/Consensys/gnark-crypto/issues/834))
-- koalabear: AVX-512 `VectorE6` scalar mul-acc kernels ([#868](https://github.com/Consensys/gnark-crypto/issues/868))
-- koalabear: NEON `Compressx16Columns` kernel (arm64) ([#870](https://github.com/Consensys/gnark-crypto/issues/870))
-- F31 Poseidon2: `permutation16_avx512` (-17%) ([#829](https://github.com/Consensys/gnark-crypto/issues/829))
-- generalize `Compressx16` AVX-512 for variable `colSize` ([#824](https://github.com/Consensys/gnark-crypto/issues/824))
-- kzg mpc setup: drop the parallel pool, use batch subgroup checks ([#823](https://github.com/Consensys/gnark-crypto/issues/823))
-
-### Build
-- **deps:** bump golang.org/x/crypto to 0.54.0, x/sys to 0.47.0, x/sync to 0.22.0
+### Chore
+- **deps:** bump actions/setup-go from 6.5.0 to 7.0.0 ([#864](https://github.com/Consensys/gnark-crypto/issues/864))
+- **deps:** bump actions/checkout from 7.0.0 to 7.0.1 in the core-actions-minor-patch group ([#863](https://github.com/Consensys/gnark-crypto/issues/863))
+- **deps:** bump the third-party-actions-minor-patch group across 1 directory with 2 updates ([#854](https://github.com/Consensys/gnark-crypto/issues/854))
+- **deps:** bump actions/checkout from 6.0.2 to 7.0.0 ([#852](https://github.com/Consensys/gnark-crypto/issues/852))
+- **deps:** bump actions/setup-go from 6.4.0 to 6.5.0 in the core-actions-minor-patch group ([#850](https://github.com/Consensys/gnark-crypto/issues/850))
+- **deps:** bump MetaMask/action-security-code-scanner/.github/workflows/security-scan.yml from 2.0.6 to 2.1.0 in the third-party-actions-minor-patch group ([#849](https://github.com/Consensys/gnark-crypto/issues/849))
+- **deps:** bump golangci/golangci-lint-action from 9.2.0 to 9.2.1 in the third-party-actions-minor-patch group ([#847](https://github.com/Consensys/gnark-crypto/issues/847))
+- **deps:** bump gotesttools/gotestfmt-action from 2.2.0 to 2.3.0 in the third-party-actions-minor-patch group ([#835](https://github.com/Consensys/gnark-crypto/issues/835))
+- **deps:** bump actions/setup-go from 6.3.0 to 6.4.0 in the core-actions-minor-patch group ([#826](https://github.com/Consensys/gnark-crypto/issues/826))
+- remove plookup ([#862](https://github.com/Consensys/gnark-crypto/issues/862))
+- remove FRI implementation ([#856](https://github.com/Consensys/gnark-crypto/issues/856))
 - pin GitHub Actions to commit SHAs ([#837](https://github.com/Consensys/gnark-crypto/issues/837))
-- apply `go fix` modernizations ([#820](https://github.com/Consensys/gnark-crypto/issues/820))
-
+- fix stale code generated files ([#827](https://github.com/Consensys/gnark-crypto/issues/827))
+- **deps:** bump golang.org/x/crypto from 0.48.0 to 0.52.0 in the go_modules group across 1 directory ([#853](https://github.com/Consensys/gnark-crypto/issues/853))
+### Feat
+- add subgroup membership tests for all `twistededwards` curves ([#833](https://github.com/Consensys/gnark-crypto/issues/833))
+- add FFT over degree-6 extension for koalabear and babybear ([#838](https://github.com/Consensys/gnark-crypto/issues/838))
+- cube roots in Fp and Fp2 ([#825](https://github.com/Consensys/gnark-crypto/issues/825))
+- remove parallel pool and use batch subgroup check in kzg mpc verif ([#823](https://github.com/Consensys/gnark-crypto/issues/823))
+- **koalabear:** upstream FRI primitives ([#871](https://github.com/Consensys/gnark-crypto/issues/871))
+- **koalabear:** AVX-512 VectorE6 scalar mul-acc kernels ([#868](https://github.com/Consensys/gnark-crypto/issues/868))
+- **koalabear:** vectorized VectorE6.MulAccByElement ([#866](https://github.com/Consensys/gnark-crypto/issues/866))
+- **koalabear:** gather-free Poseidon2 Compressx16Columns ([#865](https://github.com/Consensys/gnark-crypto/issues/865))
+- **p256:** add e2 and cardano solver ([#831](https://github.com/Consensys/gnark-crypto/issues/831))
+- **twistededwards:** add fixed-base base scalar mul for eddsa ([#839](https://github.com/Consensys/gnark-crypto/issues/839))
+- add purego ext 6 over koalabear and babybear fields ([#772](https://github.com/Consensys/gnark-crypto/issues/772))
+### Fft/Domain
+- fix stale comment (FinerGenerator/GeneratorSqrt) ([#744](https://github.com/Consensys/gnark-crypto/issues/744))
+### Fix
+- KZG MPC setup consistency ([#857](https://github.com/Consensys/gnark-crypto/issues/857))
+- prevent small subgroup public keys ([#859](https://github.com/Consensys/gnark-crypto/issues/859))
+- subgroup membership test in shplonk ([#858](https://github.com/Consensys/gnark-crypto/issues/858))
+- unregress ExecuteAligned->Execute ([#836](https://github.com/Consensys/gnark-crypto/issues/836))
+- fix build on macOS
+- **amd64:** avoid 4-byte overread in innerProdVec AVX-512 path ([#841](https://github.com/Consensys/gnark-crypto/issues/841))
+- **fp2:** handle (non-QR, 0) input in Fp² Sqrt across all curves ([#845](https://github.com/Consensys/gnark-crypto/issues/845))
+### Perf
+- add-sub chains in `Expt` and `mulBySeed` + optimal Karabina 0-runs in `Expt` ([#860](https://github.com/Consensys/gnark-crypto/issues/860))
+- 4-bit sliding window exponentiation for all fields ([#817](https://github.com/Consensys/gnark-crypto/issues/817))
+- optimize permutation16_avx512 for F31 Poseidon2 (-17%) ([#829](https://github.com/Consensys/gnark-crypto/issues/829))
+- optimize hash-to-G1 in the highly 2-adic `Fp`  case ([#830](https://github.com/Consensys/gnark-crypto/issues/830))
+- generalize Compressx16 AVX-512 for variable colSize ([#824](https://github.com/Consensys/gnark-crypto/issues/824))
+- **extensions:** inline E6.Mul/Square for 31-bit primes (2.07x) ([#842](https://github.com/Consensys/gnark-crypto/issues/842))
+- **fft:** AVX-512 batch ops for E6 FFT on koalabear (2.97x) ([#843](https://github.com/Consensys/gnark-crypto/issues/843))
+- **koalabear:** NEON kernel for Compressx16Columns (arm64) ([#870](https://github.com/Consensys/gnark-crypto/issues/870))
+- **koalabear:** unrolled FFT kernels and SIS LimbIterator optimization                                                                                                                                                                                                                                                                                  ([#834](https://github.com/Consensys/gnark-crypto/issues/834))
+- Lazy-reduction 𝔽p2 multiplication assembly (BLS12-381, BLS12-377, BLS24-315, BLS24-317) ([#861](https://github.com/Consensys/gnark-crypto/issues/861))
+### Refactor
+- apply go fix modernizations ([#820](https://github.com/Consensys/gnark-crypto/issues/820))
+- move `internal/parallel` to `parallel` ([#819](https://github.com/Consensys/gnark-crypto/issues/819))
+### V0.21.0
+- ([#872](https://github.com/Consensys/gnark-crypto/issues/872))
 <a name="v0.20.1"></a>
-## [v0.20.1] - 2026-03-16
+## [v0.20.1] - 2026-03-17
+### Chore
+- **deps:** bump actions/setup-go from 6.2.0 to 6.3.0 in the core-actions-minor-patch group ([#814](https://github.com/Consensys/gnark-crypto/issues/814))
 ### Fix
 - correct IFMA vector mul carry propagation ([#816](https://github.com/Consensys/gnark-crypto/issues/816))
+### Release
+- v0.20.1 ([#818](https://github.com/Consensys/gnark-crypto/issues/818))
 <a name="v0.20.0"></a>
 ## [v0.20.0] - 2026-03-11
+### Add
+- Python language configuration to security scanner ([#808](https://github.com/Consensys/gnark-crypto/issues/808))
 ### Build
 - **deps:** bump golang.org/x/crypto from 0.41.0 to 0.45.0 in the go_modules group across 1 directory ([#770](https://github.com/Consensys/gnark-crypto/issues/770))
 ### CI
@@ -97,6 +105,8 @@
 - use self hosted runners ([#763](https://github.com/Consensys/gnark-crypto/issues/763))
 - merge v0.19 hotfix branch ([#766](https://github.com/Consensys/gnark-crypto/issues/766))
 - clarify PublicKey.SetBytes uses compressed public key ([#732](https://github.com/Consensys/gnark-crypto/issues/732))
+### FFT
+- Vectorization Optimization for F31 Fields ([#812](https://github.com/Consensys/gnark-crypto/issues/812))
 ### Feat
 - add bn254 poseidon2 constants and support t=4/8/12/16 ([#783](https://github.com/Consensys/gnark-crypto/issues/783))
 - lattice-based rational reconstructions for gnark scalar decompositions ([#799](https://github.com/Consensys/gnark-crypto/issues/799))
@@ -113,10 +123,15 @@
 - Add P-256 (secp256r1) elliptic curve + ECDSA ([#767](https://github.com/Consensys/gnark-crypto/issues/767))
 - add column linear combination check ([#731](https://github.com/Consensys/gnark-crypto/issues/731))
 - Jacobian Triple for `j=0` curves ([#715](https://github.com/Consensys/gnark-crypto/issues/715))
+### Feat/Batch
+- lagrange ([#745](https://github.com/Consensys/gnark-crypto/issues/745))
+### Feat/Newdomain
+- optimization ([#737](https://github.com/Consensys/gnark-crypto/issues/737))
+### Feat/Sig
+- bounds ([#725](https://github.com/Consensys/gnark-crypto/issues/725))
 ### FiatShamir
 - creation of new challenges with New() ([#811](https://github.com/Consensys/gnark-crypto/issues/811))
 ### Fix
-- Affine twisted Edwards scalar multiplication edge case ([#774](https://github.com/Consensys/gnark-crypto/issues/774))
 - fix cursor bot comments ([#803](https://github.com/Consensys/gnark-crypto/issues/803))
 - E2 MustSetRandom all elements ([#793](https://github.com/Consensys/gnark-crypto/issues/793))
 - remove duplicate import ([#762](https://github.com/Consensys/gnark-crypto/issues/762))
@@ -124,7 +139,12 @@
 - make [#740](https://github.com/Consensys/gnark-crypto/issues/740) retro compatible BitReverse generic impl
 - reintroduce BitReverse in fft package as deprecated for backward… ([#740](https://github.com/Consensys/gnark-crypto/issues/740))
 - [#727](https://github.com/Consensys/gnark-crypto/issues/727) with go generate and cosmetics ([#734](https://github.com/Consensys/gnark-crypto/issues/734))
+- Affine twisted Edwards scalar multiplication edge case ([#774](https://github.com/Consensys/gnark-crypto/issues/774))
+### Merge
+- branch 'release/v0.19'
 ### Perf
+- Optimize `Sqrt` in `Fp2` for all fields ([#757](https://github.com/Consensys/gnark-crypto/issues/757))
+- **BN254, BLS12-377/BW6-761:** revisit `mulBySeed()` addition chains in G1/2 ([#720](https://github.com/Consensys/gnark-crypto/issues/720))
 - direct quartic extension for koala and baby bears ([#779](https://github.com/Consensys/gnark-crypto/issues/779))
 - optimize (purego) extension for koalabear ([#729](https://github.com/Consensys/gnark-crypto/issues/729))
 - optimize pre-computation in fixed-argument pairings by batching double steps ([#798](https://github.com/Consensys/gnark-crypto/issues/798))
@@ -144,7 +164,6 @@
 - add for small fields int64 for exp ([#738](https://github.com/Consensys/gnark-crypto/issues/738))
 - adds E4 vector ops (avx512) ([#733](https://github.com/Consensys/gnark-crypto/issues/733))
 - **bw6:** faster direct Fp6 mul ([#776](https://github.com/Consensys/gnark-crypto/issues/776))
-- Optimize `Sqrt` in `Fp2` for all fields ([#757](https://github.com/Consensys/gnark-crypto/issues/757))
 ### Refactor
 - use more defines in assembly fine to make files less verbose ([#789](https://github.com/Consensys/gnark-crypto/issues/789))
 - code-generate Fp6 tower for BW6 curves ([#792](https://github.com/Consensys/gnark-crypto/issues/792))
@@ -170,6 +189,8 @@
 ### Feat
 - Subgroup membership testing on Bandersnatch ([#708](https://github.com/Consensys/gnark-crypto/issues/708))
 - set default size for state ([#700](https://github.com/Consensys/gnark-crypto/issues/700))
+### Feat/Iop
+- koalabear ([#695](https://github.com/Consensys/gnark-crypto/issues/695))
 ### Fix
 - refactor asm code generation to avoid use of R15 with global memory accesses ([#712](https://github.com/Consensys/gnark-crypto/issues/712))
 - MerkleDamgardHasher.Sum ([#699](https://github.com/Consensys/gnark-crypto/issues/699))
@@ -182,6 +203,8 @@
 - Legendre symbol calculation using Pornin20 ([#704](https://github.com/Consensys/gnark-crypto/issues/704))
 ### Refector
 - Add feed-forward step to CompressPoseidon2 function ([#721](https://github.com/Consensys/gnark-crypto/issues/721))
+### Updating
+- link to GLV.pdf in whole repo  ([#696](https://github.com/Consensys/gnark-crypto/issues/696))
 <a name="v0.18.2"></a>
 ## [v0.18.2] - 2025-10-28
 ### Docs
@@ -196,6 +219,8 @@
 - limit memory allocation during Vector deserialization ([#759](https://github.com/Consensys/gnark-crypto/issues/759))
 <a name="v0.18.0"></a>
 ## [v0.18.0] - 2025-06-09
+### 505
+- feat add mustsetrandom methods ([#664](https://github.com/Consensys/gnark-crypto/issues/664))
 ### Build
 - **deps:** bump golang.org/x/crypto from 0.33.0 to 0.35.0 ([#677](https://github.com/Consensys/gnark-crypto/issues/677))
 ### Chore
@@ -207,15 +232,25 @@
 ### Feat
 - remove dependency on internal package in ecc.go ([#693](https://github.com/Consensys/gnark-crypto/issues/693))
 - make <31 bit field generated using uint32 ([#676](https://github.com/Consensys/gnark-crypto/issues/676))
+### Feat/Fftext
+- ([#684](https://github.com/Consensys/gnark-crypto/issues/684))
+### Feat/Hashregistry
+- ([#687](https://github.com/Consensys/gnark-crypto/issues/687))
+### Feat/Vortex
+- options ([#689](https://github.com/Consensys/gnark-crypto/issues/689))
 ### Fix
 - remove unimplemented path from fft ext
 - Eisenstein Half-GCD convergence ([#680](https://github.com/Consensys/gnark-crypto/issues/680))
+### GKR
+- Gate Registry ([#652](https://github.com/Consensys/gnark-crypto/issues/652))
 ### Perf
 - adds avx512 poseidon2 for small fields ([#665](https://github.com/Consensys/gnark-crypto/issues/665))
 - remove useless copies in e4 mul by elem ([#667](https://github.com/Consensys/gnark-crypto/issues/667))
 - disable cobra bit reverse for small fields ([#662](https://github.com/Consensys/gnark-crypto/issues/662))
 ### Refactor
 - hash to curve ([#674](https://github.com/Consensys/gnark-crypto/issues/674))
+### Remove
+- GKR from gnark-crypto ([#670](https://github.com/Consensys/gnark-crypto/issues/670))
 <a name="v0.17.0"></a>
 ## [v0.17.0] - 2025-03-11
 ### Chore
@@ -232,9 +267,13 @@
 - poseidon2 templates ([#648](https://github.com/Consensys/gnark-crypto/issues/648))
 - ensure fast path is taken only with fixed bound and degree ([#651](https://github.com/Consensys/gnark-crypto/issues/651))
 - missing Poseidon2 round keys ([#621](https://github.com/Consensys/gnark-crypto/issues/621))
+### InterpolateOnRange
+- refactor ([#634](https://github.com/Consensys/gnark-crypto/issues/634))
 ### Perf
 - subgroup membership ([#635](https://github.com/Consensys/gnark-crypto/issues/635))
 - Poseidon2 GKR circuit ([#628](https://github.com/Consensys/gnark-crypto/issues/628))
+### Poseidon2
+- compression for small fields ([#644](https://github.com/Consensys/gnark-crypto/issues/644))
 ### Refactor
 - generify small fields extensions ([#647](https://github.com/Consensys/gnark-crypto/issues/647))
 - generate code for poseidon2_test ([#660](https://github.com/Consensys/gnark-crypto/issues/660))
@@ -244,6 +283,9 @@
 - better github bot formatting, maybe.
 ### Test
 - improve NAF decomposition test coverage ([#617](https://github.com/Consensys/gnark-crypto/issues/617))
+- **bn254, bls12-381:** test points intentionally not on sugroups G1/2 ([#658](https://github.com/Consensys/gnark-crypto/issues/658))
+### Update
+- CONTRIBUTING.md
 <a name="v0.16.0"></a>
 ## [v0.16.0] - 2025-01-31
 ### Fix
@@ -257,12 +299,16 @@
 - generify
 - update ci for slack bot ([#538](https://github.com/Consensys/gnark-crypto/issues/538))
 - **deps:** bump golang.org/x/crypto from 0.26.0 to 0.31.0 ([#579](https://github.com/Consensys/gnark-crypto/issues/579))
+### Change
+- copyright year to 2025 ([#595](https://github.com/Consensys/gnark-crypto/issues/595))
 ### Chore
 - use errors.New to replace fmt.Errorf with no parameters ([#575](https://github.com/Consensys/gnark-crypto/issues/575))
 - fix some function names in comment ([#569](https://github.com/Consensys/gnark-crypto/issues/569))
 - fix some function names in comment ([#559](https://github.com/Consensys/gnark-crypto/issues/559))
 - ignore gosec false positive
 - use golint option to include generated files ([#549](https://github.com/Consensys/gnark-crypto/issues/549))
+### Corrected
+- spelling and grammar mistakes ([#581](https://github.com/Consensys/gnark-crypto/issues/581))
 ### Docs
 - Change copyright year to 2025 (not autogenerated)
 - update element package doc ([#572](https://github.com/Consensys/gnark-crypto/issues/572))
@@ -332,9 +378,16 @@
 - division ok
 - mul by linear factor ok
 - **bw6-761:** Miller loop using direct sextic extension ([#608](https://github.com/Consensys/gnark-crypto/issues/608))
+### Feat/Kzg
+- mpcsetup ([#589](https://github.com/Consensys/gnark-crypto/issues/589))
+### Feat/Poseidon2
+- ([#553](https://github.com/Consensys/gnark-crypto/issues/553))
+### Feat/Write
+- point slice ptr ([#585](https://github.com/Consensys/gnark-crypto/issues/585))
 ### Fix
 - fixed comments and variable naming ([#603](https://github.com/Consensys/gnark-crypto/issues/603))
 - re-ran go generate for field/
+- comment of v for `SetBigInt` ([#541](https://github.com/Consensys/gnark-crypto/issues/541))
 - buffer sufficient size ([#551](https://github.com/Consensys/gnark-crypto/issues/551))
 - use sqrt in eisenstein halfgcd condition
 - consider all possible remainders
@@ -352,6 +405,13 @@
 - used upper bound of the total size in buf
 - fixed test TestMultiplyLinearFactor
 - fixed vanishing poly
+### Fix/Incorrect
+- polynomial evaluation ([#539](https://github.com/Consensys/gnark-crypto/issues/539))
+### Merge
+- branch 'feat/fflonk' of github.com:Consensys/gnark-crypto into feat/fflonk
+- branch 'master' into feat/eisenstein
+- branch 'master' into feat/fflonk
+- branch 'master' into feat/fflonk
 ### Perf
 - make SetBytes not allocate errors in non-fast path ([#599](https://github.com/Consensys/gnark-crypto/issues/599))
 - adds (some) arm NEON assembly for koalabear and babybear ([#588](https://github.com/Consensys/gnark-crypto/issues/588))
@@ -360,6 +420,7 @@
 - subgroup check ([#557](https://github.com/Consensys/gnark-crypto/issues/557))
 - adds AVX512 implementations of vector.Sum, vector.InnerProduct + assembly refactor ([#547](https://github.com/Consensys/gnark-crypto/issues/547))
 - add Vector::Add, Sub and ScalarMul assembly (and purego) implementations ([#536](https://github.com/Consensys/gnark-crypto/issues/536))
+- **eisentein/half-GCD:** only 1 remainder option
 ### Refactor
 - clean up SIS, placeholder ([#596](https://github.com/Consensys/gnark-crypto/issues/596))
 - remove dependency on ecc Encoder in fft domain marshal ([#565](https://github.com/Consensys/gnark-crypto/issues/565))
@@ -369,6 +430,8 @@
 - kill bls12-378 and bw6-756 curves
 ### Release
 - v0.15.0 ([#611](https://github.com/Consensys/gnark-crypto/issues/611))
+### Set
+- `setInfinity` public ([#552](https://github.com/Consensys/gnark-crypto/issues/552))
 ### Style
 - clean comments
 - nbInstances -> nbPolynomials
@@ -377,8 +440,13 @@
 - fix windows build
 - fix windows build
 - half-GCD test with bigger integers
+### Typo-Update
+- fflonk.go ([#584](https://github.com/Consensys/gnark-crypto/issues/584))
 ### Typos
 - squashed typo fixes ([#610](https://github.com/Consensys/gnark-crypto/issues/610))
+### Update
+- broken links ([#590](https://github.com/Consensys/gnark-crypto/issues/590))
+- ecc.md ([#563](https://github.com/Consensys/gnark-crypto/issues/563))
 
 ### Pull Requests
 - Merge pull request [#548](https://github.com/Consensys/gnark-crypto/issues/548) from Consensys/docs/pedersen
@@ -389,6 +457,8 @@
 ## [v0.14.0] - 2024-09-03
 ### Build
 - update runner and go version ([#531](https://github.com/Consensys/gnark-crypto/issues/531))
+- generify refac
+- generify
 - generify g2.go changes
 - generify pedersen_test.go changes
 - generify pedersen.go changes
@@ -404,6 +474,7 @@
 - add package documentation
 - remove TODO
 - expand method documentation
+- pedersen
 - correct BW6 tower comment
 - up E3 mul comment
 - **ecc:** refactor comments in g*.go
@@ -415,13 +486,21 @@
 ### Fix
 - fixes [#522](https://github.com/Consensys/gnark-crypto/issues/522) with bound check before computing twiddles when domain has no precompute set ([#523](https://github.com/Consensys/gnark-crypto/issues/523))
 - resolve conflict around kzg
+### Merge
+- branch 'master' into feat/pedersen-batchmultivk
+- branch 'master' into docs/up-comments
 ### Perf
 - remove uneeded bucket init in affine coordinates fixes [#529](https://github.com/Consensys/gnark-crypto/issues/529) ([#530](https://github.com/Consensys/gnark-crypto/issues/530))
+### Refac
+- pr feedback; proper options
 ### Refactor
 - variable name
 - option outputs option
+- BatchVerify -> BatchVerifyMultiVk
+- and docs: PR feedback
 - typos in comments
 - correct IsZero comments
+- **bls12-381, bls12-377:** MillerLoopFixed corresponds to gnark
 ### Test
 - add test for prefolded pok
 - fix example test
@@ -433,6 +512,8 @@
 - Merge pull request [#511](https://github.com/Consensys/gnark-crypto/issues/511) from Consensys/docs/up-comments
 <a name="v0.13.0"></a>
 ## [v0.13.0] - 2024-07-19
+### Add
+- SIS to BLS12-377 ([#470](https://github.com/Consensys/gnark-crypto/issues/470))
 ### CI
 - new attempt to fix push to master workflow
 - grmpppf
@@ -451,6 +532,8 @@
 - skipping inf points in PairFixedQ is implicit
 - **ecc:** add comment in IsOnCurve()
 - update hash to curve rfc ref and impl comment ([#478](https://github.com/Consensys/gnark-crypto/issues/478))
+### Export
+- the unrolled FFT64 out of SIS
 ### Feat
 - return constant error for quadratic non residues
 - mathfmt doc
@@ -465,6 +548,8 @@
 - quick SRS is now balanced
 - code gen for quick srs
 - avoid batch scalar mul when alpha=1 bn254
+### Fft
+- -> FFT
 ### Fix
 - m range from 1 in test
 - sis limb-decomposition works with log-two_bound > 8
@@ -476,7 +561,12 @@
 - kzg template for bn254
 - remove duplicate gkr template generation
 - **bandersnatch:** GLV bounds + test ([#516](https://github.com/Consensys/gnark-crypto/issues/516))
+- **bw6/pairing:** skipping points at inf
 - **kzg:** bw6-633 vk marshal
+### Merge
+- branch 'master' into perf/kzg-verify
+- branch 'feat/gen_fr_star' of github.com:Consensys/gnark-crypto into feat/gen_fr_star
+- branch 'master' into feat/kzg_dummy_srs
 ### Perf
 - batchInvert 1/P.Y in fixed-arg pairing
 - unsafe.WriteSlice ([#501](https://github.com/Consensys/gnark-crypto/issues/501)) ([#503](https://github.com/Consensys/gnark-crypto/issues/503))
@@ -490,29 +580,34 @@
 - **bls12-381:** precomuting lines in pairing in affine
 - **bls24-315:** precomuting lines in pairing in affine
 - **bls24-315:** use precomputed affine lines in kzg
-- **bls24-317:** precomuting lines in pairing in affine
 - **bls24-317:** use precomputed affine lines in kzg
-- **bn254:** precomuting lines in pairing in affine
-- **bn254:** use precomputed affine lines in kzg
+- **bls24-317:** precomuting lines in pairing in affine
 - **bn254:** optimize affine pairing with doubleAndAdd
-- **bw6:** precomuting lines in pairing
+- **bn254:** use precomputed affine lines in kzg
+- **bn254:** precomuting lines in pairing in affine
 - **bw6:** precomuting lines in pairing in affine
 - **bw6:** use precomputed affine lines in kzg
-- **bw6-633:** remove unnecessary computations in MillerLoop
-- **bw6-633:** precomuting lines in pairing in affine
+- **bw6:** precomuting lines in pairing
 - **bw6-633:** implement faster final exp hard part
-- **bw6-756:** implement faster final exp hard part
+- **bw6-633:** precomuting lines in pairing in affine
+- **bw6-633:** remove unnecessary computations in MillerLoop
 - **bw6-756:** precomuting lines in pairing in affine + kzg
 - **bw6-756:** remove unnecessary computations in MillerLoop
+- **bw6-756:** implement faster final exp hard part
 - **bw6-761:** optimize affine pairing with doubleAndAdd
-- **bw6-761:** remove unnecessary computations in MillerLoop
 - **bw6-761:** implement faster final exp hard part
-- **ecc:** faster affine Add
+- **bw6-761:** remove unnecessary computations in MillerLoop
+- **bw6/pairing:** isolate first iterations
 - **ecc:** use DoubleMixed in AddMixed when points are equal
-- **ecc:** optimize affine Add, Sub and Double
-- **ecc:** scpecialize mul by B in IsOnCurve
 - **ecc:** save 1 mul in IsOnCurve
+- **ecc:** faster affine Add
+- **ecc:** scpecialize mul by B in IsOnCurve
+- **ecc:** optimize affine Add, Sub and Double
 - **kzg:** replace 2 scalarMuls with a JointScalarMul
+### Perf,
+- feat, refactor: improve some plonk primitives ([#456](https://github.com/Consensys/gnark-crypto/issues/456))
+### Perf,Memory
+- fft without precompute ([#472](https://github.com/Consensys/gnark-crypto/issues/472))
 ### Refactor
 - remove G1 from KZG verifiying key
 - move test util package into isolated one ([#500](https://github.com/Consensys/gnark-crypto/issues/500))
@@ -534,6 +629,8 @@
 - update the tests
 - **ecc:** affine Add involving (0,0)
 - **ecc:** benchmark affine ops
+### Update
+- the templates
 
 ### Pull Requests
 - Merge pull request [#518](https://github.com/Consensys/gnark-crypto/issues/518) from Consensys/fix/flaky-fri-test
@@ -567,12 +664,17 @@
 ### Feat
 - discared useless files
 - added test for [-s]G=-[s]G
+### Feat/Kzg
+- extended transcript ([#452](https://github.com/Consensys/gnark-crypto/issues/452))
 ### Fix
 - add GT ExpGLV fix to BLS24 + BW6
 - merge and fix tests for expGLV
 - use max(size(s1), size(s2)) for ExpGLV
 - fixed mulWindowed for negative exponents
 - fixed ExpGLV in GT
+- bench detail & go generate
+### Go
+- generate
 ### Perf
 - **fft:** introduce cache efficient bit reverse shuffling ([#446](https://github.com/Consensys/gnark-crypto/issues/446))
 
@@ -595,6 +697,8 @@
 - remove extra file
 ### Edwards
 - improve the performance of Add, MixedAdd and IsOnCurve ([#441](https://github.com/Consensys/gnark-crypto/issues/441))
+### Edwards/Pointextended
+- avoid equality check in Add
 ### Feat
 - delete playground
 - added tests for non malleability of ecdsa
@@ -608,6 +712,8 @@
 - remove swifft files, removed const error
 - fixed malleability issue ecdsa/eddsa
 - fixed ambiguous unmarshalling eddsa
+### Go
+- generate
 ### Multiexp
 - avoid direct coordinate access to check for zero points ([#414](https://github.com/Consensys/gnark-crypto/issues/414))
 ### Refactor
@@ -622,6 +728,10 @@
 - Merge pull request [#442](https://github.com/Consensys/gnark-crypto/issues/442) from jsign/jsign-edwards-extended
 <a name="v0.11.2"></a>
 ## [v0.11.2] - 2023-08-18
+### Add
+- a bunch of "nosec G404" comments in test code ([#399](https://github.com/Consensys/gnark-crypto/issues/399))
+### Adding
+- testing for deserialization of G1 and G2 points ([#393](https://github.com/Consensys/gnark-crypto/issues/393))
 ### Build
 - update go mod deps
 - generify gates var
@@ -630,11 +740,22 @@
 - generify marshal changes
 - generify
 - generify bn254 changes
+### Copy
+- with fresh buffer now also copies all bufM, bufMValues, bufRes ([#402](https://github.com/Consensys/gnark-crypto/issues/402))
+### Create
+- pull_request_template.md
+- SECURITY.md
+### Disable
+- check shadowing in govet linter ([#397](https://github.com/Consensys/gnark-crypto/issues/397))
+### Do
+- not XOR with zero ([#398](https://github.com/Consensys/gnark-crypto/issues/398))
 ### Docs
 - ConsenSys -> Consensys ([#406](https://github.com/Consensys/gnark-crypto/issues/406))
 - explain FoldCommitments
 ### Edwards
 - optimize point negation ([#413](https://github.com/Consensys/gnark-crypto/issues/413))
+### Enable
+- misspell linter & fix findings ([#401](https://github.com/Consensys/gnark-crypto/issues/401))
 ### Feat
 - added size accessor on poly
 - added polynomial.SetSize
@@ -661,16 +782,32 @@
 - pedersen folding bug
 - more innef assign
 - innef assignment in test
+- some implicit memory aliasing in for loops ([#395](https://github.com/Consensys/gnark-crypto/issues/395))
+- some typos ([#394](https://github.com/Consensys/gnark-crypto/issues/394))
+### Fix/Gkr
+- eq bug ([#421](https://github.com/Consensys/gnark-crypto/issues/421))
+### Merge
+- branch 'master' into develop
 ### Msm
 - semaphore to limit CPUs + better split strategy (up to 25% perf boost on 96cores) ([#403](https://github.com/Consensys/gnark-crypto/issues/403))
 ### Perf
 - dont waste too much memory in fft domain ([#437](https://github.com/Consensys/gnark-crypto/issues/437))
 - small memory alloc optimization ([#435](https://github.com/Consensys/gnark-crypto/issues/435))
 - fast path for SIS with logTwoBound: 8, logTwoDegree: 6 ([#416](https://github.com/Consensys/gnark-crypto/issues/416))
+### Refactor/Gkr
+- test vectors ([#425](https://github.com/Consensys/gnark-crypto/issues/425))
+### Run
+- golangci-lint on generated files ([#396](https://github.com/Consensys/gnark-crypto/issues/396))
 ### Style
 - move aux func down
 ### Test
 - check error
+### Update
+- README.md
+- README.md
+- issue templates
+- issue templates
+- issue templates
 
 ### Pull Requests
 - Merge pull request [#438](https://github.com/Consensys/gnark-crypto/issues/438) from Consensys/develop
@@ -688,6 +825,8 @@
 - Merge pull request [#429](https://github.com/Consensys/gnark-crypto/issues/429) from Consensys/release/v0.11.1
 <a name="v0.11.0"></a>
 ## [v0.11.0] - 2023-05-02
+### Add
+- `CopyWithFreshBuffer` a function to copy the state ([#370](https://github.com/Consensys/gnark-crypto/issues/370))
 ### Build
 - go generate
 - generify bn254 changes
@@ -702,6 +841,8 @@
 - make comments more godoc friendly
 - remove comment
 - remove DO NOT EDIT from non-autogenerated files
+### Eliminate
+- 2 allocations in a single Pedersen call
 ### Feat
 - fix v computation in ECDSA signature ([#385](https://github.com/Consensys/gnark-crypto/issues/385))
 - make `mapToCurve` public to allow for custom cofactor clearing ([#372](https://github.com/Consensys/gnark-crypto/issues/372))
@@ -721,6 +862,8 @@
 - **linter:** ineffassign in Fpk marshal
 ### Perf
 - **kzg:** remove G2 scalar mul in single verification
+### Precompute
+- point multiplication results in pedersen
 ### Refactor
 - break pedersen key into proving (committing) and verifying
 - move roundtrip func to utils
@@ -741,6 +884,8 @@
 - limited revival of kzg.Srs
 ### Style
 - no loop when serializing one object only
+### Update
+- the limb decomposition of the SIS ([#389](https://github.com/Consensys/gnark-crypto/issues/389))
 
 ### Pull Requests
 - Merge pull request [#391](https://github.com/Consensys/gnark-crypto/issues/391) from ConsenSys/develop
@@ -764,6 +909,9 @@
 - ECDSA HashToInt bytes-bits mismatch ([#428](https://github.com/Consensys/gnark-crypto/issues/428))
 <a name="v0.10.0"></a>
 ## [v0.10.0] - 2023-03-29
+### Add
+- a small experiment around the performances of SIS
+- more comments for the `MakeHash`
 ### Build
 - ran go generate
 ### Docs
@@ -783,30 +931,59 @@
 - experiment parallel sis
 - restored latest fft
 - restored fp, fr, etc
+### Feat,
+- style: NewSIS now takes max elems to hash; clean benchmarks in sis
 ### Fix
 - code generation fp6
 - mods smaller than 5; overestimating nbword
 - invalid infinity point encoding
 - SIS on 64bit only
+- benchmark Sum(nil) call
 - **MillerLoop:** return 1 when size(pairs)=0 after infinity filter
+### Merge
+- branch 'develop' into bls12381-tower-gnark
+- remote-tracking branch 'upstream/develop' into develop
+- branch 'develop' into perf/tensor-commitment
+- branch 'feat/fftopt' into perf/tensor-commitment
+- branch 'perf/tensor-commitment' of github.com:ConsenSys/gnark-crypto into perf/tensor-commitment
+- branch 'develop' into perf/tensor-commitment
+- branch 'develop' into perf/tensor-commitment
+- remote-tracking branch 'upstream/develop' into develop
+### Parallelize
+- the tensor commitment. Uses a `func() hash.Hash` instead of a `hash.Hash` when constructing the instance. Thus, this is a breaking change.
 ### Perf
-- faster init + simplify bit processing loop
-- fix todo with small domain path
-- optimized sis
-- kzg BatchOpenSinglePoint more parallelization
-- kept the fastest method for sis
+- minor optim in iop package
 - use bitset in batch invert
-- iop ratio more parallelization. reuse cosets
+- kept the fastest method for sis
 - 3 muls instead of 4 sis
 - less memallocs, check for zeroes
+- faster init + simplify bit processing loop
+- optimized sis
 - experiment without memcopy not great
-- minor optim in iop package
+- iop ratio more parallelization. reuse cosets
+- kzg BatchOpenSinglePoint more parallelization
+- fix todo with small domain path
+- **bls12-377/pairing:** isolate first iteration to avoid a MulByLine
 - **bls24-317:** optimize final exp
 - **bn254:** use Fuentes et al. instead of Duquesne-Ghammam hard part
+- **bn254/pairing:** isolate second iteration to avoid a point double
 - **bw6-756:** optimize GT subgroup membership
-- **pairings:** isolate first iteration to avoid a MulByLine
+- **pairing/bls12-377:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bls12-378:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bls12-381:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bls24-315:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bls24-317:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bn254:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bw6-633:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bw6-756:** use somwewhat-sparse/spare multiplication in ML
+- **pairing/bw6-761:** use somwewhat-sparse/spare multiplication in ML
 - **pairings:** isolate last iteration to avoid a double/add
+- **pairings:** isolate first iteration to avoid a MulByLine
 - **stark-curve:** no subgroup check on prime-order curve
+### Perf/Tensor
+- commitment ([#341](https://github.com/Consensys/gnark-crypto/issues/341))
+### Pre-Merge
+- fft oncoset
 ### Refactor
 - expose fft.Generator() method
 - export bls12-381 tower
@@ -815,6 +992,10 @@
 - fft.WithCoset() -> fft.OnCoset()
 - sis.py -> sis.sage
 - **pairings:** make DoubleStep and AddMixedStep private
+### Repush
+- the modifs I made
+### Run
+- tests with Go 1.19 and 1.20
 ### Style
 - remove dead comments
 - code cleaning
@@ -827,6 +1008,9 @@
 - skip tensor commitment test on 32bit arch for now
 - added sis sage test case generation
 - still good
+### [Sher]
+- delete comment
+- export E3,E6
 
 ### Pull Requests
 - Merge pull request [#368](https://github.com/Consensys/gnark-crypto/issues/368) from ConsenSys/develop
@@ -853,6 +1037,8 @@
 - ECDSA HashToInt bytes-bits mismatch ([#428](https://github.com/Consensys/gnark-crypto/issues/428))
 <a name="v0.9.1"></a>
 ## [v0.9.1] - 2023-02-14
+### 321
+- bn254mimc test vector ([#323](https://github.com/Consensys/gnark-crypto/issues/323))
 ### Build
 - go generate
 - weird staticcheck rule
@@ -883,7 +1069,7 @@
 - Merkle tree to panic upon hash write error
 - pedersen_hash added to stark curve
 - signing interface changes and bn254 impl
-- add Vector support to ecc marshal encoder ([#336](https://github.com/Consensys/gnark-crypto/issues/336))
+- edDsa SignFr and VerifyFr
 - gkr.Circuit.MemoryRequirements
 - can pass workers pool in
 - parallel versions of computing gate inputs
@@ -893,7 +1079,7 @@
 - generify parallel.Execute
 - pre-hashed message in eddsa
 - pre-hashed message in ecdsa
-- thread-safe pool
+- add Vector support to ecc marshal encoder ([#336](https://github.com/Consensys/gnark-crypto/issues/336))
 - adds Vector in field package
 - first sumcheck attempt. Need specialized fiatshamir
 - more usable WriteString instead of "Decompose"
@@ -914,18 +1100,20 @@
 - generified gkr tests. test case generation still not working
 - some test generification
 - generify gkr.tmpl
-- edDsa SignFr and VerifyFr
+- thread-safe pool
 - nuke element.Bit() closes [#306](https://github.com/Consensys/gnark-crypto/issues/306) ([#331](https://github.com/Consensys/gnark-crypto/issues/331))
-- generic pool
+- remove unused test hash entries
 - generify multi-fan-out input bugfix
 - generified benchmark, parallelism and top sort
-- add minimal implem of stark curve
+- generic pool
 - clean ups
+- pool class, functions cleaned up
 - basic benchmarking
+- autogenerate test vector generator. crashes :p
 - test vector utils for all
 - a first attempt at separate test vector utils
 - parsing polynomials; more trouble than worth
-- remove unused test hash entries
+- add minimal implem of stark curve
 - gkr test vector codegen works for rationals
 - autogen gkr tests
 - code generation for poly.Text
@@ -951,6 +1139,8 @@
 - MORE ABSTRACTION 🥲 Evaluating the final claim may be hard
 - **ecdsa:** use aes-ctr in signing randomness
 - **templates:** ecdsa package for all curves
+### Feat/Iop
+- arguments ([#282](https://github.com/Consensys/gnark-crypto/issues/282))
 ### Fix
 - static checks
 - no repeated claims in FinalEvalProof
@@ -1051,23 +1241,46 @@
 - **stark-curve:** point encoder (a!=0)
 - **stark-curve:** svdw hash-to-curve (coeff A!=0)
 - **template:** entries var re-declared
+### Merge
+- branch 'develop' into perf/gkr
+- branch 'develop' into 304-field-agnostic-fiat-shamir-challenge-names
+- branch 'develop' into 304-field-agnostic-fiat-shamir-challenge-names
+- branch 'chore/tobigintregular-deprecated' into 304-field-agnostic-fiat-shamir-challenge-names
+- branch 'develop' into feat/ecdsa
+- branch 'develop' into secp256k1/MSM
+- branch 'develop' into secp256k1/MSM
+- branch 'develop' into feat/gkr
+- branch 'develop' into feat/gkr
+- branch 'develop' into feat/gkr
+- branch 'develop' into test/gkr-autogen
+- branch 'feat/gkr' into test/gkr-autogen
+- branch 'test/small-rational' into test/gkr-autogen
+- branch 'develop' into feat/gkr
+- branch 'feat/sumcheck' into feat/gkr
+- branch 'feat/sumcheck' into feat/gkr
+- branch 'feat/sumcheck' into feat/gkr
+- branch 'feat/sumcheck' into feat/gkr
+- branch 'feat/sumcheck' into feat/gkr
 ### Perf
+- parallel WireAssignment.Complete for bn254
+- concurrency in computeGJ. to make pool maps thread-safe
+- minor adjustements to iop package ([#334](https://github.com/Consensys/gnark-crypto/issues/334))
+- step 1, use the new pool for computeGJ and next
+- simplify gkr pool
 - parallelize computeGJ more effectively
+- mimc on bls12-377/fr uses x^17 as a permutation
 - parallel Fold
 - step 2 Combine
-- step 1, use the new pool for computeGJ and next
-- minor adjustements to iop package ([#334](https://github.com/Consensys/gnark-crypto/issues/334))
-- mimc on bls12-377/fr uses x^17 as a permutation
-- multilin.Fold without writing top part in memory
-- parallel WireAssignment.Complete for bn254
-- simplify gkr pool
-- workerPool in gkr
 - reduced many memory leaks to two
-- parallelism in computeGJ but faulty
-- concurrency in computeGJ. to make pool maps thread-safe
 - some rudimentary parallelism
+- workerPool in gkr
+- parallelism in computeGJ but faulty
+- multilin.Fold without writing top part in memory
+- **all curves/ecdsa:** faster verification with JointScalarMul
 - **ecdsa:** avoid 2 inverses in verify (affine scalarMul)
 - **ecdsa:** no bigInt allocation
+- **stark-curve/ecdsa:** faster verification with JointScalarMul
+- **stark-curve/perdersen-hash:** use Strauss-Shamir scalarMul
 ### Refactor
 - include secp256k1 in code generation
 - move some routines from gkrVectors
@@ -1097,6 +1310,8 @@
 - **ecdsa:** remove Params struct
 - **ecdsa:** marshal + follow interface
 - **ecdsa:** make hashToInt accessible for gnark
+### Refactor/No
+- map hash ([#338](https://github.com/Consensys/gnark-crypto/issues/338))
 ### Revert
 - deleted mimc.Write documentation
 - Remove EdDSA SignNum and VerifyNum
@@ -1156,6 +1371,12 @@
 - Merge pull request [#259](https://github.com/Consensys/gnark-crypto/issues/259) from ConsenSys/bench/gkr
 <a name="v0.9.0"></a>
 ## [v0.9.0] - 2023-01-05
+### Arm64,Purego
+- field arithmetic mul for arm64 and cleanup build tags ([#257](https://github.com/Consensys/gnark-crypto/issues/257))
+### Avoid
+- big.Int assign see [#292](https://github.com/Consensys/gnark-crypto/issues/292) ([#296](https://github.com/Consensys/gnark-crypto/issues/296))
+### Batch
+- affine msm + generic in msm ([#261](https://github.com/Consensys/gnark-crypto/issues/261))
 ### Build
 - re-ran gofmt with go1.19, updated ci to that
 ### Docs
@@ -1163,23 +1384,45 @@
 ### Feat
 - field.Hash ([#271](https://github.com/Consensys/gnark-crypto/issues/271))
 - add secp256k1 curve
+### Feat/Add
+- decompose mimc ([#265](https://github.com/Consensys/gnark-crypto/issues/265))
+### Feat/Commitment
+- ([#266](https://github.com/Consensys/gnark-crypto/issues/266))
+### Feat/Gkr
+- ([#243](https://github.com/Consensys/gnark-crypto/issues/243))
 ### Fix
 - make BigInt a pointer receiver
 - remove generated fr/pedersen package from secp256k1
 - rebase on develop
+- [#267](https://github.com/Consensys/gnark-crypto/issues/267): fp.Inverse heap alloc ([#272](https://github.com/Consensys/gnark-crypto/issues/272))
 - no compressed marshall because no spare bit
 - **secp256k1:** no partitionScalars because there is no spare bit
 - typos ([#262](https://github.com/Consensys/gnark-crypto/issues/262))
+### Merge
+- branch 'develop' into feat/secp256k1
+- branch 'develop' into feat/secp256k1
 ### Perf
 - **MSM:** save 4 mul in ext-Jac add
 - **bn254:** faster subgroup membership
+### Perf/Goldilocks
+- mult ([#239](https://github.com/Consensys/gnark-crypto/issues/239))
 ### Refactor
 - rebase on develop (field api)
 - mark ToBigIntRegular as deprecated, introduce BigInt method ([#290](https://github.com/Consensys/gnark-crypto/issues/290))
 - clean code generation for endo-based computations ([#281](https://github.com/Consensys/gnark-crypto/issues/281))
 - **bn254:** remove unused variable (fixedCoeff)
+### Remove
+- `internal/` dependencies in field generated code ([#287](https://github.com/Consensys/gnark-crypto/issues/287))
+### Removes
+- `FromMont` and `ToMont` from `field.Element` api ([#288](https://github.com/Consensys/gnark-crypto/issues/288))
+### Replace
+- partitionScalarOld by partitionScalar in batchScalarMul ([#284](https://github.com/Consensys/gnark-crypto/issues/284))
 ### Style
 - typo
+### Test/Msm-Zero
+- ([#244](https://github.com/Consensys/gnark-crypto/issues/244))
+### `Element.SetBytesCanonical`,
+- `element.BigEndian` and `element.LittleEndian` ([#286](https://github.com/Consensys/gnark-crypto/issues/286))
 
 ### Pull Requests
 - Merge pull request [#297](https://github.com/Consensys/gnark-crypto/issues/297) from ConsenSys/develop
@@ -1190,6 +1433,12 @@
 - Merge pull request [#240](https://github.com/Consensys/gnark-crypto/issues/240) from ConsenSys/go1.19
 <a name="v0.8.0"></a>
 ## [v0.8.0] - 2022-08-04
+### Add
+- BLS24-317 curve ([#179](https://github.com/Consensys/gnark-crypto/issues/179))
+### Audit
+- fixes/arya ([#236](https://github.com/Consensys/gnark-crypto/issues/236))
+### Batch
+- point conversion: explicitly overwrite (0,0) when point at inf + test ([#225](https://github.com/Consensys/gnark-crypto/issues/225))
 ### Build
 - updated go.mod direct deps
 - go mod tidy
@@ -1210,6 +1459,10 @@
 ### Clean
 - replace modulus generated by constants, add zero-alloc SetRandom ([#194](https://github.com/Consensys/gnark-crypto/issues/194))
 - remove uneeded x86 asm and files ([#192](https://github.com/Consensys/gnark-crypto/issues/192))
+- pairing + optim. BN254 ([#189](https://github.com/Consensys/gnark-crypto/issues/189))
+### Delete
+- asm_noadx.go.3589697353
+- element_test.go.3410739089
 ### Docs
 - updated changelog for v0.8.0
 - polish readme.md with updated godoc subpackage links ([#235](https://github.com/Consensys/gnark-crypto/issues/235))
@@ -1220,6 +1473,8 @@
 - prepare v0.8.0 release notes
 - added twitter handle and security policy links
 - updated doi
+### Exponentiation
+- in `Fpk`, cyclotomic `Fpk` and `GT` ([#159](https://github.com/Consensys/gnark-crypto/issues/159))
 ### Feat
 - simplified low degree check
 - lagrange polys, a couple of poly funcs
@@ -1264,8 +1519,9 @@
 - **fri:** modified challenge generation so it fits in a snark variable
 - **fri:** evaluation field is exported
 - **fri:** removed unsused variable
+### Field
+- arithmetic cleanup ([#178](https://github.com/Consensys/gnark-crypto/issues/178))
 ### Fix
-- Handle edge case in Karabina decompression ([#219](https://github.com/Consensys/gnark-crypto/issues/219))
 - check nbTasks config when running msm, test all possible c-bit windows in when testing.Short not set) ([#226](https://github.com/Consensys/gnark-crypto/issues/226))
 - race condition with supportAdx relique in internal/fptower
 - element.SetString(_) returns error if invalid input instead of panic
@@ -1297,6 +1553,17 @@
 - TestDeriveQueriesPositions passes
 - fixed failing tests (polynomial.go, bls12-381)
 - dusted off polynomial.go (bls377, no code gen yet)
+- Handle edge case in Karabina decompression ([#219](https://github.com/Consensys/gnark-crypto/issues/219))
+### Hash2Curve
+- uniform interface ([#188](https://github.com/Consensys/gnark-crypto/issues/188))
+### Merge
+- branch 'develop' into feat/GT-compression
+- branch 'refactor/non-mont-params' into codegen/svdw-hash
+- branch 'develop' into feat/fri
+- branch 'develop' into feat/GT-compression
+- branch 'develop' into feat/GT-compression
+- branch 'feat/GT-strong-BLS12-BW6' into feat/GT-compression
+- branch 'feat/GT-strong-BLS12-BW6' into feat/GT-compression
 ### Perf
 - remove unecessary inverse in KZG-verify
 - faster GLV scalar decompostion
@@ -1333,12 +1600,19 @@
 - cleanup
 - fix [#205](https://github.com/Consensys/gnark-crypto/issues/205) - msm bench with different bases ([#206](https://github.com/Consensys/gnark-crypto/issues/206))
 - bn254 hash to g2
+- bn254g2
 - vectors generated using https://github.com/armfazh/h2c-go-ref
 - complete tests for bn254g1, not cross verified
 - empty msg, q, q0, q1
 - added BitLen test
 - reduce load on CI
 - **all curves:** compress/decompress pairing result
+### Throw
+- an error when inverse by 0 in `BatchCompressTorus()` ([#222](https://github.com/Consensys/gnark-crypto/issues/222))
+### Update
+- endian revert process logic
+### [Clean]
+- curves ([#187](https://github.com/Consensys/gnark-crypto/issues/187))
 
 ### Pull Requests
 - Merge pull request [#237](https://github.com/Consensys/gnark-crypto/issues/237) from ConsenSys/develop
@@ -1408,6 +1682,8 @@
 - **bls12-378:** add companion twisted edwards to GT-strong BLS12-378
 - **bw6-756:** add companion twisted Edwards
 - **bw6-756:** add companion twisted Edwards
+### Feat/Inverse
+- verification ([#161](https://github.com/Consensys/gnark-crypto/issues/161))
 ### Fix
 - IsUint64 coherence with other methods, convert from montgomery beforehands
 - twisted curve formulae for GT-strong embedded curve (a != -1)
@@ -1425,6 +1701,23 @@
 - **bls12-378:** set root of unity for FFT
 - **bw6-633:** typo FrMultiplicativeGen=13
 - **sswu:** specify CoordExtRoot for BLS12-377
+### Merge
+- branch 'develop' into fix/generators_sswu
+- branch 'master' into develop
+- branch 'develop' into fix/generators_sswu
+- branch 'master' into develop
+- branch 'feat/GT-strong-BLS12' into feat/GT-strong-BLS12-BW6
+- branch 'develop' into feat/GT-strong-BLS12
+- branch 'feat/GT-strong-BLS12' into feat/GT-strong-BLS12-BW6
+- branch 'feat/GT-strong-BLS12' into feat/GT-strong-BLS12-BW6
+- branch 'develop' into feat/GT-strong-BLS12
+- branch 'feat/GT-strong-BLS12' into feat/GT-strong-BLS12-BW6
+- branch 'feat/GT-strong-BLS12' of github.com:consensys/gurvy into feat/GT-strong-BLS12
+- branch 'feat/GT-strong-BLS12-BW6' of github.com:consensys/gurvy into feat/GT-strong-BLS12-BW6
+### Perf
+- **bls12-378/tEd:** smallest A coeff
+- **bls12-378/tEd:** smallest A coeff
+- **bw6-756/tEd:** smallest A coeff
 ### Refactor
 - move signature/ constructors to signature/eddsa
 - eddsa generated for all twisted ed curve, including bandersnatch
@@ -1434,6 +1727,10 @@
 - make twistededwards all template generated
 - **sswu template:** NotOne is not always used
 - **sswu template:** NotOne is not always used
+### Rm
+- useless
+### Sswu
+- e2 generic ([#149](https://github.com/Consensys/gnark-crypto/issues/149))
 ### Style
 - correct comment in config file
 - cleaned comments related to cosets
@@ -1481,6 +1778,7 @@
 - bls12-381 g1 hash auto generated
 - standardize sqrt
 - move big int slicing to bavard
+- encode sqrtRatio params
 - generic isogeny map
 - attempt to generate evaluate_poly
 - bls12-381 HashToG1 works
@@ -1534,6 +1832,8 @@
 - mimc is compliant with ethereum
 - twisted edwards templates
 - **tEdwards:** cofactor ToMont() not FromMont()
+### Merge
+- branch 'develop' into fix/fft_cosets
 ### Perf
 - init constants in sync.Once in MiMC
 - **bandersnatch:** extended coordinates
@@ -1543,6 +1843,8 @@
 - property based testing of IntToMont
 - Move field related funcs to field.Field
 - CurveInfo
+### Rename
+- Neq to NotEqual
 ### Revert
 - Inverse0 to have own PR
 - no assemly
@@ -1565,6 +1867,7 @@
 - vectors form standard doc for existing ExpandMsgXmd implementation
 - bench: add x=y cases
 - match against generic implementation
+- **G1, G2:** specific test for subgroup membership test
 
 ### Pull Requests
 - Merge pull request [#152](https://github.com/Consensys/gnark-crypto/issues/152) from ConsenSys/feat/clean_kzg
@@ -1602,69 +1905,75 @@
 - zkteam -> gnark
 - update field IsUIint64 doc
 ### Feat
-- addition of test with a tampered proof
-- addition of permutation proof in lookup proof (table version)
-- addition of proof of permutation
+- addition of benchmark
+- field.SetString now supports 0b 0o 0x prefixes (base 2, 8 and 16)
+- added field.SetInt64
+- Update factor compression works. No speedup? Broke Json conv
+- Naive GCD works
 - added UnmarshalJSON and MarshalJSON on fields
 - added field.Text(base) to return field element string in a given base, like big.Int
-- field.SetString now supports 0b 0o 0x prefixes (base 2, 8 and 16)
+- addition of test with a tampered proof
 - Autogen P20
+- addition of proof of permutation
 - ScalarMul-->mulWindowed, modified blinding of scalar in tests
 - Three ways of dealing with signed numbers in montgomery reduction
 - Signed mont-reduce
 - code gen for integrating permutation proof
-- Test for corrective factor consistency
-- Naive GCD works
-- addition of benchmark
-- added field.SetInt64
-- added quick and dirty benchmarking script
+- addition of permutation proof in lookup proof (table version)
+- Naive GCD improved
+- morning snapshot. Issue with neg
 - added support for intX and uintX fixes [#109](https://github.com/Consensys/gnark-crypto/issues/109)
+- Code generated, faulty
+- added quick and dirty benchmarking script
 - pre-compute addition chains for Sqrt and Legendre exp functions
 - added addchain for all sqrt
-- Naive GCD improved
 - Full paper implemented, unknown bug
 - Full paper implemented, tests passing
+- Test for corrective factor consistency
 - **bls24:** experiment with Fp-Fp2-Fp4-Fp12-Fp24 tower
 - **kzg:** test tampered proofs whith quotient set to zero
-- **plookup:** challenges are derived using Fiat Shamir
 - **plookup:** addition of prover and verifier for tables
-- **plookup:** proof generation
+- **plookup:** challenges are derived using Fiat Shamir
 - **plookup:** addition of templates
+- **plookup:** proof generation
 - **plookup:** adding missing files in templates
 - **plookup:** generated plookup for all curves
 - **plookup:** addition of benchmark
+### Feat,Perf
+- use addchain to generate addition chains for Sqrt method
 ### Fix
-- Optimization 3 works, but with many watches
-- started adding the missing parts of the quotietn
-- fixed bug for 64b
-- 32bit compatible assertMatch for bn254/fp
-- semi-compressed bn254/fp
-- Update factor negation works
-- fixed doc file
+- unused code (nSquare)
 - number of iterations corrected. integration tests pass
+- fixed bug for 64b
+- init addchain cache only when needed
+- semi-compressed bn254/fp
+- template used file path for doc instead of file name
+- Neg passes, lingering issues with test randomizer
+- fixed quotient computation
 - unbroke the tests
 - ensure ecc.Info() is set
+- Integration test codegen works. Failing edge cases with len(q)
 - fix neg template to actually use borrow value
 - All bn254 tests pass but TestMonReduceNegFixed
 - ecc.Info() returns lightweight field info, without calling the whole field generation including addchain generations
 - fixes [#104](https://github.com/Consensys/gnark-crypto/issues/104) code generation for saturated modulus like secp256k1 incorrect. added secp256k1 test
-- fixed quotient computation
+- removed error for invalid domain size in kzg
 - fixed test generation
 - fixed file generation
-- removed error for invalid domain size in kzg
-- Neg passes, lingering issues with test randomizer
-- remove use of R15 for small moduli mul [#113](https://github.com/Consensys/gnark-crypto/issues/113)
 - fixed doc generation
-- template used file path for doc instead of file name
+- fixed doc file
+- 32bit compatible assertMatch for bn254/fp
+- remove use of R15 for small moduli mul [#113](https://github.com/Consensys/gnark-crypto/issues/113)
+- Update factor negation works
 - fixed exp takes a value, not a pointer. also random field generation test don't generate addchains
 - temporaries element in addition chain back to pointers, they will be on the stack anyway, simple template
 - fixed exp template takes element name as parameter
 - restored randomness generation via Fiat Shamir
-- unused code (nSquare)
+- started adding the missing parts of the quotietn
 - computation of last piece of quotient ok
 - Non-const t: Precomputation gives little speedup: 1511,1463,1551
 - Optimization 3 works, removed debugging code, down to 1879 ns/op
-- init addchain cache only when needed
+- Optimization 3 works, but with many watches
 - full proof (without Fiat Shamir) passes
 - **bls24:** fix Fp24 test
 - **bn254:** correct Expt() addchain
@@ -1674,22 +1983,34 @@
 - **plookup:** fixed wrong bound for completion of t and f
 - **plookup:** computation of h is correct
 - **plookup:** computation of Z ok
+### Ignore
+- Goland project files
+- .DS_Store
+### Merge
+- branch 'develop'
+- branch 'develop' of github.com:ConsenSys/gnark-crypto into develop
+- branch 'improvement/field-inv-pornin20' into perf/compressed-update-factors
+- remote-tracking branch 'origin/develop' into improvement/field-inv-pornin20
+- branch 'style/broke-inv' into improvement/field-inv-pornin20
+- branch 'develop' into experiment/BLS24
 ### Perf
+- signed sos ftw
+- Towards 1 mont-red per u,v update instead of 2. mulModR dev'd
 - Branch-free signed non-mont word multiplication
 - Field element - Word multiplication implemented
-- Replace mulWRegular with faster branched version
 - partial rollback for bn254-fp
 - Four update factor vars
 - fewer helper variables
 - Combined updates factor to be signed, next: fewer helper vars
+- Removed debug logic
+- Replace mulWRegular with faster branched version
 - Field element - Word multiplication implemented
-- signed sos ftw
 - Batch each 2 u,v updates. Update factors correct result incorrect
 - Inlined conversion factor manipulation
-- Removed debug logic
 - Linear comb w 1 MontRed instead of 2. Slow (debug logic inline)
 - field inverse optimizations
 - **Miller loops:** specialized mul by curve coeff
+- **bls12-377/fp:** -1/5 in Montgomery (saves 1 neg)
 - **bls12-381:** faster Miller loop (sparse-sparse mul)
 - **bls12-381:** faster final exp (faster expt)
 - **bls24:** compute frobenius coefficients
@@ -1697,6 +2018,7 @@
 - **bn254:** addchain with max squares (weighting mul x2.6 cyclosq)
 ### Refactor
 - SOS Montgomery Reduction
+- **E2, E4:** Mul by bTwistCoeff
 - **bn254:** G2 memebership test uses psi directly
 ### Revert
 - remove mathfmt (for now)
@@ -1727,6 +2049,9 @@
 - added property test for addchain based fixed exp
 - deterministic sqrt bench
 - Consistency check on top
+### Update
+- README.md
+- README.md
 
 ### Pull Requests
 - Merge pull request [#121](https://github.com/Consensys/gnark-crypto/issues/121) from ConsenSys/perf/ML-doubling
@@ -1821,8 +2146,14 @@
 - **experimental:** msm splits first chunk processing if scalar is on one word
 ### Fix
 - use low c bits only for small values in msm
+### Merge
+- branch 'develop'
+- branch 'develop' into msm-ones
+- branch 'develop' into msm-ones
+- remote-tracking branch 'origin/field-inverse' into feat/karabina
 ### Perf
 - **bls12:** faster G2 membership (eprint 2021/1130 sec.4)
+- **bls12,bls24:** uses a mix of Granger-Scott and Karabina in Expt
 - **bls12-377:** use asm MubBy5 as MulByNonResidue
 - **bls24:** mix Karabina+GS+BatchInvert for faster FinalExp (Expt)
 - **bw6-633:** fast GT-subgroup check
@@ -1974,13 +2305,31 @@
 - **template:** Expt test to include negative seed
 - **templates:** no psi for bw6 endomorphism test
 - **twisted Edwards:** fixed Neg(), and fixes [#57](https://github.com/Consensys/gnark-crypto/issues/57)
+### Merge
+- branch 'develop' of https://github.com/ConsenSys/gnark-crypto into develop
+- branch 'develop' of https://github.com/ConsenSys/gnark-crypto into develop
+- branch 'develop' of https://github.com/ConsenSys/gnark-crypto into develop
+- remote-tracking branch 'refs/remotes/origin/develop' into develop
+- branch 'msm-cpus' into develop
+- branch 'cleanupkzg' into develop
+- branch 'feat/bw6-633' of github.com:consensys/gnark-crypto into feat/bw6-633
+- branch 'develop' into feat/kzg_update
+- branch 'develop' into bw6-633
+- branch develop into bw6-633
+- branch 'develop' into ci/fuzzandbench
+- branch 'perf/ecc' into develop
+- branch 'feat/kzg' of github.com:ConsenSys/gnark-crypto into feat/kzg
+- branch 'develop' of github.com:ConsenSys/gnark-crypto into develop
+- branch 'develop' of github.com:ConsenSys/gnark-crypto into develop
+- branch 'develop' of github.com:ConsenSys/gnark-crypto into develop
 ### Perf
 - minor perf improvments in bw6 tower
 - minor serialization chaanges in kzg
 - **all curves:** twisted Edwards companions arithmetic with a=-1
+- **bls12:** faster G2 subgroup checks
 - **bls12:** faster G2 clear cofactor
 - **bls12:** faster G2 subgroup checks --> psi^2=phi+1
-- **bls12:** faster G2 subgroup checks
+- **bls12, templates:** faster G2 subgroup checks
 - **bls12-377:** remove one add, one sub in e2.Square
 - **bn:** optimize Expt (no conditional branching)
 - **bn254:** Expt in 2-NAF
@@ -1989,7 +2338,7 @@
 - **bw6-633:** divide G1 cofactor formula by 4
 - **bw6-633:** optimized hard part in final exp
 - **fft:** introduced flatten kernel for n==8 and asm impl for butterfly to minimze memory writes
-- **kzg:** use syntetic division to divide by x-a
+- **kzg:** remove useless fft in dividebyxminusa
 - **kzg:** dividePolyByXminusA parallelism
 - **kzg:** dividePolyByXminusA uses precomputed domain twiddle
 - **kzg:** merge both loop in divideXpoly into 1
@@ -1998,8 +2347,11 @@
 - **kzg:** reuse memory for batchopen poly division
 - **kzg:** added batch inversion in dividePolyByXminusA
 - **kzg:** parallelize s = 1 / (x-a)
-- **kzg:** remove useless fft in dividebyxminusa
+- **kzg:** use syntetic division to divide by x-a
 - **kzg:** simplified dividePolyByXminusA, no need to shift
+### Perf,
+- test(all curves): optimze MulBy034/014 for pairing
+- test(BN): twisted Edwards BN-companion in reduced form (a=-1)
 ### Refactor
 - removed deprecated MulAssign, AddAssign and SubAssign apis
 - moved crypto/* under /
@@ -2030,12 +2382,16 @@
 - **fft:** use close(chan)
 - **kzg:** cosmetics
 - **kzg:** cosmetics
+### Style,Tests
+- added KZG benchmarks
 ### Test
 - added mulGeneric vs mul assembly on E2 in bn254 and bls12-381
 - bls24-315 added mulGeneric vs mulAsm E2 test
 - **all curves:** test endomorphisms phi and psi
+- **bn,bls12:** added few tests
 - **curves:** use IsInSubGroup instead IsOnCurve MapToCurveG1Svdw test
 - **template:** include bw6 in pairing_test.go
+- **∀ curves:** test pairing with points at infinity
 ### Tests
 - added e2.Neg test in code generation
 
@@ -2094,6 +2450,11 @@
 - add/dbl exJac
 - add/dbl exJac
 - point.SetBytes can now be called concurently with same byte slice input
+### Internal/
+- correct naming in BenchmarkDouble
+### Merge
+- branch 'msm/extJac' of github.com:consensys/gurvy into msm/extJac
+- remote-tracking branch 'refs/remotes/origin/develop' into develop
 ### Perf
 - delay coordinates conversion
 - delay coordinates conversion
@@ -2116,6 +2477,11 @@
 - migrated gnark/backend/fft into fft/
 - migrated goff packages into /field/...
 - moved curves into /curve/...
+### Refactor,Feat
+- add/dbl in extJac
+- mixed add/dbl in extJac
+- add/dbl in extJac
+- mixed add/dbl in extJac
 ### Style
 - consistent copyright holder and year
 - remove some empty lines
@@ -2129,10 +2495,21 @@
 - Merge pull request [#32](https://github.com/Consensys/gnark-crypto/issues/32) from ConsenSys/fix/clobbered_bp
 <a name="v0.3.8"></a>
 ## [v0.3.8] - 2021-02-01
+### Bls12/
+- fmt
 ### Bls377
 - final exp hard part eprint 2020/875
 - ML entirely on the twist (ABLR)
 - ML entirely on the twist (ABLR)
+### Bls377,
+- bls381: fix goroutines (write to ch after add)
+- bn256, bw761: g1/g2 go generate
+- bls381: fix goroutines (write to ch after add)
+- bn256, bw761: g1/g2 go generate
+### Bls377,Bw761/
+- addition of twisted Edwards
+### Bls377/
+- apply the same [#27](https://github.com/Consensys/gnark-crypto/issues/27) changes to bls377
 ### Bls381
 - final exp hard part eprint 2020/875
 - no precompute and go routines in pairing, wip
@@ -2143,6 +2520,8 @@
 - inline lineEval() in MilleLoop
 - ML entirely on the twist (ABLR)
 - change G1 and G2 generators for interop
+### Bn256/
+- no precompute and go routines in pairing, wip
 ### Bw6
 - add E6 tests
 - correct comments in FinalExp
@@ -2151,6 +2530,8 @@
 - fix bw6 pairing API to take slices of points and mutualize squares
 - go fmt
 - fix bw6 pairing API to take slices of points and mutualize squares
+### Bw6/
+- up goff (faster fp mul)
 ### Bw761
 - change G1 and G2 generators for interop
 - PairingCheck API + ML bench
@@ -2160,10 +2541,34 @@
 - g1/g2 template add proj to jac conversion
 - get rid of goroutines in ML
 - g1/g2 template add proj to jac conversion
+### Fixed
+- map to curve
+### Fixes
+- [#28](https://github.com/Consensys/gnark-crypto/issues/28)
 ### Fp12
 - improved cyclotomicSquare
 ### Fp6
 - cyclotomic square in Expt()
+### Go
+- fmt (forgot it again)
+### Go.Mod
+- updated goff to v0.3.10
+- updated to latest goff
+### In
+- bls*,bn256: removed fp4square* and factored cyclosquare
+### Linting
+- for PR
+### Merge
+- branch 'develop' of github.com:ConsenSys/gurvy into develop
+- branch 'youssef/ML-ABLR' of github.com:consensys/gurvy into youssef/ML-ABLR
+### README.Md
+- update pairing benchmark results
+### Re-Ran
+- go:generate with latest goff
+### Rebase
+- on develop
+### Twisted
+- Edwards marshal/unmarshal to/from compressed points
 ### TwistedEdwards
 - addition of Marshal/Unmarshal+tests, addition of templates, modified GetEdwardsCurve to not expose order (in big.Int)
 
@@ -2175,10 +2580,25 @@
 - Merge pull request [#23](https://github.com/Consensys/gnark-crypto/issues/23) from ConsenSys/youssef/bw6-API-pairing
 <a name="v0.3.7"></a>
 ## [v0.3.7] - 2021-01-04
+### Bn256/
+- bls381/: moved interop tests in internal/interop fixes [#22](https://github.com/Consensys/gnark-crypto/issues/22)
+### Fix
+- previous commit: re-ran go generate with updated go.mod dependencies
 <a name="v0.3.6"></a>
 ## [v0.3.6] - 2020-12-22
+### Added
+- MultiExp on affine (alias to Jacobian one)
+- NewEncoder and NewDecoder per curve to facilitate curve object (de)serialization, optionnaly using point compression
+- e2.lexico..largest method, adapted from zkcrypto/bls381
+### Asm/
+- ensure we test all assembly path on amd64 with no adx instruction
+- ensure we test all assembly path on amd64 with no adx instruction
+### Bls,
+- bn: doc Pair and PairingCheck
 ### Bls377
 - multiple MillerLoops
+### Bls377/.../E2.Go
+- in Sqrt the non square is hardcoded now
 ### Bls381
 - PairingCheck func for eth precompile
 - 1 MillerLoop func + error handling
@@ -2196,26 +2616,109 @@
 - added failing interop test
 - added scalar mul interop tests
 - more interop test on GT serialization
+### Bls381,Bn256
+- scalarmul in twisted edwards takes scalar in big.Int; addition of Neg function
+### Bls381/
+- e2 mul and square asm cleaned up, slightly faster
+- added point addition interop fuzz testing
+- started to fuzz test against other impl
 ### Bls831
 - multiple MillerLoops error handling
 ### Bn256
 - multiple miller loops
+### Bn256/
+- interop_test.go clean up and add benchmark jacobian addition against other
+- added benchmarks against other pairing impls
+- added interop test with google and cloudflare implementations, from go-ethereum (wip)
+### Bn256/Pairing.Go
+- fix refactoring mistake
 ### Bw761
 - added e6 Bytes() and SetBytes()
+### Bw761/
+- added Pair() API for compatibility with other curves
+### Cherry-Pick
+- asm fix
 ### Circleci
 - ignoring .s files when checking generate output
+### Cleaning
+- file structure: move fp tower into internal/fptower
+### Decoding
+- compressed points is now done in parallel
+### E12/GT
+- added binary encoding Bytes() and SetBytes()
+### E2.Exp
+- signature now matches Element.Exp. added e2.Exp benchmark
 ### Feat
 - **bls381:** generalize tripleML to xML
 - **bls381:** factorize sq in 3 ML products
+### File
+- structure is cleaner, templates are still dirty
 ### Fix
 - substitute == by Equal in e12
 - substitute == by Equal in e12
+- linter wanings
+- static check errors: handling errors when calling SetRandom or w.Write
+- package name in _fallback.go files
+- serialization bugs: bls381 was using 2 bits only, and metadata was not masked to match specs
+- previous commit
+- go.mod
+### Fixed
+- names in benchmarks for gxJacExtended for gofmt
+### Fq12.SetBytes
+- uses fp.Element.SetBytes(): slower, but safer.
+### G1
+- -> G1Affine.
+### G1/G2
+- serialization: store e2.A1 before e2.A0 to match specs
+- serialization: use non-montgomery form
+### GX
+- SetBytes now uses fp.Element.SetBytes(): slower but safer.
+### GXAffine
+- -> GX: public point is now affine by default without suffix
+### GXJac
+- is re exported... Reason: point addition might be used for signatures like BLS/Boneh Boyen signatures (for ecdsa also), to implement those signatures one should work directly in Jacobian
+- --> gXJac: jacobian structs are now package private
+### Go
+- fmt
+### Go.Mod
+- updated to latest goff v0.3.8
+- updated to latest bavard, refactored template generation to use file names instead of regexp
+- udpated to goff v0.3.7
+- updated goff and bavard for faster builds
+### Hash.Go
+- -> hash_to_curve.go
+### Internal/
+- added apicheck_test.go to ensure pairing api matches between curves.
+- added apicheck_test.go to ensure pairing api matches between curves.
+- refactoring progress
+- wip, change tempaltes to .tmpl files
+- using latest bavard for code gen, factorizing code between libs
+- updated code genreation in goff and bavard to enable faster builds
+### Internal/Asm
+- added NO_LOCAL_POINTERS to asm function making calls without pointers on the stack
+### Internal/Generator
+- clean up
+- clean up
+### Internal/Templates
+- fq12 code cleaning
+### Internal/Test
+- reduce fuzzing on mutliexp tests for faster dev workflow
+### Internal/Tests
+- using SetBytes in gopter Fp generators for fuzzing
 ### Marshal
 - len slice of points encoded on uint32 instead of uint64.
 - remove unecessary buffer allocatiosn in loop, added benchmark for e2.Sqrt
 - added BytesRead and BytesWritten to Decoder and Encoder objects
 ### MultiExp
 - the function must be called from an affine point and return an affine poitn
+### Pairing/
+- use sync.Pool for lineEvals allocations. MillerLoop now returns GT instead of *GT
+### Re-Ran
+- go:generate
+### Removed
+- TODO in internal/generator
+### Reverted
+- some commits for compatibility purposes...
 ### Template
 - pairing test
 ### Templates
@@ -2225,6 +2728,9 @@
 - correct EFD URL in comments (g*p -> g1p)
 ### Unmarshal
 - now perfoms subgroup check when deserializing points
+### Updated
+- to latest goff. e12.Bytes() now returns an array
+- goff to avoid useless indirect dependencies in go.mod
 ### Wip
 - added Bytes() and SetBytes() method on point with binary encoding and optional point compression
 
@@ -2237,30 +2743,131 @@
 - re-exposing GT.MulByXXX methods needed by gnark standard library
 <a name="v0.3.4"></a>
 ## [v0.3.4] - 2020-10-19
+### Added
+- pairing example for the godoc; changed visibility to some internal pairing functions, which are now package private
+### Bls381/
+- set edwards.Order to the order of the base point and not the order of the curve. Closes [#15](https://github.com/Consensys/gnark-crypto/issues/15)
+### Bump
+- to goff v0.3.5: assembly code generation that's curve specific is now in gurvy
+### Bw761/
+- Closes [#13](https://github.com/Consensys/gnark-crypto/issues/13)
+- simplified FrobeniusCube
 ### Curves
 - curve coeff b is package private
+### G1,G2.Go
+- GLV uses 2 bits sliding window -> from 12% to 20% faster scalar mul
+### Go.Mod
+- updated to latest goff
+### Implemented
+- the Shallue and van de Woestijne method for hashing to g1/g2; wip simplified swu method for bls381
+### Internal/
+- fix scalar mul benchmark calling the same method
+- multiexp: template factorizing  on jac extended coords
+### Merge
+- branch 'master' into develop
+- branch 'master' into develop
 ### Multiexp
 - renamed MultiExpOpt to CPUSemaphore, and remove data race on the window size attribute. Made staticcheck and linter happy.
+### Projective
+- points are package private
+- point is now private
+### Replace
+- InverseUnitary by Conjugate
+- k/2-th Frobenius powers by conjugations
+### Twistededwards/
+- direct comparison of rhs and lhs for isOnCurve check
+### Updated
+- README.md
+- README.md
+### Utils/Encoding
+- added expandMsg for hash to field/hash to curve
 <a name="v0.3.3"></a>
 ## [v0.3.3] - 2020-09-23
+### Added
+- Subgroup check for points in affine coordinates
+### Bn256/
+- modified SubgroupCheck for g1, we only need to check that the point is on the curve
+### Curve
+- towers are now package private
+### Go.Mod
+- goff to latest version
+### Internal/Point
+- renamed SubgroupCheck to IsInSubGroup to be coherent with other APIs
 <a name="v0.3.0"></a>
 ## [v0.3.0] - 2020-09-22
+### Internal/Templates
+- added doc.go for each curve
 <a name="v0.3.0-alpha"></a>
 ## [v0.3.0-alpha] - 2020-09-15
+### Added
+- norm function for e2 elmts for bn256 and bls curves
+- glv for bw761, generated file similar to g1.go for bw761 (lot of duplicated code, but necessary to keep the same API accross all curves)
+- tests for lattice glv for all curves. The former version using euclidean division has not been removed.
+- lattice in bls381.go, bls377.go
+- glv with  lattice reduction for bn256 g1, tests ok, 20% faster compared to doubleandadd
+- missing files to previous commit
+- glv (with lattice) for bn256, bls381, bls377
+### Addition
+- of subgroup check in the templates, tests pass locally, not written in the code yet.
+- of fast subgroup check for all curves
+- of isOnCurve function for all curves, tests OK. The API changes for bw761 (for g2 it's called isOnTwist), other the function would be declared twice...
 ### BatchJacobianToAffine
 - don't allocate new slice to store product, use affine storage space instead
+### Bavard
+- => v0.1.5
+### Bls..
+- added cofactor clearing for g1; bn256/ added cofactor clearing for g2
+### Bls377,Bls381,Bn256.Go
+- addition of coefficients for psi o pi o psi**-1 iso, useful for efficient cofactor clearing
+### Bls381,Bls377,Bn256
+- g2.go, addition of twist o frob o twist**-1 function
+### Bls381,Bn256,Bls377
+- added Legendre symbol for e2 elmts + tests
 ### Bn256
 - added test to  ensure e2 mul and square assembly impl matches generic ones
 - enabled inlined call to wrappers E2.Mul and E2.Square making G2 point addition 10% faster
+### Bn256,
+- bls377, bls381: addition of e2.Exp (needed for the sqrt)
+### Bump
+- to goff v0.3.3 and added 32bit test in circle ci
+### Bw761/
+- cofactor clearing for g2, done with the cofactors '-_- \!
+- cofactor clearing for g1
+### Changed
+- unsafeToJac to unsafeFromJacExtended, the caller being the point to modify
 ### Circleci
 - test only main point ops on 32 bit path
 - added -short option to tests to skip long or memory greedy tests
+### Code
+- cleaning: moved gXJacExtended into multiexp part of the code, made it private. renamed ToJac and ToAffine into fromJacExtended to conform to the other api naming
 ### Curve
 - added BatchJacobianToAffine using montgomery batch inversion for G1 elements. Skipping G2 on this one
 ### Curves
 - Generators() now return generators of the r-torsion group in Jacobian coordinates
 - added Generators() getter on all curves. Added BatchScalarMultiplication method with test
 - cleanup unused parameters for old scalar multiplication
+### Ecc
+- points: remove old impl of GLV. Cleaned up benchmark for ScalarMultiplication
+- point: removed go routines from scalarMulGLV. it is slower and a burden on the caller
+### Field
+- extension tests use simple properties instead of checking SystemUnderTest
+### Finished
+- cofactor clearing of all curves except bw761, tests OK
+### Fix
+- previous commit -_-
+- previous commit: don't generate GLV code for bw761
+### G1,2.Go
+- ScalarMultiplication and ScalarMulGLV take point in Jacobian instead of affine
+### Go.Mod
+- updated to latest goff; e2.go (bn256,bls_): addition of sqrt
+- updated to goff v0.3.2
+- bump to go 1.15
+### Gpoints/
+- added scalarMul by gen method for compatibility with gnark
+### Inlining
+- functions that can be inlined
+### Merge
+- local branch into develop
 ### MultiExpOptions
 - takes a semaphore (channel) of cpu instead of number of cpus
 - fix previous commit.
@@ -2273,6 +2880,7 @@
 - refactored ScalarsToDigit method so that duplicated code in multiExpcXX methods is largely reduced to allocating buckets on the stack
 - remove c=20 as it timeouts test on circle ci for now
 - api is now sync, like the rest of gx.go apis.
+- tests: got out common point and scalar computation to speed up tests
 - less samples in generated tests, bw761 generates less multiExp variant of c
 - added comments in code. still a lot (too much) template generated and duplicated code
 - taking into account available CPUs. slightly better extended addition formula. moved multi exp tests into their own function
@@ -2283,27 +2891,261 @@
 - clean up bucket method, with 30percent gain on bn256 G1. WIP
 ### Pairing
 - sender closes channel, not receiver
+### Point
+- generation: cleaned up generator, and start cleaning up multiexp
 ### Points
 - made p.Neg() inlinable
+### Regenerated
+- elements with latest goff
+- test files for bls381
+### Run
+- go generate
+### ScalarMultiplication
+- uses 2 bits window now (5% faster)
 ### ScalarsToDigits
 - reused method in BatchScalarMultiplication
+### Split
+- multiexp code from the rest to avoid overloaded files
 ### UnsafeFromJacExtended
 - cosmetic, doc update
 <a name="v0.2.0"></a>
 ## [v0.2.0] - 2020-08-04
+### 'Naive'
+- Miller loop passes tests
+### <Curve>.Go
+- added useful reference paper for GLV
+### Add
+- bw6_761 data, no code generated yet
+### Added
+- template for g1,g2 tests, updated bw761 tests and g1, g2.go as well
+- GLV method for bn256, bls381, bls377 g1 and g2, added a template for the pairing test
+### Addition
+- bumf_ff.sh (utils/) for finite field generation using goff
+- of std double&add on g1,g2 to prepare the cleaning of multiexp
+- of setRandom function for e6 elmt (needed for gnark)
+### BW6-761
+- optimized Miller loop working
+### Bls377/E12_test.Go
+- cleaned benches
 ### Bls381
 - removed multi exp garbage, cleaned the tests using gopter
 - tests for the pairing use gopter, fixed String() on g1, g2 (thanks the templates again), implemented simple double and add for g1 and g2 using big.Int
 - got rid of the curve structure
+- pairing around 1ms
+### Bls381/E2_test.Go
+- randomly sample elmts for benches
+### Bls381/E6_tests.Go
+- randomly samples elmt for benches
+### Bn256
+- tower is tested using gopter (only property based testing)
+### Bn256/
+- e2 MulByNonResidue now has amd64 implementation and generic one
+- implemented scalar mul using order 3 endomorphism; implementation of this for bls curves on the way
+### Bn256/E2_test.Go
+- benches properly sample random element
+### Bn256/E6,12testpoints
+- reomved benchIN1, etc, numbers are randomly sampled now
+### Bn256/E_6,E12_test.Go
+- benches properly sample random elements
+### Changed
+- ToAffineFromJac to FromJacobian, with paramters called in the right order compared to previous version
 ### Circleci
 - ensures that generated files are not hand modified
 - ensures that generated files are not hand modified.
 - new workflow with more insight on unit tests
+### Clean
+- up comments for BW6-761 optimized Miller loop
+### Cleaned
+- the tower for all curves, updated readme
+- code generation mess, it uses bavard now; wip for test generation
+- up pairing for bls381, sub 1 ms now; fixed the bw761 pairing, bad scoping tampered the function, due to the templates...
+- benches in bls377/e6_test.go
+- tests e2 bls377
+- e12 for bls381
+- tower for bn256, -5% for the pairing
+- pairing generation (parts that are curve specific are now correctly handled), addition of the endomorphism trick in the code generation for all curves
+### Cyclotomic
+- squaring for bls381 and bn256 implemented
+### Delete
+- finalexp.sage
+### Deleted
+- mulByVInv..., not needed for bw6
 ### Develop
 - skip Expt tests for now because the testpoint is not in the cyclotomic subgroup
 - merge refactor-api; resolve merge conflicts, TestE12Expt failing for some reason
+### Elements
+- of the tower are now public (needed for gnark)
+### Elmts
+- of the tower extension are now public
+### Experimental-Pairing-Gen
+- comment out pairing from the template generator---it's mostly curve-specific code anyway; restore go generate ./internal/... in config.yml; regenerate code
+- regenerate bw6 tower tests for the new tower
+- add pairing tests except TestPairingLineEval
+- naive Miller loop with fr modulus number of iterations
+- add correct group generators for BW6-761; delete the sage script I used to find them
+- add sage script to compupte subgroup generators for BW6-761
+- fix comment to the correct cofactor
+- fix final-exp test points; tests now pass for BW6-761 FinalExponentiation!
+- add file finalexp.sage, a testing tool to compare final exp against sage code from eprint 2020/351
+- BW6-761: add tests for Expt, FinalExponentiation; final exp currently fails
+- add tests for field tower, Frobenius for BW6-761. Tests auto-generated by tweaking gnark commit 7dcd496
+- rename files, clean up directory structure of template generators
+- add FinalExponentiation for BW6-761; no tests
+- add SquareAssign method to fp6 template
+- add MulAssign method to fp6 template
+- BW6-761 pairing: add easy part and Expt
+- make G2 coord type configurable so as to support BW6-761
+- delete old internal/generators/template directory
+- port gpoint template into the new architecture
+- don't generate all of constants.go; generate only the import statements in imports.go
+- add support for Frobenius for curves of embedding degree 6, ie. BW6-761
+- success! generate primefields, tower, pairing for all 4 curves; TODO pairing for bw6-761 is incomplete, still need to port gpoint to the new architecture
+- update bavard
+- testing stderr output changes in bavard
+- update CTemplate to call C.Init()
+- make name constants unexported in curve.go
+- generate pairing generator
+- WIP: port pairing to the new style, not yet tested
+- add support for tower generation the new way, recover all 4 curve towers
+- success! consolidate go:generate commands, generate primefields for all curves in sequence; coooool
+- WIP: generate curve/c.go
+- WIP: add curve/ prototype
+- success! recover bls377, bls381, bn256 Frobenius constants automatically from the new template
+- WIP: regenerate bls377, bn256 the old way so as to split Frobenius code from pairing.go like in bls381. This allows convenient diff checking for the new way to generate Frobenius constants
+- success! generate Frobenius constants, bls381 only
+- put frobenius code in its own source file, bls381 only for now
+- move Frobenius, Expt codegen from tower to pairing, recover bls381 pairing as a sanity check
+- success! auto-generate the inverse of 2 in fp.  TODO: generate all code for one curve before moving on to the next
+- WIP: prototype: use primefields to generate a piece of the tower generator
+- WIP: split primefield, tower into two executables
+- WIP: split tower, pairing into two executables; generate only BW6-761 for now
+- WIP: begin tower refactoring
+### Feature/Bw6-761
+- restore generation of bw6-761 minus pairing code
+- move pairing computations (Frobenius, Expt) from fp12 to pairing
+- fix build---comment out incomplete code for bw6-761 pairing
+- WIP: save current state before trying something new
+- tweak: remove duplicate license from curve code
+- generate stub pairing.go for bw6-761; pairing is non-functional
+- template FinalExponentiation: use package names for curves to select the proper code
+- move FinalExponentiation method from e12 to pairing to facilitate e6 FinalExpoonentiation for BW6-761 curve
+- tweak: add SetOne() method to e6 field tower, tweak comments in the other fields
+- clean-up field tower: flag Equal method for deletion.  It would be nice to re-order the field tower methods so their presented in the same order in each field extension, but I don't have time for more clean-up
+- tweak: remove duplicate DO NOT EDIT comments
+- tweak: mulAssign use PairingResult instead of e12
+- add a switch to disable e12 and pairing codegen---should fix circleci. Also: use PairingResult instead of e12, print error messages to sterr only in main()
+- add bw6_761.go, remove e12, pairing code; at least it compiles now
+### Feature/Bw6-781
+- WIP, generate code for BW6-761 for the first time, a big mess to clean
+- add TODOs to delete redundant fields from GenerateData struct
+### Fix
+- go.mod with correct goff path
+### Fixed
+- benches e§
+- benches e6 bw761
+- benches bw761
+- backwards written conversion functions; change the names of functions when the receiver is one of the operand by adding Assign in the function name
+- conflict cap name naming
+- lower name file generation :/
+- config.yml
+- [#3](https://github.com/Consensys/gnark-crypto/issues/3), computation of s1 and s2 uses big.Int, scalarMulEndo is still faster
+### Goff
+- 0.2.2
+### Internal/
+- generator cosmetic clean up. added bw761 just for base field generation through goff
+### Internal/Generator
+- commented tower generation and made go vet happier
+### Merge
+- branch 'points-cleanup' into develop
+- branch 'feature/bw6-761' into experimental-pairing-gen
+- branch 'feature/bw6-761' of github.com:ConsenSys/gurvy into feature/bw6-761
+- branch 'feature/bw6-761' into experimental-pairing-gen
+- branch 'feature/bw6-761' into experimental-pairing-gen
+- branch 'feature/bw6-761' of github.com:ConsenSys/gurvy into feature/bw6-761
+- branch 'develop' into feature/bw6-761
+### Merged
+- pairings-cleanup, accepted only incoming changes. Updated README and bn256 pairing_test.go
+- tower-cleanup, accepted only incoming changes
+### Modif
+- dependency go.mod (points on goff[@develop](https://github.com/develop))
+### Pairing
+- passes
+### Pairing-Gen
+- fix build for bw6-761
+### Projective
+- coordinates for twisted Edwards arithmetic
+### Refactor-Constants
+- replace E12, E2 with PairingResult, G2CoordType
+- bls381/pairing.go: refactor twoInv into a new mulByNonResidueInv helper
+- template generator: delete commented-out templates for MulByNonResidue
+- template generator: delete TwoInv code
+- e12 template: comment out MulByNonResidue method
+- e2 template: switch comment with panic() for easy detection in the future
+- e2 template: comment out fpInlineMulByNonResidueInv template
+- e6 template: remove MulByNonResidue, MulByNonResidueInv methods
+- e2 template: remove MulByNonResidue, MulByNonResidueInv methods; inline them instead
+- comment out MulByNotv2 from the template generator
+- bw761: remove MulByXXX, embed their bodies directly into mulAssign, add some comments
+- bw761: replace fourinv string conversion with hard-coded value
+- same as above for bls381, bn256
+- bls377: regenerate tests for e12 by tweaking gnark commit 7dcd496ba42799bf1d4b695226ce6cc4c1f48792
+- port the above changes into the template generator, regenerate code to ensure it's correct
+- same as above for bls381, bn256
+- bls377: move MulByVW, MulByV, MulByV2W from e12.go to pairing.go, delete MulByV2NRInv, MulByNWNRInv, MulByWNRInv
+- fix bug in MulByNonResidueInv for bls381, bn256; good thing no one called this code; good thing we had tests... :rolleyes:
+- collapse template fp6MulByNonResidueBody into template fp6InlineMulByNonResidue
+- collapse template fp2MulByNonResidueBodyInv into template fp2InlineMulByNonResidueInv, clean up some dollar signs
+- collapse template fp2MulByNonResidueBody into template fp2InlineMulByNonResidue
+- collapste template fpMulByNonResidueInvBody into template fpInlineMulByNonResidueInv, more comment cleaning
+- collapste template fpMulByNonResidueBody into template fpInlineMulByNonResidue, clean up generated comments
+### Refactor-Cyclotomicsquare
+- remove duplicate code in pairing.go for all curves
+- remove unneeded MulByNonResidue, MulByNonResidueInv from fp2 for bw761
+- remove dead code
+- optimize bls381 MulByNonResidue
+- restore template generation in config.yml
+- now in template generator for all curves
+- WIP refactor CyclotomicSquare into template generator for bn256; worked out of the box!  Bwahahaaa!
+- WIP: refactor CyclotomicSquare into template generator for bls377
+- WIP: refactor CyclotomicSquare into template generator for bls381 only
+### Regenerated
+- base field with latest goff
+### Remove
+- deprecated Mul/Add/Sub Assign apis
+- support for GLV point multiplication
+### Removed
+- internal/ garbage, will reuse templates once they are cleaned
+- unless functions, implemented cyclotomic squaring for all curves
+- prints
+### Renamed
+- bw6_761 to bw761 to be compliant with the others
+### Replaced
+- old internal/ folder
+### Restored
+- parts of the templates that are common to all degree 12 curves
+### Run
+- go mod tidy
+### Same
+- work, for the last curve bw761
+- work as below, for bn256. This pairing uses NAF instead of binary dec for Ate loop; precompute function needed a little modification
+- work as below but for bls377; also fixed the B parameter for bls377, remove bls377_test.go (??), fixed the B param for bls377 (templates... '-_-)
+### Scalar
+- mul using endo implemented for bls curves
+### The
+- tower is tested using gopter for all curves, caught an error on Neg for all curves, fixed it
+### Update
+- fields with goff 0.2.1
+### Updated
+- README.md
+- to latest goff: some E2 methods now have a ASM implementation
+- circleci/config.yml
+- README
+- fr/fp
+- dependencies
 ### WIP
 - optimized Miller loop
+### Wip
+- pairing
 
 ### Pull Requests
 - Merge pull request [#11](https://github.com/Consensys/gnark-crypto/issues/11) from ConsenSys/refactor-cyclotomicsquare
@@ -2312,13 +3154,33 @@
 - Merge pull request [#4](https://github.com/Consensys/gnark-crypto/issues/4) from ConsenSys/endomul-remove
 <a name="v0.1.1"></a>
 ## [v0.1.1] - 2020-04-08
+### -Utils/
+- removed the parallel task management (only used in deprecated function multiExpFormer) -g1, g2.go files: removed the multiExpFormer (deprecated) function from the template generator
+### Bump
+- goff version
+### Merge
+- branch 'develop'
+- branch 'cleaning' into develop
+- branch 'cleaning'
+### Parallel
+- was used after all :/ (still removed multiExpFormer)
 <a name="v0.1.0"></a>
 ## [v0.1.0] - 2020-04-07
+### Moved
+- edwards curve from gnark in twistededwards
+### Regenerated
+- field arithmetic with goff v0.2.0
 
 ### Pull Requests
 - Merge pull request [#2](https://github.com/Consensys/gnark-crypto/issues/2) from ConsenSys/develop
 <a name="v0.0.1"></a>
 ## v0.0.1 - 2020-03-23
+### First
+- commit
+### Porting
+- gnark/ecc to gurvy
+### Updated
+- doc
 [v0.22.0]: https://github.com/Consensys/gnark-crypto/compare/v0.21.0...v0.22.0
 [v0.21.0]: https://github.com/Consensys/gnark-crypto/compare/v0.20.1...v0.21.0
 [v0.20.1]: https://github.com/Consensys/gnark-crypto/compare/v0.20.0...v0.20.1
