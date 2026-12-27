@@ -202,6 +202,95 @@ func TestDecoderNestedError(t *testing.T) {
 		}
 	})
 }
+
+func TestDecoderOversizedHeader(t *testing.T) {
+	t.Parallel()
+
+	oversized := []byte{0xff, 0xff, 0xff, 0xff}
+
+	runCases := func(t *testing.T, wrap func([]byte) io.Reader) {
+		t.Run("[]uint64", func(t *testing.T) {
+			var out []uint64
+			if err := NewDecoder(wrap(oversized)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized header")
+			}
+		})
+		t.Run("[][]uint64", func(t *testing.T) {
+			var out [][]uint64
+			if err := NewDecoder(wrap(oversized)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized header")
+			}
+		})
+		t.Run("[][]uint64_inner", func(t *testing.T) {
+			data := append([]byte{0, 0, 0, 1}, oversized...)
+			var out [][]uint64
+			if err := NewDecoder(wrap(data)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized inner header")
+			}
+		})
+		t.Run("[][]fr.Element", func(t *testing.T) {
+			var out [][]fr.Element
+			if err := NewDecoder(wrap(oversized)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized header")
+			}
+		})
+		t.Run("[][][]fr.Element", func(t *testing.T) {
+			var out [][][]fr.Element
+			if err := NewDecoder(wrap(oversized)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized header")
+			}
+		})
+		t.Run("[][][]fr.Element_inner", func(t *testing.T) {
+			data := append([]byte{0, 0, 0, 1}, oversized...)
+			var out [][][]fr.Element
+			if err := NewDecoder(wrap(data)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized inner header")
+			}
+		})
+		t.Run("[]G1Affine", func(t *testing.T) {
+			var out []G1Affine
+			if err := NewDecoder(wrap(oversized)).Decode(&out); err == nil {
+				t.Fatal("expected error on oversized header")
+			}
+		})
+	}
+
+	t.Run("with_Len", func(t *testing.T) {
+		runCases(t, func(b []byte) io.Reader { return bytes.NewReader(b) })
+	})
+	t.Run("without_Len", func(t *testing.T) {
+		runCases(t, func(b []byte) io.Reader { return struct{ io.Reader }{bytes.NewReader(b)} })
+	})
+}
+
+func FuzzDecoder(f *testing.F) {
+	f.Add([]byte{0xff, 0xff, 0xff, 0xff})
+	f.Add([]byte{0, 0, 0, 0})
+	f.Add([]byte{0, 0, 0, 1, 0xff, 0xff, 0xff, 0xff})
+	f.Fuzz(func(t *testing.T, data []byte) {
+		decodeAll := func(wrap func([]byte) io.Reader) {
+			var u64s []uint64
+			_ = NewDecoder(wrap(data)).Decode(&u64s)
+
+			var u64ss [][]uint64
+			_ = NewDecoder(wrap(data)).Decode(&u64ss)
+
+			var frs []fr.Element
+			_ = NewDecoder(wrap(data)).Decode(&frs)
+
+			var frss [][]fr.Element
+			_ = NewDecoder(wrap(data)).Decode(&frss)
+
+			var frsss [][][]fr.Element
+			_ = NewDecoder(wrap(data)).Decode(&frsss)
+
+			var g1s []G1Affine
+			_ = NewDecoder(wrap(data)).Decode(&g1s)
+		}
+		decodeAll(func(b []byte) io.Reader { return bytes.NewReader(b) })
+		decodeAll(func(b []byte) io.Reader { return struct{ io.Reader }{bytes.NewReader(b)} })
+	})
+}
 func TestIsCompressed(t *testing.T) {
 	t.Parallel()
 	var g1Inf, g1 G1Affine
