@@ -305,15 +305,11 @@ func (z *E12) MulBy01(c0, c1 *E4) *E12 {
 	a.Mul(&z.C0, c0)
 	b.Mul(&z.C1, c1)
 
-	tmp.Add(&z.C1, &z.C2)
-	t0.Mul(c1, &tmp)
-	t0.Sub(&t0, &b)
+	t0.Mul(c1, &z.C2)
 	t0.MulByNonResidue(&t0)
 	t0.Add(&t0, &a)
 
-	tmp.Add(&z.C0, &z.C2)
-	t2.Mul(c0, &tmp)
-	t2.Sub(&t2, &a)
+	t2.Mul(c0, &z.C2)
 	t2.Add(&t2, &b)
 
 	t1.Add(c0, c1)

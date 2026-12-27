@@ -24,11 +24,20 @@ type lineEvaluation struct {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
-	f, err := MillerLoop(P, Q)
+	f, err := millerProduct(P, Q)
 	if err != nil {
 		return GT{}, err
 	}
 	return FinalExponentiation(&f), nil
+}
+
+func millerProduct(P []G1Affine, Q []G2Affine) (GT, error) {
+	if len(P) >= 10 && len(P) == len(Q) {
+		if f, ok := millerLoopAffine(P, Q); ok {
+			return f, nil
+		}
+	}
+	return MillerLoop(P, Q)
 }
 
 // PairingCheck calculates the reduced pairing for a set of points and returns True if the result is One
@@ -36,13 +45,11 @@ func Pair(P []G1Affine, Q []G2Affine) (GT, error) {
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func PairingCheck(P []G1Affine, Q []G2Affine) (bool, error) {
-	f, err := Pair(P, Q)
+	f, err := millerProduct(P, Q)
 	if err != nil {
 		return false, err
 	}
-	var one GT
-	one.SetOne()
-	return f.Equal(&one), nil
+	return finalExpCheck(&f), nil
 }
 
 // FinalExponentiation computes the exponentiation (∏ᵢ zᵢ)ᵈ
@@ -57,45 +64,149 @@ func FinalExponentiation(z *GT, _z ...*GT) GT {
 		result.Mul(&result, e)
 	}
 
-	var t [3]GT
+	var a, t GT
+	if !finalExpPrefix(&result, &a) {
+		return result
+	}
+	t.Expt(&a).Expt(&t)
+	// In the cyclotomic subgroup p² - 1 ≡ p⁴ mod Φ₁₂(p).
+	a.FrobeniusSquare(&a).FrobeniusSquare(&a)
+	t.Mul(&t, &a)
+	result.Mul(&result, &t)
+	return result
+}
+
+// finalExpPrefix replaces z by the cube of its easy part and sets a to
+// the easy part raised to A=(s-1)²(s+p). Returns false for the identity.
+func finalExpPrefix(z, a *GT) bool {
+	var t GT
 
 	// Easy part
 	// (p⁶-1)(p²+1)
-	t[0].Conjugate(&result)
-	result.Inverse(&result)
-	t[0].Mul(&t[0], &result)
-	result.FrobeniusSquare(&t[0]).
-		Mul(&result, &t[0])
+	// For f=a+bw, conjugate(f)/f = (a²+vb²-2abw)/(a²-vb²).
+	var aa, bb, vbb, inv fptower.E6
+	aa.Square(&z.C0)
+	bb.Square(&z.C1)
+	vbb.MulByNonResidue(&bb)
+	inv.Sub(&aa, &vbb).Inverse(&inv)
+	t.C0.Add(&aa, &vbb).Mul(&t.C0, &inv)
+	cross := &t.C1
+	cross.Add(&z.C0, &z.C1).Square(cross)
+	cross.Sub(&aa, cross).Add(cross, &bb).Mul(cross, &inv)
+	z.FrobeniusSquare(&t).
+		Mul(z, &t)
 
-	var one GT
-	one.SetOne()
-	if result.Equal(&one) {
-		return result
+	if z.IsOne() {
+		return false
 	}
 
 	// Hard part (up to permutation)
 	// Daiki Hayashida, Kenichiro Hayasaka and Tadanori Teruya
 	// https://eprint.iacr.org/2020/875.pdf
-	t[0].CyclotomicSquare(&result)
-	t[1].ExptHalf(&t[0])
-	t[2].InverseUnitary(&result)
-	t[1].Mul(&t[1], &t[2])
-	t[2].Expt(&t[1])
-	t[1].InverseUnitary(&t[1])
-	t[1].Mul(&t[1], &t[2])
-	t[2].Expt(&t[1])
-	t[1].Frobenius(&t[1])
-	t[1].Mul(&t[1], &t[2])
-	result.Mul(&result, &t[0])
-	t[0].Expt(&t[1])
-	t[2].Expt(&t[0])
-	t[0].FrobeniusSquare(&t[1])
-	t[1].InverseUnitary(&t[1])
-	t[1].Mul(&t[1], &t[2])
-	t[1].Mul(&t[1], &t[0])
-	result.Mul(&result, &t[1])
+	a.Expt(z)
+	t.InverseUnitary(z)
+	a.Mul(a, &t)
+	t.Expt(a)
+	a.InverseUnitary(a)
+	a.Mul(a, &t)
+	t.Expt(a)
+	a.Frobenius(a)
+	a.Mul(a, &t)
+	z.CyclotomicCube(z)
 
-	return result
+	return true
+}
+
+// finalExpCheck checks z^(A*s²) = z^(-3-A*p⁴), with z the easy part.
+// traceEqual32 allows the RHS to be replaced by a p^(2j)-conjugate.
+// For j=1..5 the resulting exponents are coprime to Φ₁₂(p), hence the
+// only extra candidate is z=1, which already passes. See TestTraceExponents.
+func finalExpCheck(f *GT) bool {
+	if f.IsZero() {
+		return false
+	}
+	var a, h GT
+	if !finalExpPrefix(f, &a) {
+		return true
+	}
+	h.ExptOddAbs(&a).ExptOddAbs(&h)
+	a.FrobeniusSquare(&a).FrobeniusSquare(&a)
+	f.Mul(f, &a)
+	return traceEqual32(&h, f)
+}
+
+// millerLoopAffine batches all slopes in a column. Its normalized result
+// agrees with MillerLoop only after final exponentiation. A zero denominator
+// (including infinity) requests the projective path for the whole product.
+func millerLoopAffine(P []G1Affine, Q []G2Affine) (GT, bool) {
+	n := len(P)
+	y := make([]fp.Element, n)
+	for k := range P {
+		if P[k].IsInfinity() || Q[k].IsInfinity() {
+			return GT{}, false
+		}
+		y[k].Double(&P[k].Y)
+	}
+	y = fp.BatchInvert(y)
+	x := make([]fp.Element, n)
+	for k := range x {
+		x[k].Mul(&P[k].X, &y[k]).Neg(&x[k])
+	}
+	r := append([]G2Affine(nil), Q...)
+	den := make([]E2, n)
+	prefix := make([]E2, n)
+	var f GT
+	f.SetOne()
+	for i := len(LoopCounter) - 2; i >= 0; i-- {
+		f.Square(&f)
+		for j := 0; j <= int(LoopCounter[i]); j++ {
+			// Montgomery's trick: one inversion for every doubling or addition column.
+			var acc E2
+			acc.SetOne()
+			for k := range r {
+				if j == 0 {
+					den[k].Double(&r[k].Y)
+				} else {
+					den[k].Sub(&r[k].X, &Q[k].X)
+				}
+				prefix[k] = acc
+				acc.Mul(&acc, &den[k])
+			}
+			if acc.IsZero() {
+				return GT{}, false
+			}
+			acc.Inverse(&acc)
+			for k := n - 1; k >= 0; k-- {
+				var inv, slope, intercept, c0, c1 E2
+				inv.Mul(&acc, &prefix[k])
+				acc.Mul(&acc, &den[k])
+				p := &r[k]
+				q := p
+				if j == 0 {
+					var xx E2
+					xx.Square(&p.X)
+					slope.Double(&xx).Add(&slope, &xx)
+				} else {
+					q = &Q[k]
+					slope.Sub(&p.Y, &q.Y)
+				}
+				slope.Mul(&slope, &inv)
+				intercept.Mul(&slope, &p.X).Sub(&intercept, &p.Y)
+				// Reuse the line intercept for y' = intercept - slope*x'.
+				if i != 0 {
+					var next E2
+					next.Square(&slope).Sub(&next, &p.X).Sub(&next, &q.X)
+					p.X = next
+					p.Y.Mul(&next, &slope).Sub(&intercept, &p.Y)
+				}
+				c0.MulByElement(&intercept, &y[k])
+				c1.MulByElement(&slope, &x[k])
+				f.MulBy01Half(&c0, &c1)
+			}
+		}
+	}
+	f.Conjugate(&f)
+	return f, true
 }
 
 // MillerLoop computes the multi-Miller loop
@@ -362,13 +473,11 @@ func PairFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluationAff
 //
 // This function doesn't check that the inputs are in the correct subgroup. See IsInSubGroup.
 func PairingCheckFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluationAff) (bool, error) {
-	f, err := PairFixedQ(P, lines)
+	f, err := MillerLoopFixedQ(P, lines)
 	if err != nil {
 		return false, err
 	}
-	var one GT
-	one.SetOne()
-	return f.Equal(&one), nil
+	return finalExpCheck(&f), nil
 }
 
 // manyDoublesAndAdd performs k consecutive doublings followed by a doubleAndAdd operation,
@@ -739,26 +848,14 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 		return GT{}, errors.New("invalid inputs sizes")
 	}
 
-	// no need to filter infinity points:
-	// 		1. if Pᵢ=(0,0) then -x/y=1/y=0 by gnark-crypto convention and so
-	// 		lines R0 and R1 are 0. It happens that result will stay, through
-	// 		the Miller loop, in 𝔽p⁶ because MulBy01(0,0,1),
-	// 		Mul01By01(0,0,1,0,0,1) and MulBy01245 set result.C0 to 0. At the
-	// 		end result will be in a proper subgroup of Fp¹² so it be reduced to
-	// 		1 in FinalExponentiation.
-	//
-	//      and/or
-	//
-	// 		2. if Qᵢ=(0,0) then PrecomputeLines(Qᵢ) will return lines R0 and R1
-	// 		that are 0 because of gnark-convention (*/0==0) in doubleStep and
-	// 		addStep. Similarly to Pᵢ=(0,0) it happens that result be 1
-	// 		after the FinalExponentiation.
+	// Infinity on either side leaves just vw in each affected line.
+	// This nonzero subfield factor disappears in the final exponentiation.
 
 	// precomputations
 	yInv := make([]fp.Element, n)
 	xNegOverY := make([]fp.Element, n)
 	for k := range n {
-		yInv[k].Set(&P[k].Y)
+		yInv[k].Double(&P[k].Y)
 	}
 	yInv = fp.BatchInvert(yInv)
 	for k := range n {
@@ -766,50 +863,39 @@ func MillerLoopFixedQ(P []G1Affine, lines [][2][len(LoopCounter) - 1]LineEvaluat
 			Neg(&xNegOverY[k])
 	}
 
+	// At bit 62 both lines are present. Seed with their sparse product.
+	const top = len(LoopCounter) - 2
+	var a, b, c, d E2
+	a.MulByElement(&lines[0][0][top].R1, &yInv[0]).Double(&a)
+	b.MulByElement(&lines[0][0][top].R0, &xNegOverY[0]).Double(&b)
+	c.MulByElement(&lines[0][1][top].R1, &yInv[0]).Double(&c)
+	d.MulByElement(&lines[0][1][top].R0, &xNegOverY[0]).Double(&d)
 	var result GT
-	result.SetOne()
-	var prodLines [5]E2
-
-	// Compute ∏ᵢ { fᵢ_{x₀,Q}(P) }
-	for i := len(LoopCounter) - 2; i >= 0; i-- {
-		// mutualize the square among n Miller loops
-		// (∏ᵢfᵢ)²
-		result.Square(&result)
-
-		for k := range n {
-			// line evaluation at P[k]
-			lines[k][0][i].R1.
-				MulByElement(
-					&lines[k][0][i].R1,
-					&yInv[k],
-				)
-			lines[k][0][i].R0.
-				MulByElement(&lines[k][0][i].R0,
-					&xNegOverY[k],
-				)
-			if LoopCounter[i] == 0 {
-				// ℓ × res
-				result.MulBy01(
-					&lines[k][0][i].R1,
-					&lines[k][0][i].R0,
-				)
-
-			} else {
-				lines[k][1][i].R1.
-					MulByElement(
-						&lines[k][1][i].R1,
-						&yInv[k],
-					)
-				lines[k][1][i].R0.
-					MulByElement(
-						&lines[k][1][i].R0,
-						&xNegOverY[k],
-					)
-				prodLines = fptower.Mul01By01(
-					&lines[k][0][i].R1, &lines[k][0][i].R0,
-					&lines[k][1][i].R1, &lines[k][1][i].R0,
-				)
-				result.MulBy01245(&prodLines)
+	result.C1.B1.Add(&a, &c)
+	result.C1.B2.Add(&b, &d)
+	result.C0.B0.Mul(&a, &c)
+	result.C0.B2.Mul(&b, &d)
+	a.Add(&a, &b)
+	c.Add(&c, &d)
+	result.C0.B1.Mul(&a, &c).Sub(&result.C0.B1, &result.C0.B0).Sub(&result.C0.B1, &result.C0.B2)
+	a.SetOne().MulByNonResidue(&a)
+	result.C0.B0.Add(&result.C0.B0, &a)
+	for i := top; i >= 0; i-- {
+		start := 0
+		if i == top {
+			start = 1
+		}
+		for k := start; k < n; k++ {
+			for j := 0; j <= int(LoopCounter[i]); j++ {
+				l := &lines[k][j][i]
+				var c0, c1 E2
+				c0.MulByElement(&l.R1, &yInv[k])
+				c1.MulByElement(&l.R0, &xNegOverY[k])
+				if k == 0 && j == 0 {
+					result.SquareLine(&c0, &c1)
+				} else {
+					result.MulBy01Half(&c0, &c1)
+				}
 			}
 		}
 	}
@@ -948,4 +1034,37 @@ func (p *G2Affine) doubleAndAddStep(evaluations1, evaluations2 *LineEvaluationAf
 
 	p.X.Set(&x4)
 	p.Y.Set(&y4)
+}
+
+// traceCoordinates returns X=1+3a and B=9ξb². The relative trace to Fp4
+// is T=3(a+bw³), determined up to Fp4 conjugation. The three p⁴-conjugates
+// of h have product one, and inversion agrees with p⁶, so they are the
+// roots of Y³-TY²+conj(T)Y-1. Equal coordinates therefore identify exactly
+// one p²-orbit (including inverses).
+func traceCoordinates(h *GT) (x, b E2) {
+	x.Double(&h.C0.B0).Add(&x, &h.C0.B0)
+	var one E2
+	one.SetOne()
+	x.Add(&x, &one)
+	b.Double(&h.C1.B1).Add(&b, &h.C1.B1)
+	b.Square(&b).MulByNonResidue(&b)
+	return
+}
+
+// traceEqual32 tests h^(2^32) against the Frobenius orbit of r. It is
+// NOT an equality test for arbitrary cyclotomic elements.
+func traceEqual32(h, r *GT) bool {
+	x, b := traceCoordinates(h)
+	y, c := traceCoordinates(r)
+	var one, t E2
+	one.SetOne()
+	for range 32 {
+		// Cyclotomic squaring gives X'=(X-2)²+B and B'=4BX².
+		t.Sub(&x, &one).Double(&t).Double(&t)
+		x.Square(&x)
+		t.Sub(&x, &t).Add(&t, &b)
+		b.Mul(&b, &x).Double(&b).Double(&b)
+		x = t
+	}
+	return x.Equal(&y) && b.Equal(&c)
 }

@@ -3,6 +3,8 @@
 
 package fptower
 
+import "github.com/consensys/gnark-crypto/ecc/bw6-761/fp"
+
 // ExptMinus1 set z to x^(t-1) in E6 and return z
 // t-1 = 91893752504881257682351033800651177983
 func (z *E6) ExptMinus1(x *E6) *E6 {
@@ -117,8 +119,7 @@ func (z *E6) ExptMinus1Div3(x *E6) *E6 {
 func (z *E6) Expc1(x *E6) *E6 {
 	var result, t0 E6
 
-	result.CyclotomicSquare(x)
-	result.Mul(&result, x)
+	result.CyclotomicCube(x)
 	t0.Mul(x, &result)
 	t0.CyclotomicSquare(&t0)
 	result.Mul(&result, &t0)
@@ -133,8 +134,7 @@ func (z *E6) Expc1(x *E6) *E6 {
 func (z *E6) Expc2(x *E6) *E6 {
 	var result, t0 E6
 
-	result.CyclotomicSquare(x)
-	result.Mul(&result, x)
+	result.CyclotomicCube(x)
 	t0.Set(&result)
 	t0.nSquare(4)
 	result.Mul(&result, &t0)
@@ -142,5 +142,20 @@ func (z *E6) Expc2(x *E6) *E6 {
 	result.Mul(&result, x)
 	z.Set(&result)
 
+	return z
+}
+
+// CyclotomicCube cubes a unitary element A+Bw using A²-vB²=1.
+// Its coefficients are A(4A²-3) and B(4A²-1).
+func (z *E6) CyclotomicCube(x *E6) *E6 {
+	var t E3
+	var one fp.Element
+	one.SetOne()
+	t.Square(&x.B0).Double(&t).Double(&t)
+	t.A0.Sub(&t.A0, &one)
+	z.B1.Mul(&x.B1, &t)
+	one.Double(&one)
+	t.A0.Sub(&t.A0, &one)
+	z.B0.Mul(&x.B0, &t)
 	return z
 }

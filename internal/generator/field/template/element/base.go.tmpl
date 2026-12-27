@@ -394,9 +394,17 @@ func (z *{{.ElementName}}) Halve()  {
 		var carry uint64
 	{{- end}}
 
+	{{- if .MaskedHalve}}
+	// Add q exactly when the Montgomery residue is odd.
+	mask := -(z[0] & 1)
+	{{- range $i := .NbWordsIndexesFull}}
+	z[{{$i}}], {{if eq $i $.NbWordsLastIndex}}_{{else}}carry{{end}} = bits.{{$.Word.Add}}(z[{{$i}}], q{{$i}}&mask, {{if $i}}carry{{else}}0{{end}})
+	{{- end}}
+	{{- else}}
 	if z[0]&1 == 1 {
 		{{- template "add_q" dict "all" . "V1" "z" }}
 	}
+	{{- end}}
 	{{- rsh "z" .NbWords}}
 
 	{{- if not .NoCarry}}
