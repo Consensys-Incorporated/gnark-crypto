@@ -84,6 +84,20 @@ func TestFoldedEqTable{{.ExtensionName}}(t *testing.T) {
 
 }
 
+// TestEvalEqNoVariables{{.ExtensionName}} checks that Eq over zero variables is the empty product 1,
+// which is also what the folded Eq table of size 1 holds.
+func TestEvalEqNoVariables{{.ExtensionName}}(t *testing.T) {
+	var one {{.ElementType}}
+	one.SetOne()
+
+	m := make(MultiLin{{.ExtensionName}}, 1)
+	m[0].SetOne()
+	m.Eq(nil)
+
+	assert.Equal(t, one, EvalEq{{.ExtensionName}}(nil, nil), "Eq over zero variables must be 1")
+	assert.Equal(t, m[0], EvalEq{{.ExtensionName}}(nil, nil), "folded table disagrees with EqEval")
+}
+
 // TestFoldMultiChunk{{.ExtensionName}} checks the folds against the scalar formula on tables spanning several
 // chunks of foldChunk{{.ExtensionName}} entries, with parallel splits that are not chunk aligned.
 func TestFoldMultiChunk{{.ExtensionName}}(t *testing.T) {
