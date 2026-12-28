@@ -211,10 +211,14 @@ func (m *MultiLinE6) Add(left, right MultiLinE6) {
 //	            x
 //
 // In other words the polynomial evaluated here is the multilinear extrapolation of
-// one that evaluates to q' == h' for vectors q', h' of binary values
+// one that evaluates to q' == h' for vectors q', h' of binary values.
+// For n = 0 the product is empty and the result is 1.
 func EvalEqE6(q, h []extensions.E6) extensions.E6 {
 	var res, nxt, one, sum extensions.E6
 	one.SetOne()
+	if len(q) == 0 {
+		return one
+	}
 	for i := range len(q) {
 		nxt.Mul(&q[i], &h[i]) // nxt <- qᵢ * hᵢ
 		nxt.Double(&nxt)      // nxt <- 2 * qᵢ * hᵢ

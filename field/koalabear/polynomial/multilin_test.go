@@ -84,6 +84,20 @@ func TestFoldedEqTable(t *testing.T) {
 
 }
 
+// TestEvalEqNoVariables checks that Eq over zero variables is the empty product 1,
+// which is also what the folded Eq table of size 1 holds.
+func TestEvalEqNoVariables(t *testing.T) {
+	var one koalabear.Element
+	one.SetOne()
+
+	m := make(MultiLin, 1)
+	m[0].SetOne()
+	m.Eq(nil)
+
+	assert.Equal(t, one, EvalEq(nil, nil), "Eq over zero variables must be 1")
+	assert.Equal(t, m[0], EvalEq(nil, nil), "folded table disagrees with EqEval")
+}
+
 // TestFoldMultiChunk checks the folds against the scalar formula on tables spanning several
 // chunks of foldChunk entries, with parallel splits that are not chunk aligned.
 func TestFoldMultiChunk(t *testing.T) {

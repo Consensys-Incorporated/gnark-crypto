@@ -86,6 +86,20 @@ func TestFoldedEqTableE3(t *testing.T) {
 
 }
 
+// TestEvalEqNoVariablesE3 checks that Eq over zero variables is the empty product 1,
+// which is also what the folded Eq table of size 1 holds.
+func TestEvalEqNoVariablesE3(t *testing.T) {
+	var one extensions.E3
+	one.SetOne()
+
+	m := make(MultiLinE3, 1)
+	m[0].SetOne()
+	m.Eq(nil)
+
+	assert.Equal(t, one, EvalEqE3(nil, nil), "Eq over zero variables must be 1")
+	assert.Equal(t, m[0], EvalEqE3(nil, nil), "folded table disagrees with EqEval")
+}
+
 // TestFoldMultiChunkE3 checks the folds against the scalar formula on tables spanning several
 // chunks of foldChunkE3 entries, with parallel splits that are not chunk aligned.
 func TestFoldMultiChunkE3(t *testing.T) {
