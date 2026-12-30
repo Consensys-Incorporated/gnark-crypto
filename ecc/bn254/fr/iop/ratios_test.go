@@ -6,6 +6,7 @@
 package iop
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/consensys/gnark-crypto/ecc/bn254/fr"
@@ -177,6 +178,64 @@ func TestBuildRatioShuffledVectors(t *testing.T) {
 		}
 	}
 
+}
+
+// The ratio must also be buildable from a single numerator and a single denominator.
+func TestBuildRatioShuffledVectorsSinglePolynomial(t *testing.T) {
+	const sizePolynomials = 8
+	numerator, denominator, _ := getPermutedPolynomials(sizePolynomials, 1)
+
+	var beta fr.Element
+	beta.MustSetRandom()
+	ratio, err := BuildRatioShuffledVectors(numerator, denominator, beta, Form{Basis: Lagrange, Layout: Regular}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// check that ratio(1) = 1 and ratio(ωⁱ⁺¹)(β-Q(ωⁱ)) = ratio(ωⁱ)(β-P(ωⁱ)), including the wrap-around
+	z := ratio.Coefficients()
+	if !z[0].IsOne() {
+		t.Fatal("accumulating ratio does not start at one")
+	}
+	for i := range sizePolynomials {
+		var l, r fr.Element
+		l.Sub(&beta, &denominator[0].Coefficients()[i]).Mul(&l, &z[(i+1)%sizePolynomials])
+		r.Sub(&beta, &numerator[0].Coefficients()[i]).Mul(&r, &z[i])
+		if !l.Equal(&r) {
+			t.Fatalf("wrong accumulating ratio at row %d", i)
+		}
+	}
+}
+
+func TestBuildRatioInconsistentSize(t *testing.T) {
+	const sizePolynomials, nbPolynomials = 8, 4
+	form := Form{Basis: Lagrange, Layout: Regular}
+	var beta, gamma fr.Element
+	beta.MustSetRandom()
+	gamma.MustSetRandom()
+
+	// a single polynomial of the wrong size must be reported, wherever it is
+	for i := range nbPolynomials {
+		short := NewPolynomial(randomVector(sizePolynomials/2), form)
+
+		numerator, denominator, _ := getPermutedPolynomials(sizePolynomials, nbPolynomials)
+		numerator[i] = short.Clone()
+		if _, err := BuildRatioShuffledVectors(numerator, denominator, beta, form, nil); !errors.Is(err, ErrInconsistentSize) {
+			t.Errorf("numerator %d: expected ErrInconsistentSize, got %v", i, err)
+		}
+
+		numerator, denominator, _ = getPermutedPolynomials(sizePolynomials, nbPolynomials)
+		denominator[i] = short.Clone()
+		if _, err := BuildRatioShuffledVectors(numerator, denominator, beta, form, nil); !errors.Is(err, ErrInconsistentSize) {
+			t.Errorf("denominator %d: expected ErrInconsistentSize, got %v", i, err)
+		}
+
+		entries, sigma := getInvariantEntriesUnderPermutation(sizePolynomials, nbPolynomials)
+		entries[i] = short.Clone()
+		if _, err := BuildRatioCopyConstraint(entries, sigma, beta, gamma, form, nil); !errors.Is(err, ErrInconsistentSize) {
+			t.Errorf("entry %d: expected ErrInconsistentSize, got %v", i, err)
+		}
+	}
 }
 
 // sizePolynomial*nbPolynomial must be divisible by 2.

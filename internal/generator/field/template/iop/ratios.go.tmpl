@@ -275,7 +275,7 @@ func checkSize(pols ...[]*Polynomial) error {
 	m := len(pols)
 	n := pols[0][0].coefficients.Len()
 	for i := range m {
-		for j := range len(pols) {
+		for j := range len(pols[i]) {
 			if pols[i][j].coefficients.Len() != n {
 				return ErrInconsistentSize
 			}
