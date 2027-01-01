@@ -60,6 +60,7 @@ import (
 var (
 	once        sync.Once
 	addChainDir string
+	cacheMu     sync.RWMutex
 	mAddchains  map[string]*AddChainData // key is big.Int.Text(16)
 )
 
@@ -69,8 +70,11 @@ func GetAddChain(n *big.Int) *AddChainData {
 	once.Do(initCache)
 
 	key := n.Text(16)
-	if r, ok := mAddchains[key]; ok {
-		return r
+	cacheMu.RLock()
+	cached, ok := mAddchains[key]
+	cacheMu.RUnlock()
+	if ok {
+		return cached
 	}
 
 	// Default ensemble of algorithms.
@@ -93,7 +97,16 @@ func GetAddChain(n *big.Int) *AddChainData {
 	r := results[best]
 	data := processSearchResult(r.Program, key)
 
+	// Another caller may have cached the same key during the search.
+	// Only the caller that inserts the entry writes it to disk.
+	cacheMu.Lock()
+	if cached, ok := mAddchains[key]; ok {
+		cacheMu.Unlock()
+		return cached
+	}
 	mAddchains[key] = data
+	cacheMu.Unlock()
+
 	// gob encode; skip if the key is too long to be a valid filename
 	if len(key) <= 255 {
 		file := filepath.Join(addChainDir, key)
@@ -303,7 +316,6 @@ func initCache() {
 
 	// preload pre-computed add chains
 	var wg sync.WaitGroup
-	var lock sync.Mutex
 	for _, entry := range files {
 		if entry.IsDir() {
 			continue
@@ -328,9 +340,9 @@ func initCache() {
 			data := processSearchResult(p, filepath.Base(f.Name()))
 
 			// save the data
-			lock.Lock()
+			cacheMu.Lock()
 			mAddchains[filepath.Base(f.Name())] = data
-			lock.Unlock()
+			cacheMu.Unlock()
 		})
 
 	}
